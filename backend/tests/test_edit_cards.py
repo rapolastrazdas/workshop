@@ -1,4 +1,4 @@
-from app.models import DeckCard
+from app.data.models import DeckCard
 from test_decks import WHITE, RED, decks_data
 
 

@@ -42,7 +42,7 @@ services:
         condition: service_healthy
   card-updater:
     build: ./backend
-    command: ["python", "-m", "app.catalog_update", "--daily"]
+    command: ["python", "-m", "app.tasks.catalog_update", "--daily"]
     environment:
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}

@@ -14,13 +14,13 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .database import get_db
-from .models import AuthSession, Deck, DeckCard, User
-from .card_catalog import CardCatalog, CardCatalogUnavailable, MANA_COLORS, get_card_catalog
-from .card_import import MAIN_CARD_LIMIT, ImportResult, apply_card_import, parse_card_list
+from .data.database import get_db
+from .data.models import AuthSession, Deck, DeckCard, User
+from .domain.card_catalog import CardCatalog, CardCatalogUnavailable, MANA_COLORS, get_card_catalog
+from .domain.card_list import MAIN_CARD_LIMIT, ImportResult, apply_card_import, parse_card_list
 
 app = FastAPI(title="Urza's Workshop", version="0.1.0")
-from .search import router as search_router
+from .domain.syntax_search import router as search_router
 
 app.include_router(search_router)
 passwords = PasswordHash.recommended()

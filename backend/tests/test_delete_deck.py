@@ -3,9 +3,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy import event, select
 
-from app.card_catalog import get_card_catalog
+from app.domain.card_catalog import get_card_catalog
 from app.main import app, fingerprint
-from app.models import AuthSession, Deck, DeckCard
+from app.data.models import AuthSession, Deck, DeckCard
 
 NAME = "Hues & Clues"
 MISMATCH = "Įvestas pavadinimas nesutampa su kaladės pavadinimu."

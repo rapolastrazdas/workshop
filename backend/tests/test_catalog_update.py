@@ -7,7 +7,7 @@ from uuid import UUID
 import httpx
 import pytest
 
-from app.catalog_update import (
+from app.tasks.catalog_update import (
     IMPORT_VERSION, card_fields, card_payload, download_cards, is_game_card, sync_catalog,
 )
 
