@@ -1,0 +1,61 @@
+# Naršyklės (Playwright) testai su visa sistema docker compose, kaip README
+name: e2e
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "compose.yaml"
+      - ".github/workflows/e2e.yml"
+  workflow_call:          # main šakoje paleidžia deploy.yml
+  workflow_dispatch:      # rankinis paleidimas iš Actions skirtuko
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    name: Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paleisti sistemą
+        run: docker compose up --build -d --wait
+
+      - name: Įkelti kortų katalogą iš Scryfall
+        # Laukia, kol katalogas bus atsisiųstas; be jo kortų importo ir paieškos testai krenta
+        run: docker compose exec -T card-updater python -m app.catalog_update
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Priklausomybės ir Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Testai
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost:8080
+        run: npm run test:e2e
+
+      - name: Konteinerių žurnalai (nepavykus)
+        if: failure()
+        run: docker compose logs --tail 200
+
+      - name: Sustabdyti
+        if: always()
+        run: docker compose down -v
