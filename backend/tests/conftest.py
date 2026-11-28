@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db, make_engine
+from app.data.database import Base, get_db, make_engine
 from app.main import app
 
 

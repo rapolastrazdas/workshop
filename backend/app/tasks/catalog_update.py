@@ -10,21 +10,19 @@ import tempfile
 import time
 from datetime import datetime
 from itertools import batched
-from typing import Protocol
-from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import httpx
 import ijson
 
-from .card_catalog import get_card_catalog
-from .card_import import card_name_keys
+from ..data import scryfall, vector
+from ..domain.card_catalog import get_card_catalog
+from ..domain.card_list import card_name_keys
+from ..domain.vectorizer import CardEncoder
 
 LOG = logging.getLogger(__name__)
 BATCH_SIZE = 256
 DAILY_SECONDS = 24 * 60 * 60
-SCRYFALL_BULK = "https://api.scryfall.com/bulk-data"
-SCRYFALL_HEADERS = {"User-Agent": "UrzasWorkshop/0.1", "Accept": "application/json"}
 # Bump when the filter or stored fields change, so the next run rebuilds the catalog.
 IMPORT_VERSION = 2
 # FR-31: only main-game cards are imported.
@@ -38,16 +36,6 @@ PAPER_FORMATS = {
     "standard", "future", "pioneer", "modern", "legacy", "vintage", "commander",
     "oathbreaker", "pauper", "paupercommander", "predh", "premodern", "oldschool", "duel",
 }
-
-
-class CardEncoder(Protocol):
-    """NI-25 supplies the version, Qdrant vector schema and encoded states."""
-
-    version: str
-    vector_config: dict
-
-    def encode(self, payload: dict) -> dict:
-        ...
 
 
 def timestamp(value: str) -> datetime:
@@ -134,10 +122,7 @@ def download_cards(source: httpx.Client, descriptor: dict) -> dict[str, dict]:
     skipped = 0
     excluded = 0
     with tempfile.TemporaryFile() as dump:
-        with source.stream("GET", url) as response:
-            response.raise_for_status()
-            for block in response.iter_bytes(chunk_size=256 * 1024):
-                dump.write(block)
+        scryfall.download_to(source, url, dump)
         dump.seek(0)
         for card in dump_records(dump, jsonl=bool(jsonl_url)):
             card_id, from_faces = card_oracle_id(card)
@@ -167,34 +152,6 @@ def download_cards(source: httpx.Client, descriptor: dict) -> dict[str, dict]:
     return cards
 
 
-def request(client: httpx.Client, method: str, path: str, **kwargs):
-    response = client.request(method, path, **kwargs)
-    if response.is_error:
-        LOG.error("Qdrant %s %s: %s", method, path, response.text[:500])
-    response.raise_for_status()
-    return response.json()["result"]
-
-
-def aliases(db: httpx.Client) -> dict[str, str]:
-    return {
-        row["alias_name"]: row["collection_name"]
-        for row in request(db, "GET", "/aliases")["aliases"]
-    }
-
-
-def old_batches(db: httpx.Client, path: str, with_vectors: bool):
-    offset = None
-    while True:
-        query = {"limit": BATCH_SIZE, "with_payload": True, "with_vector": with_vectors}
-        if offset is not None:
-            query["offset"] = offset
-        page = request(db, "POST", f"{path}/points/scroll", json=query)
-        yield page["points"]
-        offset = page["next_page_offset"]
-        if offset is None:
-            break
-
-
 def make_point(card_id: str, payload: dict, encoder: CardEncoder | None,
                old: dict | None = None) -> dict:
     point = {"id": card_id, "payload": payload, "vector": {}}
@@ -210,32 +167,28 @@ def make_point(card_id: str, payload: dict, encoder: CardEncoder | None,
 
 
 def prune_old_versions(db: httpx.Client, alias: str, previous: str | None):
-    protected = {*aliases(db).values(), previous}
+    protected = {*vector.aliases(db).values(), previous}
     version_name = re.compile(re.escape(alias) + r"__ni23_[a-f0-9]{32}")
-    for row in request(db, "GET", "/collections")["collections"]:
-        name = row["name"]
+    for name in vector.list_collections(db):
         if version_name.fullmatch(name) and name not in protected:
-            request(db, "DELETE", f"/collections/{quote(name, safe='')}")
+            vector.delete_collection(db, name)
 
 
 def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
                  encoder: CardEncoder | None = None, *, legacy: str | None = None):
-    names = aliases(db)
+    names = vector.aliases(db)
     active = names.get(alias)
     previous = active
     if not previous and legacy:
         previous = names.get(legacy)
         if not previous:
-            exists = request(db, "GET", f"/collections/{quote(legacy, safe='')}/exists")
-            if exists["exists"]:
+            if vector.collection_exists(db, legacy):
                 previous = legacy
-    old_path = f"/collections/{quote(previous, safe='')}" if previous else None
-    if old_path:
-        metadata = request(db, "GET", old_path)["config"].get("metadata") or {}
+    if previous:
+        metadata = vector.collection_metadata(db, previous)
     else:
         metadata = {}
-        exists = request(db, "GET", f"/collections/{quote(alias, safe='')}/exists")
-        if exists["exists"]:
+        if vector.collection_exists(db, alias):
             raise ValueError(f"{alias} is a physical collection; configure an unused catalog alias")
 
     version = encoder.version if encoder is not None else None
@@ -243,9 +196,7 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
     if old_version is not None and encoder is None:
         raise ValueError("The active catalog has vectors; configure the NI-25 encoder before updating")
 
-    bulk = source.get(SCRYFALL_BULK)
-    bulk.raise_for_status()
-    dump = next(row for row in bulk.json()["data"] if row["type"] == "oracle_cards")
+    dump = scryfall.oracle_cards_descriptor(source)
     updated_at = dump["updated_at"]
     saved_at = metadata.get("scryfall_updated_at")
     same_import = metadata.get("import_version") == IMPORT_VERSION
@@ -253,9 +204,9 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
         current, saved = timestamp(updated_at), timestamp(saved_at)
         if same_import and (current < saved or (current == saved and version == old_version)):
             if not active and previous:
-                request(db, "POST", "/collections/aliases", json={"actions": [
+                vector.update_aliases(db, [
                     {"create_alias": {"collection_name": previous, "alias_name": alias}},
-                ]})
+                ])
             LOG.info("Catalog unchanged: new=0 changed=0, Scryfall version %s", saved_at)
             return
     else:
@@ -264,23 +215,21 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
     pending = download_cards(source, dump)
     prune_old_versions(db, alias, previous=metadata.get("previous_collection"))
     staging = f"{alias}__ni23_{uuid4().hex}"
-    stage_path = f"/collections/{quote(staging, safe='')}"
-    request(db, "PUT", stage_path, json={
-        "vectors": encoder.vector_config if encoder is not None else {},
-        "on_disk_payload": True,
-        "metadata": {
+    vector.create_collection(
+        db, staging,
+        vectors=encoder.vector_config if encoder is not None else {},
+        metadata={
             "scryfall_updated_at": updated_at, "model_version": version,
             "import_version": IMPORT_VERSION, "previous_collection": previous,
         },
-    })
-    request(db, "PUT", f"{stage_path}/index", params={"wait": "true"},
-            json={"field_name": "name_keys", "field_schema": "keyword"})
+    )
+    vector.create_keyword_index(db, staging, "name_keys")
 
     changed = 0
     retained = 0
     removed = 0
-    if old_path:
-        for batch in old_batches(db, old_path, with_vectors=encoder is not None and old_version == version):
+    if previous:
+        for batch in vector.scroll_all(db, previous, with_vectors=encoder is not None and old_version == version):
             points = []
             for old in batch:
                 card_id = str(old["id"])
@@ -298,18 +247,18 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
                 reuse = old if not differs and old_version == version else None
                 points.append(make_point(card_id, payload, encoder, reuse))
             if points:
-                request(db, "PUT", f"{stage_path}/points", params={"wait": "true"}, json={"points": points})
+                vector.upsert_points(db, staging, points)
 
     added = len(pending)
     for batch in batched(pending.items(), BATCH_SIZE):
         points = [make_point(card_id, payload, encoder) for card_id, payload in batch]
-        request(db, "PUT", f"{stage_path}/points", params={"wait": "true"}, json={"points": points})
+        vector.upsert_points(db, staging, points)
 
     actions = []
     if active:
         actions.append({"delete_alias": {"alias_name": alias}})
     actions.append({"create_alias": {"collection_name": staging, "alias_name": alias}})
-    request(db, "POST", "/collections/aliases", json={"actions": actions})
+    vector.update_aliases(db, actions)
     LOG.info("Catalog updated: new=%d changed=%d retained=%d removed=%d, Scryfall version %s",
              added, changed, retained, removed, updated_at)
     try:
@@ -325,8 +274,8 @@ def run_once():
     with open("/tmp/workshop-catalog-update.lock", "a") as lock:
         # The daily job and manual command share the updater container.
         fcntl.flock(lock, fcntl.LOCK_EX)
-        with httpx.Client(headers=SCRYFALL_HEADERS, timeout=60, follow_redirects=True) as source:
-            with httpx.Client(base_url=catalog.base_url, timeout=60, trust_env=False) as db:
+        with scryfall.bulk_client() as source:
+            with vector.connect(catalog.base_url, timeout=60, trust_env=False) as db:
                 sync_catalog(source, db, catalog.collection, legacy=catalog.fallback_collection)
 
 

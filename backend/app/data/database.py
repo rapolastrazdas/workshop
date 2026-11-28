@@ -1,7 +1,9 @@
 import os
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
 class Base(DeclarativeBase):
@@ -28,3 +30,6 @@ SessionLocal = sessionmaker(engine, expire_on_commit=False)
 def get_db():
     with SessionLocal() as session:
         yield session
+
+
+Db = Annotated[Session, Depends(get_db)]

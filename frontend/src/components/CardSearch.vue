@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { api } from '../auth'
+import { api } from '../api'
 import type { SearchHit } from '../cards'
 import CardInfoDialog from './CardInfoDialog.vue'
 const props = defineProps<{ collapsible?: boolean; editor?: boolean }>()
