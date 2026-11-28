@@ -6,7 +6,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import inspect
 
-from app import database
+from app.data import database
 
 
 def test_migration_creates_model_schema_and_can_run_again(tmp_path, monkeypatch):

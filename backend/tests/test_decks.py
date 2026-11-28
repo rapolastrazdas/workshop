@@ -3,9 +3,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy import delete, select
 
-from app.card_catalog import CardCatalogUnavailable, get_card_catalog
+from app.domain.card_catalog import CardCatalogUnavailable, get_card_catalog
 from app.main import app
-from app.models import Deck, DeckCard
+from app.data.models import Deck, DeckCard
 
 WHITE, MULTI, COLORLESS, RED = [str(UUID(int=n)) for n in range(1, 5)]
 

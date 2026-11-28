@@ -4,12 +4,12 @@ from uuid import UUID
 import httpx
 import pytest
 
-from app.card_catalog import CardCatalog, CardCatalogUnavailable
+from app.domain.card_catalog import CardCatalog, CardCatalogUnavailable
 
 
 def mock_catalog(monkeypatch, handler):
     real_client = httpx.Client
-    monkeypatch.setattr("app.card_catalog.httpx.Client", lambda **kwargs: real_client(
+    monkeypatch.setattr("app.domain.card_catalog.httpx.Client", lambda **kwargs: real_client(
         transport=httpx.MockTransport(handler), **kwargs,
     ))
     return CardCatalog(base_url="http://catalog.local", collection="cards")

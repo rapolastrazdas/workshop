@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import event, select
 
 from app.main import fingerprint
-from app.models import AuthSession, Deck, DeckCard, User
+from app.data.models import AuthSession, Deck, DeckCard, User
 
 PASSWORD = "TvirtasSlaptazodis9!"
 
