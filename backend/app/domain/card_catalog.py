@@ -4,7 +4,7 @@ from uuid import UUID
 
 import httpx
 
-from .card_import import card_name_keys, normalize_card_name
+from .card_list import card_name_keys, normalize_card_name
 
 MANA_COLORS = ("W", "U", "B", "R", "G")
 

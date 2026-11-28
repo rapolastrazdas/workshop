@@ -1,6 +1,6 @@
 import pytest
 
-from app.card_import import parse_card_list
+from app.domain.card_list import parse_card_list
 
 
 @pytest.mark.parametrize("text, name, quantity", [

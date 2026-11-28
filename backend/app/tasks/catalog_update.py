@@ -17,8 +17,8 @@ from uuid import UUID, uuid4
 import httpx
 import ijson
 
-from .card_catalog import get_card_catalog
-from .card_import import card_name_keys
+from ..domain.card_catalog import get_card_catalog
+from ..domain.card_list import card_name_keys
 
 LOG = logging.getLogger(__name__)
 BATCH_SIZE = 256

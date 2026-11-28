@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import DeckCard
+from ..data.models import DeckCard
 
 MAIN_CARD_LIMIT = 500
 PRINTING_SUFFIX = re.compile(r"\s+\([A-Za-z0-9]{2,8}\)(?:\s+[0-9][A-Za-z0-9★†/.\-]*)?$")
