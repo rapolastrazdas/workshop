@@ -1,0 +1,39 @@
+# Serverio (backend/) CI: pytest su laikina SQLite baze, kaip README
+name: backend
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  workflow_call:          # main šakoje paleidžia deploy.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"          # kaip backend/Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Priklausomybės
+        run: pip install -r requirements-dev.txt
+
+      - name: Testai
+        run: pytest -q
