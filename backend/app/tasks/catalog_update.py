@@ -10,7 +10,6 @@ import tempfile
 import time
 from datetime import datetime
 from itertools import batched
-from typing import Protocol
 from uuid import UUID, uuid4
 
 import httpx
@@ -19,6 +18,7 @@ import ijson
 from ..data import scryfall, vector
 from ..domain.card_catalog import get_card_catalog
 from ..domain.card_list import card_name_keys
+from ..domain.vectorizer import CardEncoder
 
 LOG = logging.getLogger(__name__)
 BATCH_SIZE = 256
@@ -36,16 +36,6 @@ PAPER_FORMATS = {
     "standard", "future", "pioneer", "modern", "legacy", "vintage", "commander",
     "oathbreaker", "pauper", "paupercommander", "predh", "premodern", "oldschool", "duel",
 }
-
-
-class CardEncoder(Protocol):
-    """NI-25 supplies the version, Qdrant vector schema and encoded states."""
-
-    version: str
-    vector_config: dict
-
-    def encode(self, payload: dict) -> dict:
-        ...
 
 
 def timestamp(value: str) -> datetime:
