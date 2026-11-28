@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
-import { api, ApiError, auth, clearSession } from './auth'
+import { api, ApiError, auth, clearSession } from './api'
 import { router } from './router'
 import DeleteAccountDialog from './components/DeleteAccountDialog.vue'
 import { dismissNotice, notice, showNotice } from './notices'

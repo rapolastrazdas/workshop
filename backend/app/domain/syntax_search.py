@@ -6,12 +6,12 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from ..data import scryfall
 from .card_catalog import CardCatalog, CardCatalogUnavailable, get_card_catalog
 
 router = APIRouter()
 cache = OrderedDict()
 lock = Lock()
-last_request = 0.0
 
 
 def card_face(card):
@@ -37,21 +37,13 @@ def card_info(oracle_id, card):
 
 @router.get("/api/cards/search")
 def search(q: str = Query(min_length=1, max_length=500), page: int = Query(default=1, ge=1)):
-    global last_request
     key = (q.strip(), page)
     with lock:
         now = time.monotonic()
         if key in cache and cache[key][0] > now:
             return cache[key][1]
-        time.sleep(max(0, last_request + 0.11 - now))
-        last_request = time.monotonic()
         try:
-            response = httpx.get("https://api.scryfall.com/cards/search", params={"q": key[0], "page": page},
-                                 headers={"User-Agent": "UrzasWorkshop/1.0", "Accept": "application/json"}, timeout=10)
-            if response.status_code in (400, 404):
-                data = {}
-            else:
-                data = response.raise_for_status().json()
+            data = scryfall.search_cards(key[0], page)
             cards = []
             for card in data.get("data", []):
                 if not card.get("oracle_id"):

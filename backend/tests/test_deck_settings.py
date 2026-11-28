@@ -3,9 +3,10 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select
 
-from app.card_catalog import CardCatalogUnavailable, get_card_catalog
-from app.main import app, fingerprint
-from app.models import AuthSession, Deck, DeckCard
+from app.domain.card_catalog import CardCatalogUnavailable, get_card_catalog
+from app.domain.auth import fingerprint
+from app.main import app
+from app.data.models import AuthSession, Deck, DeckCard
 
 BOLT, BLUE = str(UUID(int=10)), str(UUID(int=12))
 

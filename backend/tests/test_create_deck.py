@@ -3,10 +3,10 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select
 
-from app.card_catalog import CardCatalogUnavailable, get_card_catalog
-from app.card_import import card_name_keys, normalize_card_name
+from app.domain.card_catalog import CardCatalogUnavailable, get_card_catalog
+from app.domain.card_list import card_name_keys, normalize_card_name
 from app.main import app
-from app.models import Deck, DeckCard
+from app.data.models import Deck, DeckCard
 
 BOLT, FABLE = [str(UUID(int=n)) for n in [10, 11]]
 
