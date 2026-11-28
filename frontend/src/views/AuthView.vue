@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ApiError, authenticate } from '../auth'
+import { ApiError, authenticate } from '../api'
 import { router } from '../router'
 
 const props = defineProps<{ mode: 'register' | 'login' }>()

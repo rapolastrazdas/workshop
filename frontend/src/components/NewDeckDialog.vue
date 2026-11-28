@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { api, ApiError, auth } from '../auth'
+import { api, ApiError, auth } from '../api'
 import { rememberImport, type DeckWrite } from '../decks'
 import { router } from '../router'
 import { showNotice } from '../notices'
