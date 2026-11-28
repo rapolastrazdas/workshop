@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { ApiError, auth, scheduleExpiry, verifySession } from './auth'
+import { ApiError, auth, scheduleExpiry, verifySession } from './api'
 import AuthView from './views/AuthView.vue'
 import HomeView from './views/HomeView.vue'
 import DecksView from './views/DecksView.vue'

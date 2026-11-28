@@ -32,7 +32,7 @@ jobs:
 
       - name: Įkelti kortų katalogą iš Scryfall
         # Laukia, kol katalogas bus atsisiųstas; be jo kortų importo ir paieškos testai krenta
-        run: docker compose exec -T card-updater python -m app.catalog_update
+        run: docker compose exec -T card-updater python -m app.tasks.catalog_update
 
       - uses: actions/setup-node@v4
         with:

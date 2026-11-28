@@ -2,7 +2,7 @@
 import CardSearch from "../components/CardSearch.vue"
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { api, ApiError } from '../auth'
+import { api, ApiError } from '../api'
 import { deckCountLabel, type DeckList } from '../decks'
 import DeckColors from '../components/DeckColors.vue'
 import NewDeckDialog from '../components/NewDeckDialog.vue'
