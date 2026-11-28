@@ -1,3 +1,4 @@
+// API klientas: vienintelis kelias iš naršyklės į serverį; saugo prieigos žetoną ir prideda jį prie kiekvienos užklausos.
 import { reactive } from 'vue'
 import { dismissNotice, showNotice } from './notices'
 

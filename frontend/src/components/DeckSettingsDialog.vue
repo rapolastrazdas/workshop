@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { api, ApiError, auth } from '../auth'
+import { api, ApiError, auth } from '../api'
 import type { DeckSummary, DeckWrite } from '../decks'
 import { showNotice } from '../notices'
 import DeleteDeckDialog from './DeleteDeckDialog.vue'

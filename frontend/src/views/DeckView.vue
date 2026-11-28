@@ -3,7 +3,7 @@ import CardSearch from "../components/CardSearch.vue"
 import CardInfoDialog from '../components/CardInfoDialog.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { api, ApiError } from '../auth'
+import { api, ApiError } from '../api'
 import type { CardInfo } from '../cards'
 import { consumeImport, type DeckCard, type DeckDetail, type DeckWrite, type ImportResult } from '../decks'
 import DeckColors from '../components/DeckColors.vue'
