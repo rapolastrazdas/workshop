@@ -3,7 +3,7 @@ import time
 import pytest
 from sqlalchemy import event, select
 
-from app.main import fingerprint
+from app.domain.auth import fingerprint
 from app.data.models import AuthSession, Deck, DeckCard, User
 
 PASSWORD = "TvirtasSlaptazodis9!"

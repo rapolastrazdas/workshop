@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy import event, select
 
 from app.domain.card_catalog import get_card_catalog
-from app.main import app, fingerprint
+from app.domain.auth import fingerprint
+from app.main import app
 from app.data.models import AuthSession, Deck, DeckCard
 
 NAME = "Hues & Clues"
