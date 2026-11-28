@@ -17,14 +17,13 @@ from uuid import UUID, uuid4
 import httpx
 import ijson
 
+from ..data import scryfall
 from ..domain.card_catalog import get_card_catalog
 from ..domain.card_list import card_name_keys
 
 LOG = logging.getLogger(__name__)
 BATCH_SIZE = 256
 DAILY_SECONDS = 24 * 60 * 60
-SCRYFALL_BULK = "https://api.scryfall.com/bulk-data"
-SCRYFALL_HEADERS = {"User-Agent": "UrzasWorkshop/0.1", "Accept": "application/json"}
 # Bump when the filter or stored fields change, so the next run rebuilds the catalog.
 IMPORT_VERSION = 2
 # FR-31: only main-game cards are imported.
@@ -134,10 +133,7 @@ def download_cards(source: httpx.Client, descriptor: dict) -> dict[str, dict]:
     skipped = 0
     excluded = 0
     with tempfile.TemporaryFile() as dump:
-        with source.stream("GET", url) as response:
-            response.raise_for_status()
-            for block in response.iter_bytes(chunk_size=256 * 1024):
-                dump.write(block)
+        scryfall.download_to(source, url, dump)
         dump.seek(0)
         for card in dump_records(dump, jsonl=bool(jsonl_url)):
             card_id, from_faces = card_oracle_id(card)
@@ -243,9 +239,7 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
     if old_version is not None and encoder is None:
         raise ValueError("The active catalog has vectors; configure the NI-25 encoder before updating")
 
-    bulk = source.get(SCRYFALL_BULK)
-    bulk.raise_for_status()
-    dump = next(row for row in bulk.json()["data"] if row["type"] == "oracle_cards")
+    dump = scryfall.oracle_cards_descriptor(source)
     updated_at = dump["updated_at"]
     saved_at = metadata.get("scryfall_updated_at")
     same_import = metadata.get("import_version") == IMPORT_VERSION
@@ -325,7 +319,7 @@ def run_once():
     with open("/tmp/workshop-catalog-update.lock", "a") as lock:
         # The daily job and manual command share the updater container.
         fcntl.flock(lock, fcntl.LOCK_EX)
-        with httpx.Client(headers=SCRYFALL_HEADERS, timeout=60, follow_redirects=True) as source:
+        with scryfall.bulk_client() as source:
             with httpx.Client(base_url=catalog.base_url, timeout=60, trust_env=False) as db:
                 sync_catalog(source, db, catalog.collection, legacy=catalog.fallback_collection)
 
