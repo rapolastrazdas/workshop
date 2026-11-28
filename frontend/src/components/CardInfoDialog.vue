@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api } from '../auth'
+import { api } from '../api'
 import type { CardInfo } from '../cards'
 
 const props = defineProps<{ cardId: string; initial?: CardInfo; editor?: boolean }>()
