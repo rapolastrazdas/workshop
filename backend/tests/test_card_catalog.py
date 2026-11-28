@@ -9,7 +9,7 @@ from app.domain.card_catalog import CardCatalog, CardCatalogUnavailable
 
 def mock_catalog(monkeypatch, handler):
     real_client = httpx.Client
-    monkeypatch.setattr("app.domain.card_catalog.httpx.Client", lambda **kwargs: real_client(
+    monkeypatch.setattr("app.data.vector.httpx.Client", lambda **kwargs: real_client(
         transport=httpx.MockTransport(handler), **kwargs,
     ))
     return CardCatalog(base_url="http://catalog.local", collection="cards")
