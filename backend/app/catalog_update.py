@@ -25,6 +25,19 @@ BATCH_SIZE = 256
 DAILY_SECONDS = 24 * 60 * 60
 SCRYFALL_BULK = "https://api.scryfall.com/bulk-data"
 SCRYFALL_HEADERS = {"User-Agent": "UrzasWorkshop/0.1", "Accept": "application/json"}
+# Bump when the filter or stored fields change, so the next run rebuilds the catalog.
+IMPORT_VERSION = 2
+# FR-31: only main-game cards are imported.
+EXCLUDED_LAYOUTS = {
+    "token", "double_faced_token", "emblem", "art_series", "planar", "scheme", "vanguard",
+}
+EXCLUDED_SET_TYPES = {"token", "memorabilia", "minigame", "alchemy"}
+# A card that is not "not_legal" in any paper format is an Un, Alchemy or digital-only card.
+# Banned and restricted cards are still real paper cards.
+PAPER_FORMATS = {
+    "standard", "future", "pioneer", "modern", "legacy", "vintage", "commander",
+    "oathbreaker", "pauper", "paupercommander", "predh", "premodern", "oldschool", "duel",
+}
 
 
 class CardEncoder(Protocol):
@@ -51,7 +64,50 @@ def card_fields(card: dict) -> dict:
         "mana_cost": card.get("mana_cost") or "",
         "oracle_text": card.get("oracle_text") or "",
         "image_url": (card.get("image_uris") or {}).get("normal"),
+        "power": card.get("power"),
+        "toughness": card.get("toughness"),
+        "loyalty": card.get("loyalty"),
+        "defense": card.get("defense"),
+        "artist": card.get("artist"),
     }
+
+
+def is_game_card(card: dict) -> bool:
+    if card.get("layout") in EXCLUDED_LAYOUTS or card.get("set_type") in EXCLUDED_SET_TYPES:
+        return False
+    legalities = card.get("legalities") or {}
+    return any(legalities.get(name, "not_legal") != "not_legal" for name in PAPER_FORMATS)
+
+
+def card_oracle_id(card: dict) -> tuple[str | None, bool]:
+    """Return the Oracle ID and whether it came from the faces (reversible cards)."""
+    if card.get("oracle_id"):
+        return card["oracle_id"], False
+    ids = {face.get("oracle_id") for face in card.get("card_faces", [])}
+    if len(ids) == 1 and None not in ids:
+        return ids.pop(), True
+    return None, False
+
+
+def card_payload(card: dict, from_faces: bool) -> dict:
+    faces = card.get("card_faces", [])
+    if from_faces:
+        # Reversible cards print the same card on both sides; store it once.
+        payload = card_fields({**faces[0], "artist": faces[0].get("artist") or card.get("artist")})
+        cmc = card.get("cmc", faces[0].get("cmc"))
+        faces = []
+    else:
+        payload = card_fields(card)
+        cmc = card.get("cmc")
+    payload.update(
+        name_keys=card_name_keys(payload["name"]),
+        colors=card.get("colors", sorted({
+            color for face in card.get("card_faces", []) for color in face.get("colors", [])
+        })),
+        cmc=cmc,
+        card_faces=[card_fields(face) for face in faces],
+    )
+    return payload
 
 
 def dump_records(dump, *, jsonl: bool):
@@ -74,7 +130,9 @@ def download_cards(source: httpx.Client, descriptor: dict) -> dict[str, dict]:
     jsonl_url = descriptor.get("jsonl_download_uri")
     url = jsonl_url or descriptor["download_uri"]
     cards = {}
+    face_ids = set()
     skipped = 0
+    excluded = 0
     with tempfile.TemporaryFile() as dump:
         with source.stream("GET", url) as response:
             response.raise_for_status()
@@ -82,28 +140,30 @@ def download_cards(source: httpx.Client, descriptor: dict) -> dict[str, dict]:
                 dump.write(block)
         dump.seek(0)
         for card in dump_records(dump, jsonl=bool(jsonl_url)):
+            card_id, from_faces = card_oracle_id(card)
             # Some special game objects have no Oracle ID.
-            if not card.get("oracle_id"):
+            if card_id is None:
                 skipped += 1
                 continue
-            card_id = str(UUID(card["oracle_id"]))
-            payload = card_fields(card)
-            faces = [card_fields(face) for face in card.get("card_faces", [])]
-            payload.update(
-                name_keys=card_name_keys(payload["name"]),
-                colors=card.get("colors", sorted({
-                    color for face in card.get("card_faces", []) for color in face.get("colors", [])
-                })),
-                cmc=card.get("cmc"),
-                card_faces=faces,
-            )
+            if not is_game_card(card):
+                excluded += 1
+                continue
+            card_id = str(UUID(card_id))
             if card_id in cards:
-                raise ValueError(f"Duplicate Oracle ID: {card_id}")
-            cards[card_id] = payload
+                if from_faces:
+                    continue  # keep the regular printing
+                if card_id not in face_ids:
+                    raise ValueError(f"Duplicate Oracle ID: {card_id}")
+                face_ids.discard(card_id)
+            elif from_faces:
+                face_ids.add(card_id)
+            cards[card_id] = card_payload(card, from_faces)
     if not cards:
         raise ValueError("Scryfall dump contains no Oracle cards")
     if skipped:
         LOG.warning("Skipped %d objects without an Oracle ID", skipped)
+    if excluded:
+        LOG.info("Excluded %d tokens, Un, Alchemy and other non-game objects", excluded)
     return cards
 
 
@@ -188,9 +248,10 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
     dump = next(row for row in bulk.json()["data"] if row["type"] == "oracle_cards")
     updated_at = dump["updated_at"]
     saved_at = metadata.get("scryfall_updated_at")
+    same_import = metadata.get("import_version") == IMPORT_VERSION
     if saved_at:
         current, saved = timestamp(updated_at), timestamp(saved_at)
-        if current < saved or (current == saved and version == old_version):
+        if same_import and (current < saved or (current == saved and version == old_version)):
             if not active and previous:
                 request(db, "POST", "/collections/aliases", json={"actions": [
                     {"create_alias": {"collection_name": previous, "alias_name": alias}},
@@ -209,7 +270,7 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
         "on_disk_payload": True,
         "metadata": {
             "scryfall_updated_at": updated_at, "model_version": version,
-            "previous_collection": previous,
+            "import_version": IMPORT_VERSION, "previous_collection": previous,
         },
     })
     request(db, "PUT", f"{stage_path}/index", params={"wait": "true"},
@@ -217,6 +278,7 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
 
     changed = 0
     retained = 0
+    removed = 0
     if old_path:
         for batch in old_batches(db, old_path, with_vectors=encoder is not None and old_version == version):
             points = []
@@ -225,6 +287,10 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
                 old_payload = {key: value for key, value in old["payload"].items() if key != "model_version"}
                 payload = pending.pop(card_id, None)
                 if payload is None:
+                    if not same_import:
+                        # The old catalog used other rules, e.g. it still holds tokens.
+                        removed += 1
+                        continue
                     payload = old_payload
                     retained += 1
                 differs = payload != old_payload
@@ -244,8 +310,8 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
         actions.append({"delete_alias": {"alias_name": alias}})
     actions.append({"create_alias": {"collection_name": staging, "alias_name": alias}})
     request(db, "POST", "/collections/aliases", json={"actions": actions})
-    LOG.info("Catalog updated: new=%d changed=%d retained=%d, Scryfall version %s",
-             added, changed, retained, updated_at)
+    LOG.info("Catalog updated: new=%d changed=%d retained=%d removed=%d, Scryfall version %s",
+             added, changed, retained, removed, updated_at)
     try:
         prune_old_versions(db, alias, previous=previous)
     except (httpx.HTTPError, ValueError, KeyError):
