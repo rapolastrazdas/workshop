@@ -1,0 +1,39 @@
+# Naudotojo sąsajos (frontend/) CI: TypeScript tipų patikra ir build
+name: frontend
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend.yml"
+  workflow_call:          # main šakoje paleidžia deploy.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: vue-tsc + vite build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24                # kaip frontend/Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Priklausomybės
+        run: npm ci
+
+      - name: Build (vue-tsc --noEmit && vite build)
+        run: npm run build
