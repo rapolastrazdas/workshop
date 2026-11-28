@@ -1,0 +1,98 @@
+# CD: testai -> ARM atvaizdai į ghcr.io -> diegimas Oracle VM (3.8 poskyris)
+#
+# Reikalingi Secrets (Settings -> Secrets and variables -> Actions):
+#   VM_HOST     – VM IP adresas arba DuckDNS domenas
+#   VM_USER     – SSH naudotojas (pvz., ubuntu)
+#   VM_SSH_KEY  – privatus SSH raktas (viešasis – VM ~/.ssh/authorized_keys)
+# VM kataloge ~/workshop turi būti .env (pagal .env.example) su tikru
+# POSTGRES_PASSWORD ir DOMAIN=<jūsų>.duckdns.org
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false     # nenutraukti pusiau įvykusio diegimo
+
+jobs:
+  backend-ci:
+    uses: ./.github/workflows/backend.yml
+
+  frontend-ci:
+    uses: ./.github/workflows/frontend.yml
+
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
+  build:
+    name: Atvaizdas ${{ matrix.image }}
+    needs: [backend-ci, frontend-ci, e2e]
+    runs-on: ubuntu-24.04-arm    # „Oracle Ampere A1“ – ARM
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.image }}
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ matrix.image }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    name: Diegimas į VM
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TARGET: ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH raktas
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ secrets.VM_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Nukopijuoti Compose ir Caddy konfigūraciją
+        run: |
+          ssh "$TARGET" 'mkdir -p ~/workshop'
+          scp compose.yaml deploy/compose.prod.yaml deploy/Caddyfile "$TARGET:~/workshop/"
+
+      - name: Atnaujinti konteinerius
+        run: |
+          ssh "$TARGET" bash -s <<EOF
+          set -e
+          cd ~/workshop
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          export REPO="${{ github.repository }}" IMAGE_TAG="${{ github.sha }}"
+          docker compose -f compose.yaml -f compose.prod.yaml pull
+          docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --remove-orphans
+          docker image prune -f
+          docker logout ghcr.io
+          EOF
