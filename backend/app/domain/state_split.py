@@ -138,9 +138,34 @@ _TRIGGER = re.compile(r"^(?:when|whenever|at)\b", re.IGNORECASE)
 _CONDITION = re.compile(r"^as long as\b", re.IGNORECASE)
 _ADDITIONAL_COST = re.compile(r"^as an additional cost to cast this card,\s*(.+)$", re.IGNORECASE)
 _MANA_SYMBOLS = re.compile(r"^(?:\{[^}]+\})+$")
+# Paprastas žemės manos gebėjimas: {T} ir viena mana be kito efekto („Add {G}“, „Add {G} or {W}“,
+# „Add {R}, {G}, or {W}“, „Add one mana of any color …“).
 _SIMPLE_LAND_MANA = re.compile(
-    r"^\{T\}: Add (?:\{[WUBRGC]\}|one mana of any (?:color|type)\b[^.]*)\.$"
+    r"^\{T\}: Add (?:\{[WUBRGC]\}(?:(?:,| or|, or) \{[WUBRGC]\})*|one mana of any (?:color|type)\b[^.]*)\.$"
 )
+# Kainos dalys, kurios pačios sukelia žaidimo įvykį (pvz., aukojamas padaras miršta). Jos sudaro
+# ir kuriamą būseną, kad būtų matyti, jog Ashnod's Altar kaina įgalina Blood Artist sąlygą.
+_COST_EVENT = re.compile(
+    r"^(?:sacrifice|discard|exile|remove|return|mill|put|tap\b(?!\s*:)|pay\b[^,]*\blife)\b", re.IGNORECASE
+)
+_COST_SUFFIX = re.compile(r"\s+paid (?:as|any number)\b.*$", re.IGNORECASE)
+# Efekto prielaida: efektas, grąžinantis ar žaidžiantis kortą iš kapinių, veikia tik tada, kai tokia
+# korta jau yra kapinėse („Return target creature card from your graveyard“). Ši sąlyga išskiriama
+# kaip reikalaujama būsena, kad ją galėtų patenkinti kitos kortos efektas (pvz., „mill three cards“).
+_GRAVEYARD_OBJECT = re.compile(
+    r"(?P<words>(?:[\w'-]+\s+){0,5}?)cards?(?P<extra>\s+with\s+[^,.;]+?)?\s+(?:from|in)\s+"
+    r"(?P<owner>your|their|its owner's|a player's|an opponent's|target player's|a)\s+graveyards?",
+    re.IGNORECASE,
+)
+_SELF_IN_GRAVEYARD = re.compile(r"\bthis card\b[^.;]{0,20}?\b(?:from|in) your graveyard", re.IGNORECASE)
+# Žodžiai prieš „card“, kurie nėra kortos rūšis; jais baigiamas daiktavardžio rinkimas iš galo.
+_OBJECT_STOP = {
+    "return", "returns", "put", "puts", "cast", "exile", "exiles", "target", "all", "each", "up",
+    "to", "one", "two", "three", "four", "x", "a", "an", "the", "you", "may", "and", "choose",
+    "another", "other", "of", "any", "that", "player", "players", "your", "hand", "library", "this",
+}
+# Jei prieš „cards in your graveyard“ eina šie žodžiai, tai skaičiavimas ar sąlyga, ne prielaida.
+_COUNTING = {"among", "unless", "are", "there", "if", "for", "number", "many", "more", "fewer"}
 _SELF_COST = re.compile(r"^(?:\{[TQ]\}|[+−-]?(?:\d+|X)|.*\bthis card\b.*)$", re.IGNORECASE)
 
 
@@ -154,11 +179,16 @@ class CardState:
     ability_text: str
     mana_only: bool = False
     self_satisfied: bool = False
+    cost_event: bool = False  # kuriama būsena, kurią sukelia pati kaina („you sacrifice a creature“)
+    prerequisite: int = 0  # >0 – efekto prielaidos eilės numeris („a creature card is in your graveyard“)
 
     @property
     def key(self) -> str:
         face = "" if self.face is None else self.face
-        return f"{face}:{self.ability}:{self.kind[0]}"
+        suffix = "e" if self.cost_event else ""
+        if self.prerequisite:
+            suffix += "p" if self.prerequisite == 1 else f"p{self.prerequisite}"
+        return f"{face}:{self.ability}:{self.kind[0]}{suffix}"
 
 
 def mana_value(mana_cost: str) -> float:
@@ -255,8 +285,9 @@ def _sentence(text: str) -> str:
 
 
 def _is_mana_only(requirement: str) -> bool:
+    """Vien manos reikalavimas (FR-34, žodynas): manos kaina arba aktyvavimo kaina tik iš manos ir {T}."""
     parts = [part.strip() for part in requirement.split(",")]
-    return all(_MANA_SYMBOLS.match(part) and part not in {"{T}", "{Q}"} for part in parts)
+    return all(_MANA_SYMBOLS.match(part) and part != "{Q}" for part in parts)
 
 
 def _cost_self_satisfied(cost: str) -> bool:
@@ -266,6 +297,80 @@ def _cost_self_satisfied(cost: str) -> bool:
     if any(not (_MANA_SYMBOLS.match(part) or _SELF_COST.match(part)) for part in parts):
         return False
     return any(_SELF_COST.match(part) for part in parts)
+
+
+def cost_event_text(cost: str) -> str | None:
+    """Kainos dalys, sukeliančios įvykį, -> „Creates: you sacrifice a creature and pay 2 life“."""
+    parts: list[str] = []
+    for part in (part.strip() for part in _COST_SUFFIX.sub("", cost).split(",")):
+        if parts and part[:1].islower():
+            parts[-1] += ", " + part  # „Pay half your life, rounded up“ – viena kainos dalis
+        elif part:
+            parts.append(part)
+    events = [part[0].lower() + part[1:] for part in parts if _COST_EVENT.match(part)]
+    return "Creates: you " + " and ".join(_sentence(e) for e in events) if events else None
+
+
+def _with_cost_event(states: list[CardState], cost: str) -> list[CardState]:
+    text = cost_event_text(cost)
+    if not text:
+        return states
+    first = states[0]
+    event = CardState(first.face, first.ability, CREATES, text, first.ability_text, cost_event=True)
+    return [first, event, *states[1:]]
+
+
+def effect_prerequisites(effect: str) -> list[str]:
+    """Efekto prielaidos apie kapines: „Return target creature card from your graveyard …“ ->
+    „a creature card is in your graveyard“; „return this card from your graveyard“ ->
+    „this card is in your graveyard“."""
+    found: list[str] = []
+    if _SELF_IN_GRAVEYARD.search(effect):
+        found.append("this card is in your graveyard")
+    for match in _GRAVEYARD_OBJECT.finditer(effect):
+        words = [w.lower() for w in match["words"].split()]
+        if words and words[-1] == "this":
+            continue  # „this card“ – jau įvertinta
+        noun_words: list[str] = []
+        for word in reversed(words):
+            if word in _OBJECT_STOP or word in _COUNTING:
+                break
+            noun_words.insert(0, word)
+        head = words[:len(words) - len(noun_words)]
+        near = head[-4:]
+        if any(word in _COUNTING for word in near) or ("for" in near and "each" in near):
+            continue  # „for each creature card in your graveyard“ – skaičiavimas, ne prielaida
+        if not re.fullmatch(r"[a-z' -]*", " ".join(noun_words)):
+            continue
+        while noun_words and noun_words[0] == "or":
+            noun_words.pop(0)
+        noun = " ".join(noun_words)
+        noun = f"{noun} card" if noun else "card"
+        article = "an" if noun[0] in "aeiou" else "a"
+        extra = (match["extra"] or "").rstrip()
+        place = "your graveyard" if match["owner"].lower() in {"your", "its owner's"} else "a graveyard"
+        found.append(f"{article} {noun}{extra} is in {place}")
+    return list(dict.fromkeys(found))
+
+
+def _with_prerequisites(states: list[CardState]) -> list[CardState]:
+    """Prie gebėjimo prideda efekto prielaidas, jei jų dar nėra gebėjimo reikalaujamose būsenose."""
+    existing = " ".join(s.text.lower() for s in states if s.kind == REQUIRES)
+    result = list(states)
+    number = 0
+    for state in states:
+        if state.kind != CREATES or state.cost_event or state.ability == BODY_ABILITY:
+            continue
+        for prerequisite in effect_prerequisites(state.text.removeprefix("Creates: ")):
+            if prerequisite.lower() in existing:
+                continue
+            existing += " " + prerequisite.lower()
+            number += 1
+            result.insert(result.index(state), CardState(
+                state.face, state.ability, REQUIRES, "Requires: " + prerequisite, state.ability_text,
+                prerequisite=number,
+            ))
+    return result
 
 
 def _condition_self_satisfied(condition: str) -> bool:
@@ -295,6 +400,11 @@ def _split_conditional(text: str) -> tuple[str, str] | None:
 
 def ability_states(prepared: str, original: str, face: int | None, ability: int,
                    is_land: bool) -> list[CardState]:
+    return _with_prerequisites(_ability_states(prepared, original, face, ability, is_land))
+
+
+def _ability_states(prepared: str, original: str, face: int | None, ability: int,
+                    is_land: bool) -> list[CardState]:
     text = _ABILITY_WORD.sub("", prepared).strip()
     if not text:
         return []
@@ -308,15 +418,15 @@ def ability_states(prepared: str, original: str, face: int | None, ability: int,
     additional = _ADDITIONAL_COST.match(text)
     if additional:
         cost = _sentence(additional.group(1))
-        return [state(REQUIRES, cost, self_satisfied=_cost_self_satisfied(cost))]
+        return _with_cost_event([state(REQUIRES, cost, self_satisfied=_cost_self_satisfied(cost))], cost)
 
     activated = _split_activated(text)
     if activated:
         cost, effect = activated
-        return [
+        return _with_cost_event([
             state(REQUIRES, cost, mana_only=_is_mana_only(cost), self_satisfied=_cost_self_satisfied(cost)),
             state(CREATES, effect),
-        ]
+        ], cost)
 
     if _TRIGGER.match(text) or _CONDITION.match(text):
         conditional = _split_conditional(text)
@@ -336,10 +446,12 @@ def keyword_states(part: str, face: int | None, ability: int) -> list[CardState]
                  "self_satisfied": _cost_self_satisfied(requirement)}
     else:
         flags = {"self_satisfied": _condition_self_satisfied(requirement)}
-    return [
+    states = [
         CardState(face, ability, REQUIRES, "Requires: " + _sentence(requirement), part, **flags),
         CardState(face, ability, CREATES, "Creates: " + _sentence(effect), part),
     ]
+    states = _with_cost_event(states, requirement) if kind == _COST_KEYWORD else states
+    return _with_prerequisites(states)
 
 
 def body_states(face_data: dict, face: int | None, keywords: list[str],
@@ -362,7 +474,8 @@ def body_states(face_data: dict, face: int | None, keywords: list[str],
     if mana_cost:
         types = type_line.split("—")[0].strip().lower() or "card"
         states.insert(0, CardState(
-            face, BODY_ABILITY, REQUIRES, f"Requires: casting a {types} spell with mana cost {mana_cost}",
+            face, BODY_ABILITY, REQUIRES,
+            f"Requires: casting {'an' if types[0] in 'aeiou' else 'a'} {types} spell with mana cost {mana_cost}",
             original, mana_only=True,
         ))
     return states

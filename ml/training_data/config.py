@@ -8,6 +8,7 @@ RAW_DIR = DATA_DIR / "raw"
 WORK_DIR = DATA_DIR / "work"
 PROCESSED_DIR = DATA_DIR / "processed"
 MANUAL_PAIRS = DATA_DIR / "manual_test_pairs.jsonl"
+MANUAL_PAIRS_CSV = DATA_DIR / "manual_test_pairs.csv"  # trafaretas „Excel“, skirtukas „;“
 
 SPELLBOOK_URL = "https://json.commanderspellbook.com/variants.json"
 
@@ -41,15 +42,25 @@ INTERACTION_KINDS = {
     "other": "kita",
 }
 
+# Treniravimas (NI-25): MultipleNegativesRankingLoss, CPU užtenka mažam modeliui.
+MODEL_DIR = DATA_DIR / "model"          # suderintas modelis, į git nekeliamas (GitHub Releases)
+TRAIN_EPOCHS = 3
+TRAIN_BATCH_SIZE = 32
+TRAIN_LEARNING_RATE = 2e-5
+RECALL_K = 10
+MIN_TRIPLETS_TO_TRAIN = 100
+RETRAIN_EVERY_TRIPLETS = 200           # automatinis pertreniravimas, kai pagausėja tiek tripletų
+
 LLM_PROVIDERS = [
     {
         "name": "groq", "url": "https://api.groq.com/openai/v1/chat/completions",
         "model": "openai/gpt-oss-120b", "key_env": "GROQ_API_KEY",
-        "requests_per_minute": 30, "requests_per_day": 1000, "tokens_per_day": 200_000,
+        # NFR-18: 30/min, bet nemokamas planas dar riboja ~8 000 žetonų/min, todėl siunčiama rečiau.
+        "requests_per_minute": 8, "requests_per_day": 1000, "tokens_per_day": 200_000,
     },
     {
         "name": "cerebras", "url": "https://api.cerebras.ai/v1/chat/completions",
         "model": "gpt-oss-120b", "key_env": "CEREBRAS_API_KEY",
-        "requests_per_minute": 5, "requests_per_day": None, "tokens_per_day": 1_000_000,
+        "requests_per_minute": 5, "requests_per_day": 2400, "tokens_per_day": 1_000_000,
     },
 ]
