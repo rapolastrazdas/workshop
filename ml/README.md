@@ -47,22 +47,61 @@ pataisykite užklausą `training_data/llm.py`, ištrinkite `links.jsonl`,
 
 ## Rankiniu būdu pažymėtos poros
 
-Apie 50 porų iš sąveikų rūšių, kurių kombinacijose mažai, rašoma į
-`data/manual_test_pairs.jsonl` dar prieš `prepare` (jų kortos priskiriamos
-testavimo aibei). Viena eilutė – viena pora; ištrauka – gebėjimo teksto dalis:
+Apie 50 porų iš sąveikų rūšių, kurių kombinacijose mažai, pildoma trafarete
+`data/manual_test_pairs.csv` (atidaromas „Excel“, skirtukas `;`) dar prieš
+`prepare`, nes jų kortos priskiriamos testavimo aibei. Stulpelis `kind` jau
+užpildytas siūlomu pasiskirstymu, jį galima keisti. Viena eilutė – viena pora:
 
-```json
-{"requires_card": "Ajani's Pridemate", "requires_excerpt": "Whenever you gain life", "creates_card": "Soul Warden", "creates_excerpt": "you gain 1 life", "kind": "life"}
-```
+| Stulpelis | Ką rašyti |
+|---|---|
+| `requires_card` | kortos, kuriai kažko reikia, pavadinimas angliškai |
+| `requires_excerpt` | jos sąlygos ar kainos teksto dalis, pvz., `Whenever you gain life` |
+| `creates_card` | kortos, kuri tai suteikia, pavadinimas |
+| `creates_excerpt` | jos efekto teksto dalis, pvz., `you gain 1 life` |
+| `note` | pastaba sau (neprivaloma) |
+
+Tuščios eilutės praleidžiamos. Patikrinimas (nurodo klaidingas eilutes ir kokias
+būsenas korta turi): `python -m training_data check-manual`.
 
 Sąveikų rūšys: `sacrifice`, `tokens`, `enters`, `dies_or_leaves`, `counters`,
 `untap_tap`, `graveyard`, `card_draw`, `life`, `copy_blink`, `cost_reduction`,
 `mana`, `other`.
 
+## Modelio derinimas (NI-25)
+
+```sh
+python -m model_training train      # MultipleNegativesRankingLoss, užtenka CPU (~10–20 min.)
+python -m model_training evaluate   # recall@10 bazinis ir suderintas, slenkstis (validation)
+python -m model_training package    # data/model/model.tar.gz ir versija VERSION
+```
+
+Treniruojama su tripletais ir pradedančiojo sakinio bei panašios būsenos poromis.
+`recall@10` skaičiuojamas testavimo aibėje atskirai kombinacijų tripletams ir
+rankinėms poroms, paieškos aibė – visų kombinacijų kortų kuriamos būsenos.
+Slenkstis parenkamas validacijos aibėje pagal didžiausią F1.
+
+## Automatizavimas (GitHub Actions)
+
+`.github/workflows/training-data.yml` veikia kas 6 valandas (ir rankiniu būdu,
+Actions → training-data → Run workflow):
+
+1. atkuria ankstesnius rezultatus iš šakos `ml-data` (`work/`, `processed/`);
+2. pirmą kartą paleidžia `prepare`, vėliau – `label`, `mine`, `confirm`, `export`;
+3. jei mokymo tripletų pagausėjo bent 200 (`RETRAIN_EVERY_TRIPLETS`), treniruoja,
+   vertina ir, jei suderintas modelis ne blogesnis už bazinį, įkelia jį į
+   GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
+4. išsaugo rezultatus šakoje `ml-data`, o santrauką – paleidimo „Summary“.
+
+Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
+Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
+sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite
+`ml-data` šaką, paleiskite `review-sample`, `review-apply` ir `export` lokaliai.
+
 ## Atkartojamumas
 
 Visur naudojama ta pati pradinė reikšmė `SEED = 24` (`config.py`).
-`data/raw/` į git nekeliamas (failai parsisiunčiami iš naujo), o
-`data/processed/` ir `data/work/` saugomi repozitorijoje.
+`data/raw/` ir `data/model/` į git nekeliami (failai parsisiunčiami iš naujo,
+modelis – GitHub Releases), o `data/processed/` ir `data/work/` saugomi šakoje
+`ml-data`.
 
 Testai: `pytest -q` iš `ml/` aplanko (vykdomi ir CI `backend` workflow).
