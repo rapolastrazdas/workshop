@@ -50,9 +50,54 @@ def test_enters_trigger_is_satisfied_by_the_card_itself():
         "cmc": 5.0, "power": "2", "toughness": "2",
         "oracle_text": "Flying\nWhen this creature enters, draw two cards.\nEvoke {2}{U}",
     })
-    assert "keywords: Flying, Evoke {2}{U}" in states[1].text
+    assert states[1].text.endswith("keywords: Flying, Evoke {2}{U}")
     condition = states[2]
     assert condition.text == "Requires: When this card enters" and condition.self_satisfied
+    assert texts(states)[4:] == [
+        "Requires: {2}{U}", "Creates: this card enters the battlefield and is sacrificed",
+    ]
+    assert states[4].mana_only and states[4].ability == 2 and states[4].ability_text == "Evoke {2}{U}"
+
+
+def test_keyword_abilities_become_cost_and_effect():
+    finks = split_card({
+        "name": "Kitchen Finks", "type_line": "Creature — Ouphe", "mana_cost": "{1}{G/W}{G/W}",
+        "power": "3", "toughness": "2",
+        "oracle_text": "When this creature enters, you gain 2 life.\nPersist (When this creature dies, "
+                       "if it had no -1/-1 counters on it, return it to the battlefield under its "
+                       "owner's control with a -1/-1 counter on it.)",
+    })
+    assert finks[1].text.endswith("keywords: Persist")
+    dies, back = finks[-2:]
+    assert dies.text == "Requires: When this card dies, if it had no -1/-1 counters on it"
+    assert dies.self_satisfied and dies.ability_text == "Persist"
+    assert back.text.startswith("Creates: return it to the battlefield")
+
+    def keyword_texts(line, type_line="Creature — Beast"):
+        return texts(split_card({"name": "X", "type_line": type_line, "oracle_text": line}))[1:]
+
+    assert keyword_texts("Cycling {2}") == ["Requires: {2}, Discard this card", "Creates: Draw a card"]
+    body = split_card({"name": "X", "type_line": "Creature — Beast",
+                       "oracle_text": "Escape—{3}{B}{B}, Exile four other cards from your graveyard."})[0]
+    assert body.text.endswith("keywords: Escape—{3}{B}{B}")
+    assert keyword_texts("Swampcycling {2}")[1] == (
+        "Creates: Search your library for a swamp card, reveal it, put it into your hand")
+    assert keyword_texts("Escape—{3}{B}{B}, Exile four other cards from your graveyard.") == [
+        "Requires: this card is in your graveyard, {3}{B}{B}, Exile four other cards from your graveyard",
+        "Creates: cast this card from your graveyard",
+    ]
+    assert keyword_texts("Crew 3", "Artifact — Vehicle")[0] == (
+        "Requires: Tap any number of untapped creatures you control with total power 3 or more")
+    assert keyword_texts("Suspend 4—{U}")[0] == (
+        "Requires: {U}, Exile this card from your hand with 4 time counters on it")
+    assert keyword_texts("Ward—Pay 3 life.")[1] == "Creates: counter it unless that player pays 3 life"
+    assert keyword_texts("Flying, ward {2}") == [
+        "Requires: Whenever this card becomes the target of a spell or ability an opponent controls",
+        "Creates: counter it unless that player pays {2}",
+    ]
+    assert keyword_texts("Affinity for artifacts")[0] == "Requires: artifacts you control"
+    assert keyword_texts("Afterlife 2")[1] == (
+        "Creates: create 2 1/1 white and black Spirit creature tokens with flying")
 
 
 def test_simple_land_mana_has_no_states_but_creature_mana_does():

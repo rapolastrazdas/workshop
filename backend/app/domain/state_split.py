@@ -6,7 +6,7 @@ CREATES = "creates"
 BODY_ABILITY = 0
 
 KEYWORDS = (
-    "absorb", "affinity", "afflict", "annihilator", "bestow", "blitz", "bushido", "buyback",
+    "absorb", "affinity", "afflict", "afterlife", "basic landcycling", "encore", "annihilator", "bestow", "blitz", "bushido", "buyback",
     "cascade", "changeling", "companion", "convoke", "crew", "cycling", "dash", "deathtouch",
     "defender", "delve", "devoid", "disturb", "double strike", "dredge", "echo", "embalm",
     "emerge", "enchant", "entwine", "equip", "escape", "eternalize", "evoke", "evolve",
@@ -22,11 +22,111 @@ KEYWORDS = (
 )
 _KEYWORD = re.compile(
     r"^(?P<word>" + "|".join(re.escape(word) for word in sorted(KEYWORDS, key=len, reverse=True))
-    + r"|\w+walk)(?P<tail>.*)$",
+    + r"|\w+walk|\w+cycling)(?P<tail>.*)$",
     re.IGNORECASE,
 )
-_KEYWORD_TAIL = re.compile(r"^(?:|\s*[—{\dX].*|\s+(?:from|with|of)\b.*)$")
+_KEYWORD_TAIL = re.compile(r"^(?:|\s*[—{\dX].*|\s+(?:from|with|of|for)\b.*)$")
 _FREE_TAIL_KEYWORDS = {"enchant", "equip", "partner", "protection", "companion"}
+# Raktažodžiai, kurie iš tikrųjų yra gebėjimai su kaina ar sąlyga ir efektu. Jie skaidomi kaip
+# atskiri gebėjimai pagal raktažodžio taisyklę (priminimo tekstą), o ne dedami į kortos kūną.
+# Vietos: {cost} – kaina, {n} – skaičius, {type} – tipas (pvz., Swampcycling), {rest} – likęs tekstas.
+_TRIGGER_KEYWORD, _COST_KEYWORD = "trigger", "cost"
+_GRAVEYARD_CAST = "this card is in your graveyard, {cost}"
+KEYWORD_ABILITIES = {
+    "persist": (_TRIGGER_KEYWORD, "When this card dies, if it had no -1/-1 counters on it",
+                "return it to the battlefield under its owner's control with a -1/-1 counter on it"),
+    "undying": (_TRIGGER_KEYWORD, "When this card dies, if it had no +1/+1 counters on it",
+                "return it to the battlefield under its owner's control with a +1/+1 counter on it"),
+    "afterlife": (_TRIGGER_KEYWORD, "When this card dies",
+                  "create {n} 1/1 white and black Spirit creature tokens with flying"),
+    "modular": (_TRIGGER_KEYWORD, "When this card dies",
+                "put each +1/+1 counter on it on target artifact creature"),
+    "fabricate": (_TRIGGER_KEYWORD, "When this card enters",
+                  "put {n} +1/+1 counters on it or create {n} 1/1 colorless Servo artifact creature tokens"),
+    "exploit": (_TRIGGER_KEYWORD, "When this card enters", "you may sacrifice a creature"),
+    "living weapon": (_TRIGGER_KEYWORD, "When this card enters",
+                      "create a 0/0 black Phyrexian Germ creature token, then attach this card to it"),
+    "evolve": (_TRIGGER_KEYWORD, "Whenever a creature you control with greater power or toughness enters",
+               "put a +1/+1 counter on this card"),
+    "prowess": (_TRIGGER_KEYWORD, "Whenever you cast a noncreature spell",
+                "this card gets +1/+1 until end of turn"),
+    "exalted": (_TRIGGER_KEYWORD, "Whenever a creature you control attacks alone",
+                "that creature gets +1/+1 until end of turn"),
+    "annihilator": (_TRIGGER_KEYWORD, "Whenever this card attacks", "defending player sacrifices {n} permanents"),
+    "extort": (_TRIGGER_KEYWORD, "Whenever you cast a spell, you may pay {W/B}",
+               "each opponent loses 1 life and you gain that much life"),
+    "ward": (_TRIGGER_KEYWORD,
+             "Whenever this card becomes the target of a spell or ability an opponent controls",
+             "counter it unless that player pays {cost}"),
+    "cascade": (_TRIGGER_KEYWORD, "When you cast this card",
+                "exile cards from the top of your library until you exile a nonland card with lesser "
+                "mana value, then you may cast it without paying its mana cost"),
+    "storm": (_TRIGGER_KEYWORD, "When you cast this card", "copy it for each spell cast before it this turn"),
+    "dredge": (_TRIGGER_KEYWORD, "If you would draw a card while this card is in your graveyard",
+               "mill {n} cards and return this card to your hand instead"),
+    "echo": (_TRIGGER_KEYWORD, "At the beginning of your upkeep, if this card came under your control "
+             "since your last upkeep", "sacrifice it unless you pay {cost}"),
+    "cycling": (_COST_KEYWORD, "{cost}, Discard this card", "Draw a card"),
+    "typecycling": (_COST_KEYWORD, "{cost}, Discard this card",
+                    "Search your library for a {type} card, reveal it, put it into your hand"),
+    "transmute": (_COST_KEYWORD, "{cost}, Discard this card",
+                  "Search your library for a card with the same mana value as this card, put it into your hand"),
+    "madness": (_COST_KEYWORD, "Discard this card", "cast this card for {cost}"),
+    "flashback": (_COST_KEYWORD, _GRAVEYARD_CAST, "cast this card from your graveyard, then exile it"),
+    "escape": (_COST_KEYWORD, _GRAVEYARD_CAST, "cast this card from your graveyard"),
+    "disturb": (_COST_KEYWORD, _GRAVEYARD_CAST, "cast this card transformed from your graveyard"),
+    "unearth": (_COST_KEYWORD, _GRAVEYARD_CAST,
+                "return this card to the battlefield with haste, exile it at the beginning of the next end step"),
+    "embalm": (_COST_KEYWORD, _GRAVEYARD_CAST + ", Exile this card", "create a token that's a copy of this card"),
+    "eternalize": (_COST_KEYWORD, _GRAVEYARD_CAST + ", Exile this card",
+                   "create a token that's a copy of this card, except it's a 4/4 black Zombie"),
+    "encore": (_COST_KEYWORD, _GRAVEYARD_CAST + ", Exile this card",
+               "for each opponent, create a token copy of this card that attacks that opponent this turn"),
+    "scavenge": (_COST_KEYWORD, _GRAVEYARD_CAST + ", Exile this card",
+                 "put +1/+1 counters equal to this card's power on target creature"),
+    "evoke": (_COST_KEYWORD, "{cost}", "this card enters the battlefield and is sacrificed"),
+    "kicker": (_COST_KEYWORD, "{cost} paid as kicker", "this spell is kicked"),
+    "multikicker": (_COST_KEYWORD, "{cost} paid any number of times as kicker",
+                    "this spell is kicked once for each time"),
+    "buyback": (_COST_KEYWORD, "{cost} paid as buyback", "put this card into your hand as it resolves"),
+    "entwine": (_COST_KEYWORD, "{cost} paid as entwine", "choose all modes of this spell"),
+    "offspring": (_COST_KEYWORD, "{cost} paid as offspring",
+                  "When this card enters, create a 1/1 token copy of it"),
+    "equip": (_COST_KEYWORD, "{cost}", "attach this card to target creature you control"),
+    "reconfigure": (_COST_KEYWORD, "{cost}", "attach this card to target creature you control or unattach it"),
+    "bestow": (_COST_KEYWORD, "{cost}", "this card enters attached to target creature as an Aura"),
+    "overload": (_COST_KEYWORD, "{cost}", "this spell affects each object instead of one target"),
+    "dash": (_COST_KEYWORD, "{cost}",
+             "this card gains haste and returns to its owner's hand at the beginning of the next end step"),
+    "blitz": (_COST_KEYWORD, "{cost}",
+              "this card gains haste and \"When this creature dies, draw a card\" and is sacrificed at the "
+              "beginning of the next end step"),
+    "ninjutsu": (_COST_KEYWORD, "{cost}, Return an unblocked attacking creature you control to its owner's hand",
+                 "put this card onto the battlefield tapped and attacking"),
+    "mutate": (_COST_KEYWORD, "{cost}, target non-Human creature you own",
+               "this card merges with that creature"),
+    "crew": (_COST_KEYWORD, "Tap any number of untapped creatures you control with total power {n} or more",
+             "this card becomes an artifact creature until end of turn"),
+    "outlast": (_COST_KEYWORD, "{cost}, {T}", "put a +1/+1 counter on this card"),
+    "suspend": (_COST_KEYWORD, "{cost}, Exile this card from your hand with {n} time counters on it",
+                "cast it without paying its mana cost when the last time counter is removed"),
+    "foretell": (_COST_KEYWORD, "{2}, Exile this card from your hand face down",
+                 "cast it on a later turn for {cost}"),
+    "plot": (_COST_KEYWORD, "{cost}, Exile this card from your hand",
+             "cast it without paying its mana cost on a later turn"),
+    "spectacle": (_COST_KEYWORD, "an opponent lost life this turn, {cost}", "cast this card for {cost}"),
+    "miracle": (_COST_KEYWORD, "this card is the first card you drew this turn, {cost}",
+                "cast this card for {cost}"),
+    "emerge": (_COST_KEYWORD, "Sacrifice a creature, {cost}",
+               "cast this spell, reducing its cost by the sacrificed creature's mana value"),
+    "convoke": (_COST_KEYWORD, "Tap untapped creatures you control",
+                "each tapped creature pays for {1} or one mana of its color of this spell"),
+    "improvise": (_COST_KEYWORD, "Tap untapped artifacts you control",
+                  "each tapped artifact pays for {1} of this spell"),
+    "delve": (_COST_KEYWORD, "Exile cards from your graveyard", "each exiled card pays for {1} of this spell"),
+    "affinity": (_COST_KEYWORD, "{rest} you control", "this spell costs {1} less to cast for each of them"),
+}
+_DASH_KEYWORD = re.compile(r"^(?P<word>[A-Za-z][a-z ]*?)(?: \d+)?—(?P<tail>.+)$")
 _REMINDER = re.compile(r"\s*\([^()]*\)")
 _ABILITY_WORD = re.compile(r"^(?!Choose\b)[A-Z][\w'’ -]{1,30} — (?=\S)")
 _SELF_REFERENCE = re.compile(
@@ -103,6 +203,46 @@ def _is_keyword(part: str) -> bool:
     if tail and tail[0] not in " —{":
         return False
     return match["word"].lower() in _FREE_TAIL_KEYWORDS or bool(_KEYWORD_TAIL.match(tail))
+
+
+def keyword_ability(part: str) -> tuple[str, str, str] | None:
+    """Raktažodis su kaina ar sąlyga -> (tipas, reikalaujama, kuriama); paprastas raktažodis -> None."""
+    match = _KEYWORD.match(part)
+    if not match:
+        return None
+    word, tail = match["word"].lower(), match["tail"].strip()
+    kind_type = ""
+    if word.endswith("cycling") and word != "cycling":
+        kind_type, word = word.removesuffix("cycling").strip(), "typecycling"
+    template = KEYWORD_ABILITIES.get(word)
+    if not template:
+        return None
+    number = re.search(r"\d+", tail)
+    cost = tail.split("—", 1)[1] if "—" in tail else tail
+    if word == "suspend" or (number and "{" not in cost and "—" not in tail):
+        cost = tail.split("—", 1)[1] if "—" in tail else ""
+    if word in {"ward", "echo"}:
+        cost = re.sub(r"(?i)^pay\s+", "", cost)  # „Ward—Pay 3 life“ -> „pays 3 life“
+    values = {"{cost}": _sentence(cost), "{n}": number.group() if number else "1",
+              "{type}": kind_type, "{rest}": tail.removeprefix("for ").strip()}
+
+    def fill(text: str) -> str:
+        for key, value in values.items():
+            text = text.replace(key, value)
+        return re.sub(r"^,\s*|,\s*(?=,|$)", "", text).strip()
+
+    return template[0], fill(template[1]), fill(template[2])
+
+
+def keyword_line_parts(line: str) -> list[str] | None:
+    """Raktažodžių eilutės dalys; „Escape—{3}{B}{B}, Exile …“ – viena dalis su kableliais."""
+    dashed = _DASH_KEYWORD.match(line)
+    if dashed and dashed["word"].lower() in KEYWORD_ABILITIES:
+        return [line]
+    parts = [part.strip() for part in re.split(r"[,;]\s*", line) if part.strip()]
+    if parts and all(_is_keyword(part) for part in parts):
+        return parts
+    return None
 
 
 def is_keyword_line(line: str) -> bool:
@@ -189,6 +329,19 @@ def ability_states(prepared: str, original: str, face: int | None, ability: int,
     return [state(CREATES, text)]
 
 
+def keyword_states(part: str, face: int | None, ability: int) -> list[CardState]:
+    kind, requirement, effect = keyword_ability(part)
+    if kind == _COST_KEYWORD:
+        flags = {"mana_only": _is_mana_only(requirement),
+                 "self_satisfied": _cost_self_satisfied(requirement)}
+    else:
+        flags = {"self_satisfied": _condition_self_satisfied(requirement)}
+    return [
+        CardState(face, ability, REQUIRES, "Requires: " + _sentence(requirement), part, **flags),
+        CardState(face, ability, CREATES, "Creates: " + _sentence(effect), part),
+    ]
+
+
 def body_states(face_data: dict, face: int | None, keywords: list[str],
                 card_mana_value: float | None) -> list[CardState]:
     type_line = face_data.get("type_line") or ""
@@ -225,8 +378,15 @@ def split_face(face_data: dict, face: int | None, card_mana_value: float | None 
         prepared = prepare_text(original, name).strip()
         if not prepared:
             continue
-        if is_keyword_line(prepared):
-            keywords.extend(part.strip() for part in re.split(r"[,;]\s*", prepared) if part.strip())
+        parts = keyword_line_parts(prepared)
+        if parts:
+            for part in parts:
+                # Visi raktažodžiai – kortos kūne („Whenever you cycle …“ turi rasti kortas su
+                # „Cycling“), o gebėjimai su kaina ar sąlyga dar ir skaidomi atskirai.
+                keywords.append(part.split(", ")[0])
+                if keyword_ability(part):
+                    ability += 1
+                    states.extend(keyword_states(part, face, ability))
             continue
         ability += 1
         states.extend(ability_states(prepared, original, face, ability, is_land))
