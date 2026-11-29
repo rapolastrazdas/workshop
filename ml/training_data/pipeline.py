@@ -1,0 +1,305 @@
+import csv
+import hashlib
+import logging
+import random
+from collections import Counter, defaultdict
+
+from . import config, llm, sources, splits
+from .jsonl import append_jsonl, read_json, read_jsonl, write_json, write_jsonl
+
+LOG = logging.getLogger(__name__)
+W = config.WORK_DIR
+CARDS, ASSIGNMENT, PAIRS = W / "cards.jsonl", W / "assignment.json", W / "pairs.jsonl"
+LINKS, REJECTED = W / "links.jsonl", W / "rejected.jsonl"
+CANDIDATES, TRIPLETS = W / "candidates.jsonl", W / "triplets.jsonl"
+REVIEW, DECISIONS = W / "review.csv", W / "review_decisions.json"
+MANUAL_RESOLVED = W / "manual_pairs.jsonl"
+
+
+def short_id(*parts: str) -> str:
+    return hashlib.sha1("|".join(parts).encode()).hexdigest()[:12]
+
+
+def _cards() -> dict[str, dict]:
+    return {card["id"]: card for card in read_jsonl(CARDS)}
+
+
+def resolve_manual_pairs(rows: list[dict], all_cards: dict[str, dict]) -> list[dict]:
+    by_name = {card["name"].lower(): card for card in all_cards.values()}
+
+    def find(name: str, excerpt: str, kind: str) -> tuple[dict, dict]:
+        card = by_name.get(name.lower())
+        if not card:
+            raise ValueError(f"Rankinėje poroje nerasta korta „{name}“")
+        for state in sources.states_of(card, kind):
+            if excerpt.lower() in (state["ability_text"] + " " + state["text"]).lower():
+                return card, state
+        options = "; ".join(s["text"] for s in sources.states_of(card, kind))
+        raise ValueError(f"„{name}“ neturi {kind} būsenos su „{excerpt}“. Yra: {options}")
+
+    resolved = []
+    for row in rows:
+        req_card, req = find(row["requires_card"], row["requires_excerpt"], "requires")
+        cre_card, cre = find(row["creates_card"], row["creates_excerpt"], "creates")
+        if row.get("kind") not in config.INTERACTION_KINDS:
+            raise ValueError(f"Nežinoma sąveikos rūšis: {row.get('kind')}")
+        resolved.append({
+            "id": short_id("manual", req["id"], cre["id"]), "kind": row["kind"],
+            "requires": {"card_id": req_card["id"], "state_id": req["id"], "text": req["text"]},
+            "creates": {"card_id": cre_card["id"], "state_id": cre["id"], "text": cre["text"]},
+        })
+    return resolved
+
+
+def prepare() -> None:
+    combos = sources.load_combos(sources.download_spellbook())
+    pairs = sources.combo_pairs(combos)
+    all_cards = sources.load_cards(sources.download_scryfall_cards())
+    manual = resolve_manual_pairs(list(read_jsonl(config.MANUAL_PAIRS)), all_cards)
+    manual_cards = {p[side]["card_id"] for p in manual for side in ("requires", "creates")}
+
+    combo_cards = {card for pair in pairs for card in pair}
+    cards = {card_id: all_cards[card_id] for card_id in combo_cards if card_id in all_cards}
+    pairs = {pair: ids for pair, ids in pairs.items() if all(card in cards for card in pair)}
+    for card_id in manual_cards:
+        cards.setdefault(card_id, all_cards[card_id])
+
+    assignment = splits.assign_cards(cards, pairs, sources.functional_key, manual_cards)
+    sample = splits.sample_pairs(list(pairs), assignment)
+    for row in sample:
+        row["id"] = short_id(*row["pair"])
+        row["combos"] = pairs[tuple(row["pair"])][:5]
+    write_jsonl(CARDS, (cards[card_id] for card_id in sorted(cards)))
+    write_json(ASSIGNMENT, assignment)
+    write_jsonl(PAIRS, sample)
+    write_json(W / "known_pairs.json", sorted(map(list, pairs)))
+    write_jsonl(MANUAL_RESOLVED, manual)
+    LOG.info("Kombinacijų: %d, porų: %d, kortų: %d, imtis: %s, rankinių porų: %d",
+             len(combos), len(pairs), len(cards), dict(Counter(r["split"] for r in sample)), len(manual))
+
+
+def extra_sample() -> None:
+    assignment = read_json(ASSIGNMENT)
+    known = [tuple(pair) for pair in read_json(W / "known_pairs.json")]
+    taken = list(read_jsonl(PAIRS))
+    used = Counter(card for row in taken for card in row["pair"])
+    extra = splits.sample_pairs(known, assignment, targets={"train": config.EXTRA_PAIRS}, used=used,
+                                exclude={tuple(row["pair"]) for row in taken},
+                                seed=config.SEED + len(taken))
+    for row in extra:
+        row["id"] = short_id(*row["pair"])
+        row["combos"] = []
+        append_jsonl(PAIRS, row)
+    LOG.info("Pridėta papildomų mokymo porų: %d", len(extra))
+
+
+def _batches(rows: list, size: int = config.PAIRS_PER_REQUEST):
+    for start in range(0, len(rows), size):
+        yield rows[start:start + size]
+
+
+def label(pool: llm.ProviderPool | None = None) -> None:
+    pool = pool or llm.ProviderPool()
+    cards = _cards()
+    done = {row["id"] for row in read_jsonl(LINKS)} | {row["id"] for row in read_jsonl(REJECTED)}
+    pending = [row for row in read_jsonl(PAIRS) if row["id"] not in done]
+    prompt = llm.link_prompt()
+    for batch in _batches(pending):
+        pairs = [tuple(cards[card_id] for card_id in row["pair"]) for row in batch]
+        try:
+            results, errors = llm.ask_batch(pool, prompt, pairs, llm.link_batch,
+                                            llm.validate_link_entry, "pairs")
+        except llm.QuotaExhausted:
+            LOG.warning("Šiandienos LLM limitai išnaudoti. Paleiskite „label“ rytoj – darbas tęsis.")
+            return
+        for index, row in enumerate(batch):
+            if index in results:
+                append_jsonl(LINKS, {**row, "links": results[index]})
+            else:
+                append_jsonl(REJECTED, {**row, "stage": "label", "error": errors[index]})
+
+
+def load_encoder():
+    from sentence_transformers import SentenceTransformer
+    model = SentenceTransformer(config.BASE_MODEL)
+    return lambda texts: model.encode(texts, normalize_embeddings=True, convert_to_numpy=True)
+
+
+def _pool_splits(split: str) -> set[str]:
+    return {"train"} if split == "train" else {"train", split}
+
+
+def mine_candidates(encode=None) -> None:
+    import numpy as np
+
+    encode = encode or load_encoder()
+    cards, assignment = _cards(), read_json(ASSIGNMENT)
+    partners = defaultdict(set)
+    for a, b in read_json(W / "known_pairs.json"):
+        partners[a].add(b)
+        partners[b].add(a)
+    pool = [(card_id, state) for card_id, card in sorted(cards.items())
+            for state in sources.states_of(card, "creates")]
+    vectors = np.asarray(encode([state["text"] for _, state in pool]))
+    index = {state["id"]: i for i, (_, state) in enumerate(pool)}
+
+    rows = []
+    for row in read_jsonl(LINKS):
+        allowed = _pool_splits(row["split"])
+        for link in row["links"]:
+            anchor_card = link["requires"].split(":")[0]
+            blocked = partners[anchor_card] | {anchor_card}
+            scores = vectors @ vectors[index[link["creates"]]]
+            candidates = []
+            for i in np.argsort(-scores):
+                card_id, state = pool[i]
+                if card_id in blocked or assignment.get(card_id) not in allowed:
+                    continue
+                candidates.append({"id": state["id"], "text": state["text"]})
+                if len(candidates) == config.HARD_NEGATIVE_CANDIDATES:
+                    break
+            rows.append({"id": short_id(row["id"], link["requires"], link["creates"]),
+                         "pair_id": row["id"], "split": row["split"], "link": link,
+                         "candidates": candidates})
+    write_jsonl(CANDIDATES, rows)
+    LOG.info("Kandidatų eilučių: %d", len(rows))
+
+
+def _state(cards: dict, state_id: str) -> dict:
+    card = cards[state_id.split(":")[0]]
+    state = next(s for s in card["states"] if s["id"] == state_id)
+    return {"card_id": card["id"], "state_id": state_id, "text": state["text"]}
+
+
+def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> None:
+    pool = pool or llm.ProviderPool()
+    cards, assignment = _cards(), read_json(ASSIGNMENT)
+    rng = random.Random(seed)
+    done = {row["id"] for row in read_jsonl(TRIPLETS)} | {row["id"] for row in read_jsonl(REJECTED)}
+    partners = defaultdict(set)
+    for a, b in read_json(W / "known_pairs.json"):
+        partners[a].add(b)
+        partners[b].add(a)
+    train_creates = [(card_id, s) for card_id, card in sorted(cards.items())
+                     if assignment.get(card_id) == "train" for s in sources.states_of(card, "creates")]
+    pending = [row for row in read_jsonl(CANDIDATES) if row["id"] not in done]
+    for batch in _batches(pending):
+        anchors = [_state(cards, row["link"]["requires"]) for row in batch]
+        asked = [i for i, row in enumerate(batch) if row["candidates"]]
+        try:
+            results, errors = llm.ask_batch(
+                pool, llm.CONFIRM_PROMPT, [(anchors[i], batch[i]["candidates"]) for i in asked],
+                llm.confirm_batch, llm.validate_confirmation, "tasks")
+        except llm.QuotaExhausted:
+            LOG.warning("Šiandienos LLM limitai išnaudoti. Paleiskite „confirm“ rytoj.")
+            return
+        confirmed = {asked[k]: ids for k, ids in results.items()}
+        failed = {asked[k]: error for k, error in errors.items()}
+        for index, row in enumerate(batch):
+            if index in failed:
+                append_jsonl(REJECTED, {"id": row["id"], "pair_id": row["pair_id"], "stage": "confirm",
+                                        "error": failed[index]})
+                continue
+            anchor, negative, source = anchors[index], None, "model"
+            if confirmed.get(index):
+                negative = _state(cards, confirmed[index][0])
+            else:
+                blocked = partners[anchor["card_id"]] | {anchor["card_id"]}
+                _, choice = rng.choice([item for item in train_creates if item[0] not in blocked])
+                negative, source = _state(cards, choice["id"]), "random"
+            link = row["link"]
+            append_jsonl(TRIPLETS, {
+                "id": row["id"], "split": row["split"], "pair_id": row["pair_id"],
+                "anchor": anchor, "positive": _state(cards, link["creates"]), "negative": negative,
+                "negative_source": source, "kind": link["kind"], "sentence": link["sentence"],
+            })
+
+
+REVIEW_COLUMNS = ["id", "kind", "anchor", "positive", "negative", "sentence",
+                  "verdict", "fixed_kind", "fixed_sentence", "note"]
+
+
+def review_sample(size: int = config.REVIEW_SAMPLE, seed: int = config.SEED) -> None:
+    triplets = list(read_jsonl(TRIPLETS))
+    by_kind = defaultdict(list)
+    for row in triplets:
+        by_kind[row["kind"]].append(row)
+    rng = random.Random(seed)
+    chosen = []
+    for _kind, rows in sorted(by_kind.items()):
+        quota = max(1, round(size * len(rows) / max(1, len(triplets))))
+        chosen.extend(rng.sample(rows, min(quota, len(rows))))
+    REVIEW.parent.mkdir(parents=True, exist_ok=True)
+    with REVIEW.open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, REVIEW_COLUMNS, delimiter=";")
+        writer.writeheader()
+        for row in chosen:
+            writer.writerow({"id": row["id"], "kind": row["kind"], "anchor": row["anchor"]["text"],
+                             "positive": row["positive"]["text"], "negative": row["negative"]["text"],
+                             "sentence": row["sentence"], "verdict": "ok"})
+    LOG.info("Peržiūrai paruošta %d tripletų: %s", len(chosen), REVIEW)
+
+
+def review_apply() -> float:
+    with REVIEW.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file, delimiter=";"))
+    decisions, errors = {}, 0
+    for row in rows:
+        verdict = (row.get("verdict") or "ok").strip().lower()
+        if verdict not in {"ok", "fix", "reject"}:
+            raise ValueError(f"{row['id']}: verdict turi būti ok, fix arba reject")
+        if verdict == "fix" and row.get("fixed_kind") and row["fixed_kind"] not in config.INTERACTION_KINDS:
+            raise ValueError(f"{row['id']}: nežinoma rūšis {row['fixed_kind']}")
+        errors += verdict != "ok"
+        decisions[row["id"]] = {"verdict": verdict, "kind": row.get("fixed_kind") or None,
+                                "sentence": row.get("fixed_sentence") or None}
+    rate = errors / max(1, len(rows))
+    write_json(DECISIONS, {"error_rate": rate, "reviewed": len(rows), "decisions": decisions})
+    if rate > config.REVIEW_MAX_ERROR_RATE:
+        LOG.warning("Klaidų %.1f %% > 10 %%: pataisykite LLM užklausą (llm.py) ir sudarykite rinkinius "
+                    "iš naujo (ištrinkite links.jsonl, candidates.jsonl, triplets.jsonl).", rate * 100)
+    else:
+        LOG.info("Klaidų %.1f %%: pataisymai bus pritaikyti eksportuojant.", rate * 100)
+    return rate
+
+
+def export() -> dict:
+    review = read_json(DECISIONS, {"decisions": {}, "error_rate": None})
+    decisions = review["decisions"]
+    out = {name: [] for name in splits.SPLITS}
+    for row in read_jsonl(TRIPLETS):
+        decision = decisions.get(row["id"], {"verdict": "ok"})
+        if decision["verdict"] == "reject":
+            continue
+        if decision["verdict"] == "fix":
+            row = {**row, "kind": decision.get("kind") or row["kind"],
+                   "sentence": decision.get("sentence") or row["sentence"], "reviewed": "fixed"}
+        elif row["id"] in decisions:
+            row = {**row, "reviewed": "ok"}
+        out[row["split"]].append(row)
+    counts = {name: write_jsonl(config.PROCESSED_DIR / f"{name}.jsonl", rows) for name, rows in out.items()}
+    counts["test_manual"] = write_jsonl(config.PROCESSED_DIR / "test_manual.jsonl", read_jsonl(MANUAL_RESOLVED))
+    summary = {
+        "seed": config.SEED, "base_model": config.BASE_MODEL, "counts": counts,
+        "kinds": {name: dict(Counter(r["kind"] for r in rows)) for name, rows in out.items()},
+        "negative_sources": dict(Counter(r["negative_source"] for rows in out.values() for r in rows)),
+        "rejected_by_llm": sum(1 for _ in read_jsonl(REJECTED)),
+        "review_error_rate": review["error_rate"],
+    }
+    write_json(config.PROCESSED_DIR / "summary.json", summary)
+    if counts["train"] < config.MIN_TRAIN_PAIRS:
+        LOG.warning("Mokymo tripletų %d < %d: paleiskite „extra“, tada „label“, „mine“, „confirm“.",
+                    counts["train"], config.MIN_TRAIN_PAIRS)
+    return summary
+
+
+def status() -> dict:
+    result = {
+        "pairs": Counter(r["split"] for r in read_jsonl(PAIRS)),
+        "labelled": sum(1 for _ in read_jsonl(LINKS)),
+        "links": sum(len(r["links"]) for r in read_jsonl(LINKS)),
+        "triplets": Counter(r["split"] for r in read_jsonl(TRIPLETS)),
+        "rejected": Counter(r["stage"] for r in read_jsonl(REJECTED)),
+        "llm_usage": read_json(llm.USAGE_FILE, {}),
+    }
+    return result
