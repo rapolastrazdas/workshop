@@ -19,12 +19,14 @@ def test_activated_ability_cost_and_effect():
         "oracle_text": "Sacrifice a creature: Add {C}{C}.",
     })
     assert texts(states) == [
-        "Requires: casting a artifact spell with mana cost {3}",
+        "Requires: casting an artifact spell with mana cost {3}",
         "Creates: Artifact, mana value 3",
         "Requires: Sacrifice a creature",
+        "Creates: you sacrifice a creature",
         "Creates: Add {C}{C}",
     ]
-    cast, _, cost, _ = states
+    cast, _, cost, event, _ = states
+    assert event.cost_event and event.key == ":1:ce" and cost.key == ":1:r"
     assert cast.mana_only and not cast.self_satisfied
     assert not cost.mana_only and not cost.self_satisfied
     assert cost.ability_text == "Sacrifice a creature: Add {C}{C}."
@@ -74,7 +76,8 @@ def test_keyword_abilities_become_cost_and_effect():
     assert back.text.startswith("Creates: return it to the battlefield")
 
     def keyword_texts(line, type_line="Creature — Beast"):
-        return texts(split_card({"name": "X", "type_line": type_line, "oracle_text": line}))[1:]
+        states = split_card({"name": "X", "type_line": type_line, "oracle_text": line})
+        return [state.text for state in states[1:] if not state.cost_event]
 
     assert keyword_texts("Cycling {2}") == ["Requires: {2}, Discard this card", "Creates: Draw a card"]
     body = split_card({"name": "X", "type_line": "Creature — Beast",
@@ -113,7 +116,7 @@ def test_simple_land_mana_has_no_states_but_creature_mana_does():
         "cmc": 1.0, "power": "1", "toughness": "1", "oracle_text": "{T}: Add {G}.",
     })
     tap, add = elves[2:]
-    assert tap.text == "Requires: {T}" and tap.self_satisfied and not tap.mana_only
+    assert tap.text == "Requires: {T}" and tap.self_satisfied and tap.mana_only
     assert add.text == "Creates: Add {G}"
 
 
@@ -125,6 +128,7 @@ def test_static_condition_additional_cost_and_modal_spell():
     })
     assert texts(states)[2:] == [
         "Requires: sacrifice a creature",
+        "Creates: you sacrifice a creature",
         "Creates: this card deals damage equal to the sacrificed creature's power to any target",
     ]
     modal = split_card({
@@ -169,7 +173,7 @@ def test_multi_face_cards_split_each_face_separately():
     assert {state.face for state in states} == {0, 1}
     ice = [state for state in states if state.face == 1]
     assert texts(ice) == [
-        "Requires: casting a instant spell with mana cost {1}{U}",
+        "Requires: casting an instant spell with mana cost {1}{U}",
         "Creates: Instant, mana value 2",
         "Creates: Tap target permanent",
         "Creates: Draw a card",
@@ -199,3 +203,75 @@ def test_helpers():
     assert not is_keyword_line("Enchanted creature gets +2/+2.")
     assert not is_keyword_line("Equipped creature has flying.")
     assert is_keyword_line("Enchant creature you control")
+
+
+def test_cost_events_become_created_states():
+    def events(card):
+        return [state.text for state in split_card(card) if state.cost_event]
+
+    kuro = {"name": "Kuro, Pitlord", "type_line": "Legendary Creature — Demon Spirit",
+            "oracle_text": "Pay 1 life: Target creature gets -1/-1 until end of turn."}
+    assert events(kuro) == ["Creates: you pay 1 life"]
+    ruse = {"name": "Familiar's Ruse", "type_line": "Instant", "oracle_text":
+            "As an additional cost to cast this spell, return a creature you control to its owner's hand.\n"
+            "Counter target spell."}
+    assert events(ruse) == ["Creates: you return a creature you control to its owner's hand"]
+    grinder = {"name": "Organ Grinder", "type_line": "Creature — Zombie",
+               "oracle_text": "{T}, Exile three cards from your graveyard: Target player loses 3 life."}
+    assert events(grinder) == ["Creates: you exile three cards from your graveyard"]
+    assert events({"name": "X", "type_line": "Creature", "oracle_text": "Cycling {2}"}) == [
+        "Creates: you discard this card"]
+    assert events({"name": "Slaughter", "type_line": "Instant",
+                   "oracle_text": "Buyback—Pay 4 life.\nDestroy target nonblack creature."}) == [
+        "Creates: you pay 4 life"]
+    assert events({"name": "X", "type_line": "Artifact", "oracle_text": "{2}, {T}: Draw a card."}) == []
+    assert events({"name": "X", "type_line": "Enchantment", "oracle_text":
+                   "{B}{B}, Pay half your life, rounded up: Destroy target nonblack creature."}) == [
+        "Creates: you pay half your life, rounded up"]
+    keys = [state.key for state in split_card(kuro)]
+    assert len(keys) == len(set(keys))
+
+
+def test_graveyard_prerequisites_of_effects_become_required_states():
+    def prerequisites(card):
+        return [state.text for state in split_card(card) if state.prerequisite]
+
+    footsteps = {"name": "Footsteps of the Goryo", "type_line": "Sorcery — Arcane", "oracle_text":
+                 "Return target creature card from your graveyard to the battlefield. Sacrifice that "
+                 "creature at the beginning of the next end step."}
+    assert prerequisites(footsteps) == ["Requires: a creature card is in your graveyard"]
+    salvagers = {"name": "Auriok Salvagers", "type_line": "Creature — Human Soldier", "oracle_text":
+                 "{1}{W}: Return target artifact card with mana value 1 or less from your graveyard "
+                 "to your hand."}
+    assert prerequisites(salvagers) == [
+        "Requires: an artifact card with mana value 1 or less is in your graveyard"]
+    bloodghast = {"name": "Bloodghast", "type_line": "Creature — Vampire Spirit", "oracle_text":
+                  "Landfall — Whenever a land you control enters, you may return Bloodghast from "
+                  "your graveyard to the battlefield."}
+    states = split_card(bloodghast)
+    assert prerequisites(bloodghast) == ["Requires: this card is in your graveyard"]
+    assert len({state.key for state in states}) == len(states)
+    call = {"name": "Twilight's Call", "type_line": "Sorcery", "oracle_text":
+            "Each player returns all creature cards from their graveyard to the battlefield."}
+    assert prerequisites(call) == ["Requires: a creature card is in a graveyard"]
+    # Jau esanti sąlyga nedubliuojama, skaičiavimas nelaikomas prielaida.
+    assert prerequisites({"name": "X", "type_line": "Sorcery", "oracle_text": "Flashback {2}{B}"}) == []
+    assert prerequisites({"name": "X", "type_line": "Creature", "oracle_text":
+                          "This creature gets +1/+1 for each creature card in your graveyard."}) == []
+
+
+def test_report_rules_for_mana_requirements_and_simple_lands():
+    def texts_of(card):
+        return [state.text for state in split_card(card)]
+
+    for text in ["{T}: Add {G} or {W}.", "{T}: Add {R}, {G}, or {W}.", "{T}: Add {C}."]:
+        assert texts_of({"name": "L", "type_line": "Land", "oracle_text": text}) == [
+            "Creates: Land, mana value 0"]
+    painland = texts_of({"name": "L", "type_line": "Land", "oracle_text":
+                         "{T}: Add {R} or {G}. This land deals 1 damage to you."})
+    assert len(painland) == 3
+    stone = split_card({"name": "Mind Stone", "type_line": "Artifact", "mana_cost": "{2}",
+                        "oracle_text": "{T}: Add {C}.\n{1}, {T}, Sacrifice this card: Draw a card."})
+    tap, sac = stone[2], stone[4]
+    assert tap.text == "Requires: {T}" and tap.mana_only
+    assert sac.text == "Requires: {1}, {T}, Sacrifice this card" and not sac.mana_only
