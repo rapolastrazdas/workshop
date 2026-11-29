@@ -1,0 +1,4 @@
+-r ../backend/requirements.txt
+sentence-transformers==3.4.1
+numpy>=2,<3
+pytest>=8,<10

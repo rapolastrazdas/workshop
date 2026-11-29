@@ -6,6 +6,7 @@ on:
     branches: [develop, main]
     paths:
       - "backend/**"
+      - "ml/**"
       - ".github/workflows/backend.yml"
   workflow_call:          # main šakoje paleidžia deploy.yml
 
@@ -30,10 +31,17 @@ jobs:
         with:
           python-version: "3.13"          # kaip backend/Dockerfile
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          cache-dependency-path: |
+            backend/requirements*.txt
+            ml/requirements.txt
 
       - name: Priklausomybės
         run: pip install -r requirements-dev.txt
 
       - name: Testai
         run: pytest -q
+
+      - name: Mokymo duomenų rengimo testai (ml/, NI-24)
+        run: |
+          pip install "numpy>=2,<3"
+          pytest -q ../ml/tests
