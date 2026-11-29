@@ -1,6 +1,6 @@
-import json
 import logging
 import sys
+import urllib.error
 import urllib.request
 from itertools import combinations
 from pathlib import Path
@@ -14,18 +14,27 @@ LOG = logging.getLogger(__name__)
 HEADERS = {"User-Agent": "UrzasWorkshop/1.0 (NI-24 training data)", "Accept": "application/json"}
 
 
-def download_once(url: str, target: Path) -> Path:
+def download_once(url: str, target: Path, attempts: int = 5) -> Path:
+    """Atsisiunčia failą vieną kartą; nutrūkus tęsia nuo ten, kur sustojo (HTTP Range)."""
     if target.exists():
         LOG.info("%s jau atsisiųstas, nesiunčiama iš naujo", target.name)
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(target.suffix + ".part")
-    request = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as file:
-        while block := response.read(1 << 20):
-            file.write(block)
-    partial.replace(target)
-    return target
+    for attempt in range(1, attempts + 1):
+        offset = partial.stat().st_size if partial.exists() else 0
+        headers = {**HEADERS, **({"Range": f"bytes={offset}-"} if offset else {})}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+                resumed = offset and response.status == 206
+                with partial.open("ab" if resumed else "wb") as file:
+                    while block := response.read(1 << 20):
+                        file.write(block)
+            partial.replace(target)
+            return target
+        except (OSError, urllib.error.URLError) as error:
+            LOG.warning("Atsisiuntimas nutrūko (%s), bandymas %d/%d", error, attempt, attempts)
+    raise RuntimeError(f"Nepavyko atsisiųsti {url}")
 
 
 def download_spellbook() -> Path:
@@ -33,16 +42,20 @@ def download_spellbook() -> Path:
 
 
 def download_scryfall_cards() -> Path:
-    target = config.RAW_DIR / "scryfall_oracle_cards.json"
-    if target.exists():
-        return target
+    """„Oracle Cards“ failas per backend „Scryfall“ klientą, kaip NI-23 kortų atnaujinimo užduotyje:
+    dabartinis jsonl_download_uri (JSONL, gali būti gzip) arba ankstesnis download_uri (JSON masyvas)."""
+    for existing in (config.RAW_DIR / "scryfall_oracle_cards.jsonl", config.RAW_DIR / "scryfall_oracle_cards.json"):
+        if existing.exists():
+            return existing
     from app.data import scryfall
     with scryfall.bulk_client() as client:
         descriptor = scryfall.oracle_cards_descriptor(client)
+        jsonl_url = descriptor.get("jsonl_download_uri")
+        target = config.RAW_DIR / ("scryfall_oracle_cards.jsonl" if jsonl_url else "scryfall_oracle_cards.json")
         target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_suffix(".json.part")
+        partial = target.with_suffix(target.suffix + ".part")
         with partial.open("wb") as file:
-            scryfall.download_to(client, descriptor["download_uri"], file)
+            scryfall.download_to(client, jsonl_url or descriptor["download_uri"], file)
     partial.replace(target)
     return target
 
@@ -79,12 +92,14 @@ def infinite_combos(variants: list[dict]) -> list[dict]:
 
 
 def load_combos(path: Path) -> list[dict]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(data, dict):
-        variants = data.get("variants") or data.get("results") or []
-    else:
-        variants = data
-    return infinite_combos(variants)
+    """Spellbook failas yra keli GB, todėl variantai skaitomi srautu (ijson)."""
+    import ijson
+
+    with path.open("rb") as file:
+        first = file.read(64).lstrip()
+        file.seek(0)
+        prefix = "item" if first.startswith(b"[") else "variants.item"
+        return infinite_combos(ijson.items(file, prefix, use_float=True))
 
 
 def combo_pairs(combos: list[dict]) -> dict[tuple[str, str], list[str]]:
@@ -115,14 +130,15 @@ def functional_key(record: dict) -> tuple:
 
 
 def load_cards(path: Path, wanted: set[str] | None = None) -> dict[str, dict]:
-    import ijson
-    from app.tasks.catalog_update import is_game_card
+    """Pagrindinio žaidimo kortos (tas pats filtras ir skaitymas kaip NI-23), srautu."""
+    from app.tasks.catalog_update import dump_records, is_game_card
 
     cards = {}
     with path.open("rb") as file:
-        records = (card_record(card) for card in ijson.items(file, "item", use_float=True)
-                   if is_game_card(card))
-        for record in records:
+        for card in dump_records(file, jsonl=path.suffix == ".jsonl"):
+            if not is_game_card(card):
+                continue
+            record = card_record(card)
             if record["id"] and (wanted is None or record["id"] in wanted):
                 cards[record["id"]] = record
     return cards

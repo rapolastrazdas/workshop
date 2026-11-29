@@ -44,10 +44,20 @@ def test_infinite_combos_become_pairs():
         (uid(1), uid(2)), (uid(1), uid(3)), (uid(2), uid(3))])
 
 
+def test_spellbook_file_is_streamed(tmp_path):
+    pytest.importorskip("ijson")
+    path = tmp_path / "variants.json"
+    path.write_text(json.dumps({"timestamp": "x", "variants": [variant(1, [ALTAR, ARTIST])]}))
+    assert [c["id"] for c in sources.load_combos(path)] == ["1-x"]
+    path.write_text(json.dumps([variant(2, [DRAW, GAIN])]))
+    assert [c["id"] for c in sources.load_combos(path)] == ["2-x"]
+
+
 def test_card_record_and_functional_duplicates():
     record = sources.card_record(ALTAR)
     assert [s["text"] for s in record["states"]] == [
-        "Creates: Artifact, mana value 2", "Requires: Sacrifice a creature", "Creates: Add {C}{C}"]
+        "Creates: Artifact, mana value 2", "Requires: Sacrifice a creature",
+        "Creates: you sacrifice a creature", "Creates: Add {C}{C}"]
     assert record["states"][1]["id"] == f"{uid(1)}::1:r"
     twin = sources.card_record({**ALTAR, "oracle_id": uid(9), "name": "Other Altar", "mana_cost": "{5}"})
     assert sources.functional_key(record) == sources.functional_key(twin)
@@ -89,7 +99,7 @@ def test_validate_links():
             "sentence": "I need creatures to die."}
     with pytest.raises(llm.InvalidAnswer, match="sumaišytos"):
         llm.validate_link_entry({"links": [link]}, context)
-    link["creates"] = "P1A3"
+    link["creates"] = "P1A4"
     assert llm.validate_link_entry({"links": [link]}, context) == [{
         "requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
         "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
@@ -181,7 +191,7 @@ def setup_work(cards):
 def test_pipeline_from_pairs_to_jsonl(work):
     cards = records()
     setup_work(cards)
-    link = ('{"n": 1, "links": [{"requires": "P1B2", "creates": "P1A3", "kind": "dies_or_leaves", '
+    link = ('{"n": 1, "links": [{"requires": "P1B2", "creates": "P1A4", "kind": "dies_or_leaves", '
             '"sentence": "I need creatures to die."}]}')
     answers = {
         "Pair": ['{"pairs": [' + link + ', {"n": 2, "links": "?"}]}',
@@ -252,3 +262,46 @@ def test_env_file_does_not_override_existing_variables(tmp_path, monkeypatch):
     load_env_file(env)
     import os
     assert os.environ["GROQ_API_KEY"] == "abc" and os.environ["CEREBRAS_API_KEY"] == "jau"
+
+
+def test_download_resumes_after_interruption(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+
+    class Response(io.BytesIO):
+        def __init__(self, data, status):
+            super().__init__(data)
+            self.status = status
+
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(request.get_header("Range"))
+        if len(calls) == 1:
+            raise OSError("connection reset")
+        return Response(b"world", 206)
+
+    target = tmp_path / "file.json"
+    target.with_suffix(".json.part").write_bytes(b"hello ")
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    sources.download_once("https://example.test/file", target)
+    assert target.read_bytes() == b"hello world"
+    assert calls == ["bytes=6-", "bytes=6-"]
+    assert sources.download_once("https://example.test/file", target) == target and len(calls) == 2
+
+
+def test_manual_template_rows_are_read_and_blank_rows_skipped(tmp_path, monkeypatch):
+    template = tmp_path / "manual.csv"
+    template.write_text(
+        "kind;requires_card;requires_excerpt;creates_card;creates_excerpt;note\n"
+        "life;Card 4;gain life;Card 5;gain 1 life;\n"
+        "tokens;;;;;\n"
+        "card_draw;Card 4;;Card 5;gain;neužbaigta\n",
+        encoding="utf-8-sig")
+    monkeypatch.setattr(config, "MANUAL_PAIRS_CSV", template)
+    monkeypatch.setattr(config, "MANUAL_PAIRS", tmp_path / "none.jsonl")
+    rows = pipeline.manual_rows()
+    assert [row["line"] for row in rows] == [2, 4]
+    assert len(pipeline.resolve_manual_pairs(rows[:1], records())) == 1
+    with pytest.raises(ValueError, match="neužpildyta: requires_excerpt"):
+        pipeline.resolve_manual_pairs(rows[1:], records())

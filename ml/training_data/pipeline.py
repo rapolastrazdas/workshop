@@ -24,6 +24,36 @@ def _cards() -> dict[str, dict]:
     return {card["id"]: card for card in read_jsonl(CARDS)}
 
 
+MANUAL_COLUMNS = ["kind", "requires_card", "requires_excerpt", "creates_card", "creates_excerpt", "note"]
+
+
+def manual_rows() -> list[dict]:
+    """Rankinės poros iš trafareto (CSV) ir (ar) JSONL; tuščios trafareto eilutės praleidžiamos."""
+    rows = list(read_jsonl(config.MANUAL_PAIRS))
+    if config.MANUAL_PAIRS_CSV.exists():
+        with config.MANUAL_PAIRS_CSV.open(encoding="utf-8-sig", newline="") as file:
+            for number, row in enumerate(csv.DictReader(file, delimiter=";"), start=2):
+                row = {key: (value or "").strip() for key, value in row.items() if key}
+                if row.get("requires_card") or row.get("creates_card"):
+                    rows.append({**row, "line": number})
+    return rows
+
+
+def check_manual() -> dict:
+    """Patikrina trafaretą: kiekvienai eilutei – būsenos arba klaida su galimomis būsenomis."""
+    all_cards = sources.load_cards(sources.download_scryfall_cards())
+    rows, ok, errors = manual_rows(), 0, []
+    for row in rows:
+        try:
+            resolve_manual_pairs([row], all_cards)
+            ok += 1
+        except (ValueError, KeyError) as error:
+            errors.append(f"eilutė {row.get('line', '?')}: {error}")
+    for error in errors:
+        LOG.warning(error)
+    return {"tinkamos": ok, "klaidos": len(errors), "rūšys": dict(Counter(r.get("kind") for r in rows))}
+
+
 def resolve_manual_pairs(rows: list[dict], all_cards: dict[str, dict]) -> list[dict]:
     by_name = {card["name"].lower(): card for card in all_cards.values()}
 
@@ -31,14 +61,20 @@ def resolve_manual_pairs(rows: list[dict], all_cards: dict[str, dict]) -> list[d
         card = by_name.get(name.lower())
         if not card:
             raise ValueError(f"Rankinėje poroje nerasta korta „{name}“")
-        for state in sources.states_of(card, kind):
-            if excerpt.lower() in (state["ability_text"] + " " + state["text"]).lower():
-                return card, state
+        wanted, states = excerpt.lower(), sources.states_of(card, kind)
+        # Pirmiausia pačios būsenos tekstas: vienas gebėjimas gali turėti kelias tos pačios rūšies būsenas.
+        for field in ("text", "ability_text"):
+            for state in states:
+                if wanted in state[field].lower():
+                    return card, state
         options = "; ".join(s["text"] for s in sources.states_of(card, kind))
         raise ValueError(f"„{name}“ neturi {kind} būsenos su „{excerpt}“. Yra: {options}")
 
     resolved = []
     for row in rows:
+        missing = [key for key in MANUAL_COLUMNS[:5] if not row.get(key)]
+        if missing:
+            raise ValueError(f"neužpildyta: {', '.join(missing)}")
         req_card, req = find(row["requires_card"], row["requires_excerpt"], "requires")
         cre_card, cre = find(row["creates_card"], row["creates_excerpt"], "creates")
         if row.get("kind") not in config.INTERACTION_KINDS:
@@ -52,10 +88,11 @@ def resolve_manual_pairs(rows: list[dict], all_cards: dict[str, dict]) -> list[d
 
 
 def prepare() -> None:
-    combos = sources.load_combos(sources.download_spellbook())
+    spellbook, scryfall = sources.download_spellbook(), sources.download_scryfall_cards()
+    combos = sources.load_combos(spellbook)
     pairs = sources.combo_pairs(combos)
-    all_cards = sources.load_cards(sources.download_scryfall_cards())
-    manual = resolve_manual_pairs(list(read_jsonl(config.MANUAL_PAIRS)), all_cards)
+    all_cards = sources.load_cards(scryfall)
+    manual = resolve_manual_pairs(manual_rows(), all_cards)
     manual_cards = {p[side]["card_id"] for p in manual for side in ("requires", "creates")}
 
     combo_cards = {card for pair in pairs for card in pair}
@@ -111,6 +148,9 @@ def label(pool: llm.ProviderPool | None = None) -> None:
                                             llm.validate_link_entry, "pairs")
         except llm.QuotaExhausted:
             LOG.warning("Šiandienos LLM limitai išnaudoti. Paleiskite „label“ rytoj – darbas tęsis.")
+            return
+        except llm.ProviderError as error:
+            LOG.warning("LLM teikėjas nepasiekiamas (%s). Paleiskite „label“ vėliau – darbas tęsis.", error)
             return
         for index, row in enumerate(batch):
             if index in results:
@@ -192,6 +232,9 @@ def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> No
                 llm.confirm_batch, llm.validate_confirmation, "tasks")
         except llm.QuotaExhausted:
             LOG.warning("Šiandienos LLM limitai išnaudoti. Paleiskite „confirm“ rytoj.")
+            return
+        except llm.ProviderError as error:
+            LOG.warning("LLM teikėjas nepasiekiamas (%s). Paleiskite „confirm“ vėliau.", error)
             return
         confirmed = {asked[k]: ids for k, ids in results.items()}
         failed = {asked[k]: error for k, error in errors.items()}

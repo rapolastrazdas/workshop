@@ -39,6 +39,10 @@ class InvalidAnswer(ValueError):
     pass
 
 
+class ProviderError(RuntimeError):
+    """Teikėjas nepasiekiamas arba ilgai grąžina 429 – bandoma kitą kartą."""
+
+
 def _today() -> str:
     return datetime.now(UTC).date().isoformat()
 
@@ -85,7 +89,10 @@ class ProviderPool:
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
-        response = self.transport(provider, body)
+        try:
+            response = self.transport(provider, body)
+        except (OSError, ValueError) as error:  # urllib klaidos, neteisingas JSON
+            raise ProviderError(f"{provider['name']}: {error}") from error
         used = self._day(provider["name"])
         used["requests"] += 1
         used["tokens"] += int((response.get("usage") or {}).get("total_tokens") or estimate)
@@ -99,14 +106,15 @@ class ProviderPool:
             headers={"Authorization": f"Bearer {os.environ[provider['key_env']]}",
                      "Content-Type": "application/json"},
         )
-        for attempt in range(5):
+        for attempt in range(10):
             try:
                 with urllib.request.urlopen(request, timeout=120) as response:
                     return json.load(response)
             except urllib.error.HTTPError as error:
-                if error.code != 429 or attempt == 4:
+                # 429 – per minutę viršytas žetonų limitas; 5xx – laikina teikėjo klaida.
+                if (error.code != 429 and error.code < 500) or attempt == 9:
                     raise
-                time.sleep(float(error.headers.get("retry-after") or 20))
+                time.sleep(min(120.0, float(error.headers.get("retry-after") or 20)))
         raise RuntimeError("unreachable")
 
 

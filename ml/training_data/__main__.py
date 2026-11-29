@@ -19,6 +19,7 @@ def load_env_file(path=config.ML_DIR / ".env") -> None:
 
 STEPS = {
     "prepare": (pipeline.prepare, "atsisiunčia šaltinius, padalija aibes, atrenka poras"),
+    "check-manual": (pipeline.check_manual, "patikrina rankinių porų trafaretą (manual_test_pairs.csv)"),
     "label": (pipeline.label, "LLM nustato gebėjimų ryšius (galima tęsti kitą dieną)"),
     "mine": (pipeline.mine_candidates, "bazinis modelis parenka sunkius nepanašius kandidatus"),
     "confirm": (pipeline.confirm, "LLM patvirtina nepanašius, sudaromi tripletai"),
