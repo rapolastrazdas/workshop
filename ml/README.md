@@ -1,0 +1,110 @@
+# Mokymo duomenų rengimas (NI-24)
+
+Vienkartinis pasiruošimo darbas už sistemos ribų: iš „Commander Spellbook“
+begalinių kombinacijų sudaromi tripletai teksto įterpimo modeliui suderinti
+(NI-25). LLM naudojamas tik čia, veikiančioje sistemoje jo nėra.
+
+## Paruošimas
+
+```sh
+cd ml
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip freeze > requirements.lock.txt                 # užfiksuotos versijos (NI-24 8 kriterijus)
+export GROQ_API_KEY=...  CEREBRAS_API_KEY=...      # užtenka ir vieno
+```
+
+## Žingsniai
+
+Visi paleidžiami iš `ml/` aplanko: `python -m training_data <žingsnis>`.
+
+| Žingsnis | Ką daro | Rezultatas `data/work/` |
+|---|---|---|
+| `prepare` | atsisiunčia Spellbook ir Scryfall failus (tik pirmą kartą), skaido kortas į būsenas (FR-33), dalija kortas 80/10/10 su funkciniais dublikatais, atrenka ~2 000 porų (≤10 vienai kortai) | `cards.jsonl`, `assignment.json`, `pairs.jsonl` |
+| `label` | LLM kiekvienai porai nurodo, kuri kuriama būsena patenkina kurią reikalaujamą, sąveikos rūšį ir pradedančiojo sakinį | `links.jsonl`, `rejected.jsonl` |
+| `mine` | bazinis modelis `BAAI/bge-small-en-v1.5` parenka 5 artimiausias panašiai būsenai kuriamas būsenas, kurios nėra žinomos ankerinės kortos partnerės | `candidates.jsonl` |
+| `confirm` | LLM patvirtina, kurie kandidatai ankerinės būsenos nepatenkina; jei nė vienas – atsitiktinė mokymo aibės būsena | `triplets.jsonl` |
+| `review-sample` | ~300 tripletų imtis, proporcinga sąveikų rūšims | `review.csv` |
+| `review-apply` | pritaiko administratoriaus sprendimus, apskaičiuoja klaidų dalį | `review_decisions.json` |
+| `export` | rinkiniai JSONL formatu (NFR-13) | `data/processed/*.jsonl`, `summary.json` |
+| `extra` | papildoma mokymo porų imtis, jei po patikrų jų < 1 000 | papildo `pairs.jsonl` |
+| `verify` | patikrina aibių taisykles, ≤ 10 porų kortai, rankines poras, JSONL schemą (NFR-13) ir ar yra administratoriaus peržiūra (NFR-41) | – |
+| `status` | kiek porų, ryšių, tripletų, atmestų ir LLM sunaudojimas | – |
+
+`label` ir `confirm` saugo kiekvieną atsakymą iš karto. Išnaudojus dienos
+limitus (NFR-18: „Groq“ 30/min, 1 000 užklausų ir 200 000 žetonų per dieną;
+„Cerebras“ 5/min ir 1 000 000 žetonų per dieną) darbas sustoja, o kitą dieną
+tas pats žingsnis tęsia nuo ten, kur baigė. Netinkamas atsakymas kartojamas
+iki 2 kartų, po to pora įrašoma į `rejected.jsonl`.
+
+## Administratoriaus peržiūra
+
+`review.csv` atidaromas „Excel“ (skirtukas `;`). Stulpelyje `verdict`:
+`ok` – teisinga, `fix` – pataisyta (`fixed_kind`, `fixed_sentence`),
+`reject` – atmesti. Jei `review-apply` randa daugiau nei 10 % klaidų,
+pataisykite užklausą `training_data/llm.py`, ištrinkite `links.jsonl`,
+`candidates.jsonl`, `triplets.jsonl` ir paleiskite `label`, `mine`,
+`confirm` iš naujo.
+
+## Rankiniu būdu pažymėtos poros
+
+Apie 50 porų iš sąveikų rūšių, kurių kombinacijose mažai, pildoma trafarete
+`data/manual_test_pairs.csv` (atidaromas „Excel“, skirtukas `;`) dar prieš
+`prepare`, nes jų kortos priskiriamos testavimo aibei. Stulpelis `kind` jau
+užpildytas siūlomu pasiskirstymu, jį galima keisti. Viena eilutė – viena pora:
+
+| Stulpelis | Ką rašyti |
+|---|---|
+| `requires_card` | kortos, kuriai kažko reikia, pavadinimas angliškai |
+| `requires_excerpt` | jos sąlygos ar kainos teksto dalis, pvz., `Whenever you gain life` |
+| `creates_card` | kortos, kuri tai suteikia, pavadinimas |
+| `creates_excerpt` | jos efekto teksto dalis, pvz., `you gain 1 life` |
+| `note` | pastaba sau (neprivaloma) |
+
+Tuščios eilutės praleidžiamos. Patikrinimas (nurodo klaidingas eilutes ir kokias
+būsenas korta turi): `python -m training_data check-manual`.
+
+Sąveikų rūšys: `sacrifice`, `tokens`, `enters`, `dies_or_leaves`, `counters`,
+`untap_tap`, `graveyard`, `card_draw`, `life`, `copy_blink`, `cost_reduction`,
+`mana`, `other`.
+
+## Modelio derinimas (NI-25)
+
+```sh
+python -m model_training train      # MultipleNegativesRankingLoss, užtenka CPU (~10–20 min.)
+python -m model_training evaluate   # recall@10 bazinis ir suderintas, slenkstis (validation)
+python -m model_training package    # data/model/model.tar.gz ir versija VERSION
+```
+
+Treniruojama su tripletais ir pradedančiojo sakinio bei panašios būsenos poromis.
+`recall@10` skaičiuojamas testavimo aibėje atskirai kombinacijų tripletams ir
+rankinėms poroms, paieškos aibė – visų kombinacijų kortų kuriamos būsenos.
+Slenkstis parenkamas validacijos aibėje pagal didžiausią F1.
+
+## Automatizavimas (GitHub Actions)
+
+`.github/workflows/training-data.yml` veikia kas 6 valandas (ir rankiniu būdu,
+Actions → training-data → Run workflow):
+
+1. atkuria ankstesnius rezultatus iš šakos `ml-data` (`work/`, `processed/`);
+2. pirmą kartą paleidžia `prepare`, vėliau – `label`, `mine`, `confirm`, `export`;
+3. jei mokymo tripletų pagausėjo bent 200 (`RETRAIN_EVERY_TRIPLETS`), treniruoja,
+   vertina ir, jei suderintas modelis ne blogesnis už bazinį, įkelia jį į
+   GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
+4. išsaugo rezultatus šakoje `ml-data`, o santrauką – paleidimo „Summary“.
+
+Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
+Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
+sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite
+`ml-data` šaką, paleiskite `review-sample`, `review-apply` ir `export` lokaliai.
+
+## Atkartojamumas
+
+Visur naudojama ta pati pradinė reikšmė `SEED = 24` (`config.py`).
+`data/raw/` ir `data/model/` į git nekeliami (failai parsisiunčiami iš naujo,
+modelis – GitHub Releases), o `data/processed/` ir `data/work/` saugomi šakoje
+`ml-data`.
+
+Testai: `pytest -q` iš `ml/` aplanko (vykdomi ir CI `backend` workflow); lėtas mokymo
+dūmų testas – `pytest -q -m slow` (paleidžiamas training-data workflow prieš treniravimą).
+Testai pažymėti TA ir reikalavimų ID, žr. `docs/testavimas/`.

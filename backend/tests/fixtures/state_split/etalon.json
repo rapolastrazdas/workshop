@@ -1,0 +1,584 @@
+{
+ "Lightning Bolt": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an instant spell with mana cost {R}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Instant, mana value 1",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: this card deals 3 damage to any target",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Llanowar Elves": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a creature spell with mana cost {G}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Creature — Elf Druid, power 1, toughness 1, mana value 1",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: {T}",
+   "mana_only": true,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Add {G}",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Ashnod's Altar": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an artifact spell with mana cost {3}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Artifact, mana value 3",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: Sacrifice a creature",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: you sacrifice a creature",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Add {C}{C}",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Blood Artist": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a creature spell with mana cost {1}{B}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Creature — Vampire, power 0, toughness 1, mana value 2",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: Whenever this card or another creature dies",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: target player loses 1 life and you gain 1 life",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Sol Ring": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an artifact spell with mana cost {1}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Artifact, mana value 1",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: {T}",
+   "mana_only": true,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Add {C}{C}",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Mountain": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Basic Land — Mountain, mana value 0",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Command Tower": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Land, mana value 0",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": [
+  {
+   "face": 0,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an enchantment spell with mana cost {2}{R}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": 0,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Enchantment — Saga, mana value 3",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 0,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: I — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 0,
+   "ability": 2,
+   "kind": "creates",
+   "text": "Creates: You may discard up to two cards. If you do, draw that many cards",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 0,
+   "ability": 3,
+   "kind": "creates",
+   "text": "Creates: Exile this card, then return it to the battlefield transformed under your control",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 1,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Enchantment Creature — Goblin Shaman, power 2, toughness 2, mana value 0",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 1,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: {1}, {T}",
+   "mana_only": true,
+   "self_satisfied": true
+  },
+  {
+   "face": 1,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Fire // Ice": [
+  {
+   "face": 0,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an instant spell with mana cost {1}{R}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": 0,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Instant, mana value 2",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 0,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: this card deals 2 damage divided as you choose among one or two targets",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 1,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an instant spell with mana cost {1}{U}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": 1,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Instant, mana value 2",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 1,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Tap target permanent",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": 1,
+   "ability": 2,
+   "kind": "creates",
+   "text": "Creates: Draw a card",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Mulch": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a sorcery spell with mana cost {1}{G}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Sorcery, mana value 2",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Thrasios, Triton Hero": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a legendary creature spell with mana cost {G}{U}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Legendary Creature — Merfolk Wizard, power 1, toughness 3, mana value 2, keywords: Partner",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: {4}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Chandra, Torch of Defiance": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a legendary planeswalker spell with mana cost {2}{R}{R}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Legendary Planeswalker — Chandra, loyalty 4, mana value 4",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: +1",
+   "mana_only": false,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: Exile the top card of your library. You may cast that card. If you don't, this card deals 2 damage to each opponent",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 2,
+   "kind": "requires",
+   "text": "Requires: +1",
+   "mana_only": false,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 2,
+   "kind": "creates",
+   "text": "Creates: Add {R}{R}",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 3,
+   "kind": "requires",
+   "text": "Requires: −3",
+   "mana_only": false,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 3,
+   "kind": "creates",
+   "text": "Creates: this card deals 4 damage to target creature",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 4,
+   "kind": "requires",
+   "text": "Requires: −7",
+   "mana_only": false,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 4,
+   "kind": "creates",
+   "text": "Creates: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\"",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Kitchen Finks": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a creature spell with mana cost {1}{G/W}{G/W}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Creature — Ouphe, power 3, toughness 2, mana value 3, keywords: Persist",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: When this card enters",
+   "mana_only": false,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: you gain 2 life",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 2,
+   "kind": "requires",
+   "text": "Requires: When this card dies, if it had no -1/-1 counters on it",
+   "mana_only": false,
+   "self_satisfied": true
+  },
+  {
+   "face": null,
+   "ability": 2,
+   "kind": "creates",
+   "text": "Creates: return it to the battlefield under its owner's control with a -1/-1 counter on it",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Fling": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting an instant spell with mana cost {1}{R}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Instant, mana value 2",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: sacrifice a creature",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: you sacrifice a creature",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 2,
+   "kind": "creates",
+   "text": "Creates: this card deals damage equal to the sacrificed creature's power to any target",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ],
+ "Lotus Cobra": [
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "requires",
+   "text": "Requires: casting a creature spell with mana cost {1}{G}",
+   "mana_only": true,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 0,
+   "kind": "creates",
+   "text": "Creates: Creature — Snake, power 2, toughness 1, mana value 2",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "requires",
+   "text": "Requires: Whenever a land you control enters",
+   "mana_only": false,
+   "self_satisfied": false
+  },
+  {
+   "face": null,
+   "ability": 1,
+   "kind": "creates",
+   "text": "Creates: add one mana of any color",
+   "mana_only": false,
+   "self_satisfied": false
+  }
+ ]
+}
