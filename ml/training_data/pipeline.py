@@ -346,3 +346,72 @@ def status() -> dict:
         "llm_usage": read_json(llm.USAGE_FILE, {}),
     }
     return result
+
+
+# --- 7. Duomenų patikra (NI-24 6–7, NFR-13, NFR-41) ------------------------------------------
+
+STATE_KEYS = {"card_id", "state_id", "text"}
+
+
+def _schema_problems(row: dict, manual: bool) -> list[str]:
+    if manual:
+        sides, required = ("requires", "creates"), {"id", "kind", "requires", "creates"}
+    else:
+        sides = ("anchor", "positive", "negative")
+        required = {"id", "split", "kind", "sentence", "negative_source", *sides}
+    problems = [f"trūksta lauko {key}" for key in sorted(required - row.keys())]
+    for side in sides:
+        if side in row and not (isinstance(row[side], dict) and STATE_KEYS <= row[side].keys()):
+            problems.append(f"{side} be {', '.join(sorted(STATE_KEYS))}")
+    if row.get("kind") not in config.INTERACTION_KINDS:
+        problems.append(f"nežinoma rūšis {row.get('kind')!r}")
+    if not manual:
+        if not str(row.get("sentence") or "").strip():
+            problems.append("tuščias sakinys")
+        if row.get("negative_source") not in {"model", "random"}:
+            problems.append("negative_source turi būti model arba random")
+    return problems
+
+
+def verify() -> dict:
+    """Patikrina tikrus rezultatus: aibių taisykles, porų ribą, rankines poras ir JSONL schemą."""
+    assignment = read_json(ASSIGNMENT, {})
+    problems: list[str] = []
+    pairs = list(read_jsonl(PAIRS))
+    per_card = Counter(card for row in pairs for card in row["pair"])
+    for row in pairs:
+        if row["split"] != splits.pair_split(tuple(row["pair"]), assignment):
+            problems.append(f"pora {row['id']}: aibė {row['split']} neatitinka kortų aibių")
+    problems += [f"korta {card}: {n} porų > {config.MAX_PAIRS_PER_CARD}"
+                 for card, n in per_card.items() if n > config.MAX_PAIRS_PER_CARD]
+
+    manual = list(read_jsonl(config.PROCESSED_DIR / "test_manual.jsonl")) or list(read_jsonl(MANUAL_RESOLVED))
+    manual_cards = {row[side]["card_id"] for row in manual for side in ("requires", "creates")}
+    problems += [f"rankinės poros korta {card} ne testavimo aibėje"
+                 for card in sorted(manual_cards) if assignment.get(card) != "test"]
+    for row in manual:
+        problems += [f"rankinė pora {row.get('id')}: {p}" for p in _schema_problems(row, manual=True)]
+
+    counts = {}
+    for split in splits.SPLITS:
+        rows = list(read_jsonl(config.PROCESSED_DIR / f"{split}.jsonl"))
+        counts[split] = len(rows)
+        allowed_negatives = {"train"} if split == "train" else {"train", split}
+        for row in rows:
+            problems += [f"{split} {row.get('id')}: {p}" for p in _schema_problems(row, manual=False)]
+            cards = tuple((row.get(side) or {}).get("card_id") for side in ("anchor", "positive"))
+            if all(cards) and all(c in assignment for c in cards) and splits.pair_split(cards, assignment) != split:
+                problems.append(f"{split} {row['id']}: ankerinės ir panašios būsenų kortos ne šios aibės")
+            negative = (row.get("negative") or {}).get("card_id")
+            if negative and assignment.get(negative) not in allowed_negatives:
+                problems.append(f"{split} {row['id']}: neigiamas pavyzdys iš aibės {assignment.get(negative)}")
+            if split == "train" and {(row.get(s) or {}).get("card_id") for s in ("anchor", "positive")} & manual_cards:
+                problems.append(f"train {row['id']}: rankinės poros korta mokymo rinkinyje")
+
+    review = read_json(DECISIONS)
+    reviewed = bool(review) and review["reviewed"] >= min(config.REVIEW_SAMPLE, counts.get("train", 0)) \
+        and review["error_rate"] <= config.REVIEW_MAX_ERROR_RATE
+    for problem in problems[:50]:
+        LOG.warning(problem)
+    return {"problems": len(problems), "pairs": len(pairs), "triplets": counts, "manual_pairs": len(manual),
+            "administrator_reviewed": reviewed}
