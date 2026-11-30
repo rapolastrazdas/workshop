@@ -403,8 +403,11 @@ def test_real_scryfall_fixture_keeps_only_game_cards_and_image_links():
     assert {"Chaos Orb", "Lightning Bolt", "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"} <= names
     fable = next(c for c in cards.values() if c["name"].startswith("Fable"))
     assert [f["name"] for f in fable["card_faces"]] == ["Fable of the Mirror-Breaker", "Reflection of Kiki-Jiki"]
+    # Split ir adventure kortos turi vieną paveikslėlį visai kortai, transform – kiekvienai pusei.
+    for card in cards.values():
+        assert card["image_url"] or all(f["image_url"] for f in card["card_faces"]), card["name"]
     links = [c["image_url"] for c in cards.values() if c["image_url"]]
-    links += [f["image_url"] for c in cards.values() for f in c["card_faces"]]
+    links += [f["image_url"] for c in cards.values() for f in c["card_faces"] if f["image_url"]]
     assert links and all(link.startswith("https://cards.scryfall.io/") for link in links)
 
 
