@@ -123,7 +123,7 @@ watch(() => route.params.id, (id) => {
       <button class="button" @click="load">Bandyti dar kartą</button>
     </div>
     <template v-else-if="deck">
-      <CardSearch class="editor-search" editor @select="card => openCard(card.id, card.info)">
+      <CardSearch editor @select="card => openCard(card.id, card.info)">
         <template #actions="{ card }">
           <button class="button" :disabled="saving || loading" @click="edit(card.id, 'main', 'add')">+ Pagrindinis</button>
           <button class="button" :disabled="saving || loading" @click="edit(card.id, 'maybeboard', 'add')">+ Svarstomos</button>
@@ -184,7 +184,6 @@ watch(() => route.params.id, (id) => {
 
 <style scoped>
 .deck-editor { max-width: 1800px; padding: 28px clamp(16px, 3.4vw, 64px) 48px; }
-.editor-search { padding: 16px; margin-bottom: 24px; border-radius: 8px; background: #e8edf2; }
 .editor-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
 .editor-heading h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.15; }
 .editor-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
