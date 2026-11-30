@@ -48,6 +48,7 @@ TRAIN_EPOCHS = 3
 TRAIN_BATCH_SIZE = 32
 TRAIN_LEARNING_RATE = 2e-5
 RECALL_K = 10
+MAX_SEQ_TOKENS = 128                  # NI-25 1: ilgesni būsenų tekstai apkarpomi
 MIN_TRIPLETS_TO_TRAIN = 100
 RETRAIN_EVERY_TRIPLETS = 200           # automatinis pertreniravimas, kai pagausėja tiek tripletų
 

@@ -26,6 +26,7 @@ STEPS = {
     "extra": (pipeline.extra_sample, "papildoma mokymo porų imtis, jei jų < 1000"),
     "review-sample": (pipeline.review_sample, "~300 tripletų imtis administratoriui (CSV)"),
     "review-apply": (pipeline.review_apply, "pritaiko administratoriaus sprendimus"),
+    "verify": (pipeline.verify, "patikrina aibių taisykles, porų ribą, rankines poras ir JSONL schemą"),
     "export": (pipeline.export, "rinkiniai JSONL formatu į data/processed/"),
     "status": (pipeline.status, "kiek kas padaryta"),
 }
@@ -40,6 +41,8 @@ def main() -> None:
     result = STEPS[args.step][0]()
     if result is not None:
         print(json.dumps(result, ensure_ascii=False, indent=2, default=dict))
+    if args.step == "verify" and result["problems"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

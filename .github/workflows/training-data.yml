@@ -97,6 +97,7 @@ jobs:
           python -m training_data mine
           python -m training_data confirm
           python -m training_data export
+          python -m training_data verify   # NI-24 6–7, NFR-13: aibių taisyklės ir JSONL schema
 
       - name: Ar treniruoti
         id: decide
@@ -113,6 +114,7 @@ jobs:
         if: steps.decide.outputs.train == 'true'
         working-directory: ml
         run: |
+          pytest -q -m slow tests/test_model_training.py   # TA-210: mokymo dūmų testas
           python -m model_training train
           python -m model_training evaluate | tee data/model/evaluation.json
           python -m model_training package | tee data/model/package.json

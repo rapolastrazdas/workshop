@@ -28,6 +28,7 @@ Visi paleidžiami iš `ml/` aplanko: `python -m training_data <žingsnis>`.
 | `review-apply` | pritaiko administratoriaus sprendimus, apskaičiuoja klaidų dalį | `review_decisions.json` |
 | `export` | rinkiniai JSONL formatu (NFR-13) | `data/processed/*.jsonl`, `summary.json` |
 | `extra` | papildoma mokymo porų imtis, jei po patikrų jų < 1 000 | papildo `pairs.jsonl` |
+| `verify` | patikrina aibių taisykles, ≤ 10 porų kortai, rankines poras, JSONL schemą (NFR-13) ir ar yra administratoriaus peržiūra (NFR-41) | – |
 | `status` | kiek porų, ryšių, tripletų, atmestų ir LLM sunaudojimas | – |
 
 `label` ir `confirm` saugo kiekvieną atsakymą iš karto. Išnaudojus dienos
@@ -104,4 +105,6 @@ Visur naudojama ta pati pradinė reikšmė `SEED = 24` (`config.py`).
 modelis – GitHub Releases), o `data/processed/` ir `data/work/` saugomi šakoje
 `ml-data`.
 
-Testai: `pytest -q` iš `ml/` aplanko (vykdomi ir CI `backend` workflow).
+Testai: `pytest -q` iš `ml/` aplanko (vykdomi ir CI `backend` workflow); lėtas mokymo
+dūmų testas – `pytest -q -m slow` (paleidžiamas training-data workflow prieš treniravimą).
+Testai pažymėti TA ir reikalavimų ID, žr. `docs/testavimas/`.

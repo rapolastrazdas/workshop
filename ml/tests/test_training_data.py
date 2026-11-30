@@ -31,6 +31,8 @@ def variant(number, cards, feature="Infinite death triggers", status="OK"):
             "uses": [{"card": {"oracleId": c["oracle_id"], "name": c["name"]}} for c in cards]}
 
 
+@pytest.mark.ta("TA-196")
+@pytest.mark.req("NI-24.1", "NFR-19")
 def test_infinite_combos_become_pairs():
     combos = sources.infinite_combos([
         variant(1, [ALTAR, ARTIST, TOKENS]),
@@ -44,6 +46,8 @@ def test_infinite_combos_become_pairs():
         (uid(1), uid(2)), (uid(1), uid(3)), (uid(2), uid(3))])
 
 
+@pytest.mark.ta("TA-196")
+@pytest.mark.req("NI-24.1", "NFR-19")
 def test_spellbook_file_is_streamed(tmp_path):
     pytest.importorskip("ijson")
     path = tmp_path / "variants.json"
@@ -53,6 +57,8 @@ def test_spellbook_file_is_streamed(tmp_path):
     assert [c["id"] for c in sources.load_combos(path)] == ["2-x"]
 
 
+@pytest.mark.ta("TA-203", "TA-214")
+@pytest.mark.req("NI-24.6", "NI-25.2")
 def test_card_record_and_functional_duplicates():
     record = sources.card_record(ALTAR)
     assert [s["text"] for s in record["states"]] == [
@@ -63,6 +69,8 @@ def test_card_record_and_functional_duplicates():
     assert sources.functional_key(record) == sources.functional_key(twin)
 
 
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
 def test_assign_cards_respects_fixed_rules():
     cards = {uid(n): {"id": uid(n), "type_line": "Creature", "states": [{"text": f"Creates: {n}"}]}
              for n in range(1, 41)}
@@ -77,6 +85,8 @@ def test_assign_cards_respects_fixed_rules():
     assert splits.pair_split((uid(1), uid(2)), assignment) == "test"
 
 
+@pytest.mark.ta("TA-197", "TA-206")
+@pytest.mark.req("NI-24.1", "NI-24.8")
 def test_sample_pairs_limits_each_card():
     assignment = {uid(n): "train" for n in range(1, 60)}
     pairs = [(uid(1), uid(n)) for n in range(2, 60)]
@@ -91,6 +101,8 @@ def records():
     return {c["id"]: c for c in map(sources.card_record, [ALTAR, ARTIST, TOKENS, DRAW, GAIN])}
 
 
+@pytest.mark.ta("TA-199")
+@pytest.mark.req("NI-24.3", "NI-24.4")
 def test_validate_links():
     cards = records()
     altar, artist = cards[uid(1)], cards[uid(2)]
@@ -114,6 +126,8 @@ def test_validate_links():
         llm.validate_confirmation({"not_satisfying": ["T1c3"]}, aliases)
 
 
+@pytest.mark.ta("TA-201")
+@pytest.mark.req("NI-24.4")
 def test_batch_resends_only_invalid_items(work):
     sent = []
     answers = [
@@ -147,6 +161,8 @@ class FakeClock:
         self.now += seconds
 
 
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
 def test_provider_pool_respects_limits(work):
     providers = [
         {"name": "a", "model": "m", "requests_per_minute": 2, "requests_per_day": 3, "tokens_per_day": None},
@@ -188,6 +204,8 @@ def setup_work(cards):
     write_jsonl(pipeline.MANUAL_RESOLVED, [])
 
 
+@pytest.mark.ta("TA-201", "TA-202")
+@pytest.mark.req("NI-24.4", "NI-24.5")
 def test_pipeline_from_pairs_to_jsonl(work):
     cards = records()
     setup_work(cards)
@@ -241,6 +259,8 @@ def test_pipeline_from_pairs_to_jsonl(work):
     assert summary["rejected_by_llm"] == 1
 
 
+@pytest.mark.ta("TA-205")
+@pytest.mark.req("NI-24.7")
 def test_manual_pairs_are_resolved_by_name_and_excerpt():
     cards = records()
     rows = [{"requires_card": "Card 4", "requires_excerpt": "gain life", "creates_card": "card 5",
@@ -264,6 +284,8 @@ def test_env_file_does_not_override_existing_variables(tmp_path, monkeypatch):
     assert os.environ["GROQ_API_KEY"] == "abc" and os.environ["CEREBRAS_API_KEY"] == "jau"
 
 
+@pytest.mark.ta("TA-196")
+@pytest.mark.req("NI-24.1", "NFR-19")
 def test_download_resumes_after_interruption(tmp_path, monkeypatch):
     import io
     import urllib.request
@@ -290,6 +312,8 @@ def test_download_resumes_after_interruption(tmp_path, monkeypatch):
     assert sources.download_once("https://example.test/file", target) == target and len(calls) == 2
 
 
+@pytest.mark.ta("TA-205")
+@pytest.mark.req("NI-24.7")
 def test_manual_template_rows_are_read_and_blank_rows_skipped(tmp_path, monkeypatch):
     template = tmp_path / "manual.csv"
     template.write_text(
@@ -305,3 +329,128 @@ def test_manual_template_rows_are_read_and_blank_rows_skipped(tmp_path, monkeypa
     assert len(pipeline.resolve_manual_pairs(rows[:1], records())) == 1
     with pytest.raises(ValueError, match="neužpildyta: requires_excerpt"):
         pipeline.resolve_manual_pairs(rows[1:], records())
+
+
+@pytest.mark.ta("TA-197")
+@pytest.mark.req("NI-24.1")
+def test_extra_sample_adds_only_new_train_pairs_within_card_limit(work):
+    assignment = {uid(n): "train" for n in range(1, 40)}
+    known = [[uid(1), uid(n)] for n in range(2, 40)] + [[uid(2), uid(3)]]
+    write_json(pipeline.ASSIGNMENT, assignment)
+    write_json(pipeline.W / "known_pairs.json", known)
+    write_jsonl(pipeline.PAIRS, [{"id": "p", "pair": [uid(2), uid(3)], "split": "train", "combos": []}])
+    pipeline.extra_sample()
+    rows = list(read_jsonl(pipeline.PAIRS))
+    pairs = [tuple(r["pair"]) for r in rows]
+    assert len(pairs) == len(set(pairs)) and len(rows) > 1
+    assert all(r["split"] == "train" for r in rows)
+    assert sum(uid(1) in pair for pair in pairs) <= config.MAX_PAIRS_PER_CARD
+
+
+@pytest.mark.ta("TA-198")
+@pytest.mark.req("NI-24.2", "FR-33")
+def test_training_data_uses_the_server_state_splitter():
+    import app.domain.state_split as server
+
+    assert sources.split_card is server.split_card
+    states = [s for s in server.split_card(ALTAR) if not (s.kind == "requires" and s.mana_only)]
+    assert [s["text"] for s in sources.card_record(ALTAR)["states"]] == [s.text for s in states]
+
+
+@pytest.mark.ta("TA-207")
+@pytest.mark.req("NFR-82")
+def test_llm_receives_only_public_card_texts(work):
+    cards = records()
+    setup_work(cards)
+    known_texts = {s["text"] for card in cards.values() for s in card["states"]}
+    prompts = []
+
+    def transport(provider, body):
+        prompts.extend(m["content"] for m in body["messages"])
+        return {"choices": [{"message": {"content": '{"pairs": []}'}}], "usage": {"total_tokens": 10}}
+
+    pipeline.label(llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None))
+    user_prompts = prompts[1::2]
+    assert user_prompts
+    for prompt in user_prompts:
+        for line in prompt.splitlines():
+            if " | " in line:
+                assert line.split(" | ", 1)[1] in known_texts  # tik kortų būsenos
+            else:
+                assert line == "" or line.startswith("Pair ")
+    assert not any("@" in p for p in prompts)
+
+
+@pytest.mark.ta("TA-208")
+@pytest.mark.req("NFR-73")
+def test_new_llm_provider_is_configuration_only(work, monkeypatch):
+    provider = {"name": "kitas", "url": "https://example.test/v1/chat/completions", "model": "gpt-oss-120b",
+                "key_env": "KITAS_API_KEY", "requests_per_minute": 60, "requests_per_day": None,
+                "tokens_per_day": None}
+    monkeypatch.setenv("KITAS_API_KEY", "x")
+    sent = []
+
+    def transport(p, body):
+        sent.append((p["name"], body["model"]))
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    pool = llm.ProviderPool([provider], transport=transport, sleep=lambda s: None)
+    assert pool.chat("s", "u") == "{}"
+    assert sent == [("kitas", "gpt-oss-120b")]
+
+
+def processed_row(n: int, split: str, anchor: int, positive: int, negative: int, **extra) -> dict:
+    def state(card):
+        return {"card_id": uid(card), "state_id": f"{uid(card)}::1:c", "text": f"Creates: {card}"}
+    return {"id": f"t{n}", "split": split, "kind": "tokens", "sentence": "I need tokens.",
+            "negative_source": "model", "anchor": state(anchor), "positive": state(positive),
+            "negative": state(negative), **extra}
+
+
+@pytest.mark.ta("TA-203", "TA-204", "TA-205")
+@pytest.mark.req("NI-24.6", "NI-24.7", "NFR-13")
+def test_verify_accepts_consistent_data_and_reports_every_rule(work):
+    assignment = {uid(1): "train", uid(2): "train", uid(3): "train", uid(4): "validation", uid(5): "test"}
+    write_json(pipeline.ASSIGNMENT, assignment)
+    write_jsonl(pipeline.PAIRS, [{"id": "p1", "pair": [uid(1), uid(2)], "split": "train"},
+                                 {"id": "p2", "pair": [uid(1), uid(5)], "split": "test"}])
+    manual = [{"id": "m1", "kind": "life",
+               "requires": {"card_id": uid(5), "state_id": "a", "text": "Requires: x"},
+               "creates": {"card_id": uid(5), "state_id": "b", "text": "Creates: y"}}]
+    write_jsonl(config.PROCESSED_DIR / "test_manual.jsonl", manual)
+    write_jsonl(config.PROCESSED_DIR / "train.jsonl", [processed_row(1, "train", 1, 2, 3)])
+    write_jsonl(config.PROCESSED_DIR / "validation.jsonl", [processed_row(2, "validation", 4, 1, 4)])
+    write_jsonl(config.PROCESSED_DIR / "test.jsonl", [processed_row(3, "test", 5, 1, 3)])
+    result = pipeline.verify()
+    assert result["problems"] == 0 and result["administrator_reviewed"] is False
+
+    write_jsonl(pipeline.PAIRS, [{"id": "p1", "pair": [uid(1), uid(5)], "split": "train"}])  # turėtų būti test
+    write_jsonl(config.PROCESSED_DIR / "train.jsonl", [
+        processed_row(1, "train", 1, 2, 4),                    # neigiamas iš validacijos aibės
+        processed_row(4, "train", 1, 2, 3, kind="explosions"),  # schema: nežinoma rūšis
+        {k: v for k, v in processed_row(5, "train", 1, 2, 3).items() if k != "sentence"},
+    ])
+    assignment[uid(5)] = "train"                                 # rankinės poros korta ne testavimo
+    write_json(pipeline.ASSIGNMENT, assignment)
+    assert pipeline.verify()["problems"] >= 5
+
+
+@pytest.mark.ta("TA-202")
+@pytest.mark.req("NI-24.5", "NFR-41")
+def test_review_evidence_requires_sample_and_error_rate(work):
+    write_jsonl(config.PROCESSED_DIR / "train.jsonl", [processed_row(n, "train", 1, 2, 3) for n in range(5)])
+    write_json(pipeline.DECISIONS, {"error_rate": 0.2, "reviewed": 5, "decisions": {}})
+    assert pipeline.verify()["administrator_reviewed"] is False
+    write_json(pipeline.DECISIONS, {"error_rate": 0.0, "reviewed": 5, "decisions": {}})
+    assert pipeline.verify()["administrator_reviewed"] is True
+
+
+@pytest.mark.ta("TA-202")
+@pytest.mark.req("NI-24.5")
+def test_review_sample_is_proportional_to_interaction_kinds(work):
+    rows = [processed_row(n, "train", 1, 2, 3, kind="tokens" if n < 80 else "mana") for n in range(100)]
+    write_jsonl(pipeline.TRIPLETS, rows)
+    pipeline.review_sample(size=10)
+    with pipeline.REVIEW.open(encoding="utf-8-sig", newline="") as file:
+        kinds = [r["kind"] for r in csv.DictReader(file, delimiter=";")]
+    assert kinds.count("tokens") == 8 and kinds.count("mana") == 2
