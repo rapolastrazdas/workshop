@@ -1,4 +1,6 @@
-# Serverio (backend/) CI: pytest su laikina SQLite baze, kaip README
+# Serverio (backend/) ir mokymo duomenų (ml/) CI: pytest su laikina SQLite baze.
+# Testai žymimi TA ir reikalavimų ID (tools/pytest_traceability.py), JUnit ataskaitos
+# surenkamos į atsekamumo lentelę (tools/atsekamumas.py), kuri rodoma paleidimo santraukoje.
 name: backend
 
 on:
@@ -7,6 +9,8 @@ on:
     paths:
       - "backend/**"
       - "ml/**"
+      - "tools/**"
+      - "docs/testavimas/**"
       - ".github/workflows/backend.yml"
   workflow_call:          # main šakoje paleidžia deploy.yml
 
@@ -39,9 +43,29 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Testai
-        run: pytest -q
+        run: pytest -q --junitxml=../reports/backend.xml
 
-      - name: Mokymo duomenų rengimo testai (ml/, NI-24)
+      - name: Mokymo duomenų ir modelio testai (ml/, NI-24, NI-25)
+        if: always()
         run: |
           pip install "numpy>=2,<3"
-          pytest -q ../ml/tests
+          pytest -q ../ml/tests --junitxml=../reports/ml.xml
+
+      - name: Atsekamumas (reikalavimai -> testai)
+        if: always()
+        working-directory: .
+        run: |
+          set +e
+          pip install -q pyyaml
+          python tools/atsekamumas.py --reikalavimai docs/testavimas/reikalavimai.yml \
+            --junit "reports/*.xml" --out reports/atsekamumas.md --vartai
+          status=$?
+          cat reports/atsekamumas.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Ataskaitos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testu-ataskaitos
+          path: reports/
