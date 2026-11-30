@@ -89,7 +89,8 @@ def collect_results(query: str, catalog: CardCatalog) -> list[dict]:
             faces = card.get("card_faces") or [{}]
             images = card.get("image_uris") or faces[0].get("image_uris") or {}
             results.append({"id": oracle_id, "name": card["name"], "type": card["type_line"],
-                            "image": images.get("small"), "info": card_info(oracle_id, card)})
+                            "image": images.get("small"), "info": card_info(oracle_id, card),
+                            "mana_value": card.get("cmc")})
         if not data.get("has_more"):
             return results
         upstream_page += 1

@@ -5,8 +5,9 @@ import DeckCardGroup from '../components/DeckCardGroup.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, ApiError } from '../api'
-import type { CardInfo } from '../cards'
-import { consumeImport, type DeckCard, type DeckDetail, type DeckWrite, type ImportResult } from '../decks'
+import type { CardInfo, SearchHit } from '../cards'
+import { consumeImport, previewDeckEdit, type DeckCard, type DeckCardAction, type DeckCardPreview,
+  type DeckDetail, type DeckWrite, type ImportResult } from '../decks'
 import DeckColors from '../components/DeckColors.vue'
 import ImportResultDialog from '../components/ImportResultDialog.vue'
 import DeckSettingsDialog from '../components/DeckSettingsDialog.vue'
@@ -20,34 +21,50 @@ const report = ref<ImportResult | null>(null)
 const settingsOpen = ref(false)
 let latestRequest = 0
 type ListName = DeckCard['list_name']
-type Action = 'add' | 'decrease' | 'remove' | 'move'
+const MAIN_LIMIT = 500
+const LIMIT_MESSAGE = 'Kaladėje gali būti ne daugiau kaip 500 pagrindinių kortų.'
+const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
 const saving = ref(false)
 const editError = ref('')
-const selectedCard = ref<{ id: string; info?: CardInfo } | null>(null)
+const selectedCard = ref<{ card: DeckCardPreview; info?: CardInfo } | null>(null)
 
-function openCard(id: string, info?: CardInfo) {
+function searchCard(hit: SearchHit): DeckCardPreview {
+  return {
+    oracle_id: hit.id, name: hit.name,
+    mana_cost: hit.info?.mana_cost || hit.info?.faces[0]?.mana_cost || '',
+    mana_value: hit.mana_value ?? null,
+    is_land: hit.type.split('//')[0].split('—')[0].trim().split(/\s+/).includes('Land'),
+  }
+}
+
+function openCard(card: DeckCardPreview, info?: CardInfo) {
   editError.value = ''
-  selectedCard.value = { id, info }
+  selectedCard.value = { card, info }
 }
 
 function selectedQuantity(list: ListName) {
-  return deck.value?.cards?.find(card => card.oracle_id === selectedCard.value?.id && card.list_name === list)?.quantity ?? 0
+  return deck.value?.cards?.find(card => card.oracle_id === selectedCard.value?.card.oracle_id && card.list_name === list)?.quantity ?? 0
 }
 
-async function edit(oracle_id: string, list_name: ListName, action: Action) {
+async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCardAction) {
   const current = deck.value
   if (!current || saving.value || loading.value) return
-  saving.value = true
   editError.value = ''
+  const preview = previewDeckEdit(current, card, list_name, action)
+  saving.value = true
   const request = ++latestRequest
+  if (preview.card_count <= MAIN_LIMIT) deck.value = preview
   try {
     const updated = await api<DeckDetail>('/decks/' + current.id + '/cards', {
-      method: 'POST', body: JSON.stringify({ oracle_id, list_name, action }),
+      method: 'POST', body: JSON.stringify({ oracle_id: card.oracle_id, list_name, action }),
     })
     if (request === latestRequest) deck.value = updated
   } catch (cause) {
-    if (request === latestRequest) editError.value = cause instanceof ApiError && cause.status === 422
-      ? cause.message : 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
+    if (request === latestRequest) {
+      deck.value = current
+      editError.value = cause instanceof ApiError && cause.status === 422 && cause.message === LIMIT_MESSAGE
+        ? LIMIT_MESSAGE : SAVE_ERROR
+    }
   } finally { saving.value = false }
 }
 
@@ -123,27 +140,27 @@ watch(() => route.params.id, (id) => {
       <button class="button" @click="load">Bandyti dar kartą</button>
     </div>
     <template v-else-if="deck">
-      <CardSearch editor @select="card => openCard(card.id, card.info)">
+      <CardSearch editor @select="card => openCard(searchCard(card), card.info)">
         <template #actions="{ card }">
-          <button class="button" :disabled="saving || loading" @click="edit(card.id, 'main', 'add')">+ Pagrindinis</button>
-          <button class="button" :disabled="saving || loading" @click="edit(card.id, 'maybeboard', 'add')">+ Svarstomos</button>
+          <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'main', 'add')">+ Pagrindinis</button>
+          <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'maybeboard', 'add')">+ Svarstomos</button>
         </template>
       </CardSearch>
       <p v-if="editError && !selectedCard" role="alert" class="error-banner">{{ editError }}</p>
-      <CardInfoDialog v-if="selectedCard" :key="selectedCard.id" :card-id="selectedCard.id"
+      <CardInfoDialog v-if="selectedCard" :key="selectedCard.card.oracle_id" :card-id="selectedCard.card.oracle_id"
         :initial="selectedCard.info" editor @close="selectedCard = null">
         <div class="card-info-list-actions">
           <div>
-            <button class="button" :disabled="saving || loading" @click="edit(selectedCard.id, 'main', 'add')">+ Pagrindinis</button>
+            <button class="button" :disabled="saving || loading" @click="edit(selectedCard.card, 'main', 'add')">+ Pagrindinis</button>
             <span aria-label="Kiekis pagrindinių kortų sąraše">{{ selectedQuantity('main') }}</span>
             <button class="button" aria-label="Sumažinti pagrindinių kortų kiekį" :disabled="saving || loading || !selectedQuantity('main')"
-              @click="edit(selectedCard.id, 'main', 'decrease')">−</button>
+              @click="edit(selectedCard.card, 'main', 'decrease')">−</button>
           </div>
           <div>
-            <button class="button" :disabled="saving || loading" @click="edit(selectedCard.id, 'maybeboard', 'add')">+ Svarstomos</button>
+            <button class="button" :disabled="saving || loading" @click="edit(selectedCard.card, 'maybeboard', 'add')">+ Svarstomos</button>
             <span aria-label="Kiekis svarstomų kortų sąraše">{{ selectedQuantity('maybeboard') }}</span>
             <button class="button" aria-label="Sumažinti svarstomų kortų kiekį" :disabled="saving || loading || !selectedQuantity('maybeboard')"
-              @click="edit(selectedCard.id, 'maybeboard', 'decrease')">−</button>
+              @click="edit(selectedCard.card, 'maybeboard', 'decrease')">−</button>
           </div>
         </div>
         <p v-if="editError" role="alert" class="error-banner">{{ editError }}</p>
@@ -158,9 +175,9 @@ watch(() => route.params.id, (id) => {
             <p class="muted">Kortų: <strong>{{ deck.card_count }}</strong></p>
           </div>
         </div>
-        <button class="button" :disabled="loading" @click="settingsOpen = true">Nustatymai</button>
+        <button class="button" :disabled="loading || saving" @click="settingsOpen = true">Nustatymai</button>
       </header>
-      <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" @click="load">Bandyti dar kartą</button></p>
+      <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
       <div class="deck-composition">
         <section class="editor-main">
           <h2>Pagrindinės kortos</h2>
@@ -170,13 +187,13 @@ watch(() => route.params.id, (id) => {
           </p>
           <div v-if="mainGroups.length" class="editor-mana-groups">
             <DeckCardGroup v-for="group in mainGroups" :key="group.label" v-bind="group"
-              :disabled="saving || loading" @open="card => openCard(card.oracle_id)"
-              @edit="(card, action) => edit(card.oracle_id, card.list_name, action)" />
+              :disabled="saving || loading" @open="card => openCard(card)"
+              @edit="(card, action) => edit(card, card.list_name, action)" />
           </div>
         </section>
         <DeckCardGroup label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
-          :disabled="saving || loading" maybeboard @open="card => openCard(card.oracle_id)"
-          @edit="(card, action) => edit(card.oracle_id, card.list_name, action)" />
+          :disabled="saving || loading" maybeboard @open="card => openCard(card)"
+          @edit="(card, action) => edit(card, card.list_name, action)" />
       </div>
     </template>
   </section>

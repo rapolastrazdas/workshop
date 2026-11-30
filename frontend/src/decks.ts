@@ -21,6 +21,38 @@ export type DeckCard = {
 }
 
 export type DeckDetail = DeckSummary & { cards: DeckCard[] }
+export type DeckCardAction = 'add' | 'decrease' | 'remove' | 'move'
+export type DeckCardPreview = Omit<DeckCard, 'list_name' | 'quantity'>
+
+export function previewDeckEdit(
+  deck: DeckDetail, card: DeckCardPreview, list: DeckCard['list_name'], action: DeckCardAction,
+): DeckDetail {
+  const cards = [...(deck.cards ?? [])]
+  const index = cards.findIndex(row => row.oracle_id === card.oracle_id && row.list_name === list)
+  const source = cards[index]
+
+  if (action === 'add') {
+    if (source) cards[index] = { ...source, quantity: source.quantity + 1 }
+    else cards.push({ ...card, list_name: list, quantity: 1 })
+  } else if (source) {
+    if (action === 'decrease' && source.quantity > 1) {
+      cards[index] = { ...source, quantity: source.quantity - 1 }
+    } else {
+      cards.splice(index, 1)
+      if (action === 'move') {
+        const destination = list === 'main' ? 'maybeboard' : 'main'
+        const target = cards.findIndex(row => row.oracle_id === card.oracle_id && row.list_name === destination)
+        if (target === -1) cards.push({ ...source, list_name: destination })
+        else cards[target] = { ...cards[target], quantity: cards[target].quantity + source.quantity }
+      }
+    }
+  }
+  return {
+    ...deck,
+    cards,
+    card_count: cards.reduce((sum, row) => sum + (row.list_name === 'main' ? row.quantity : 0), 0),
+  }
+}
 
 export type ImportResult = {
   imported: number
