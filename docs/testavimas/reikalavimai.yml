@@ -1,0 +1,821 @@
+# Reikalavimai ir jų patikrinimo būdai (testavimo plano 0 ir 4.2 skyriai).
+# budas: V – vienetų, I – integracinis, E – E2E, K – konfigūracijos, P – našumo, D – dūmų, R – rankinis.
+# busena: įgyvendinta (tikrinama vartuose, jei būdas automatinis) | neįgyvendinta | neparuošta (dar neplanuota šioje šakoje).
+# Šioje šakoje paruošti NI-23, NI-24 ir NI-25 reikalavimai; kiti bus papildyti vėliau.
+reikalavimai:
+- id: NI-23.1
+  pavadinimas: Kortos iš masinių duomenų failo įrašomos į Qdrant
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-145
+  - TA-147
+- id: NI-23.2
+  pavadinimas: Kasdien tikrinama /bulk-data, rankinė komanda
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-148
+  - TA-150
+- id: NI-23.3
+  pavadinimas: Naujos ir pakeistos kortos pagal Oracle ID, kaladės nesugadinamos
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-151
+- id: NI-23.4
+  pavadinimas: Vektoriai naujoms ir pakeistoms kortoms
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-157
+- id: NI-23.5
+  pavadinimas: Atnaujinimo rezultatas žurnale
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-152
+- id: NI-23.6
+  pavadinimas: Paveikslėliai nesaugomi
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-053
+- id: NI-24.1
+  pavadinimas: Spellbook begalinės kombinacijos, ~2 000 porų, ≤ 10 vienai kortai, papildoma imtis
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-196
+  - TA-197
+- id: NI-24.2
+  pavadinimas: Tas pats skaidymas kaip serveryje (FR-33)
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-198
+- id: NI-24.3
+  pavadinimas: LLM ryšiai, sąveikos rūšis, sakinys, limitai
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-199
+  - TA-200
+- id: NI-24.4
+  pavadinimas: Sunkūs nepanašūs, atsakymų patikra, kartojimas ir atmetimas
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-201
+- id: NI-24.5
+  pavadinimas: Administratoriaus peržiūra (~300, > 10 %)
+  budas: V+R
+  busena: įgyvendinta
+  atvejai:
+  - TA-202
+- id: NI-24.6
+  pavadinimas: Aibės 80/10/10, dublikatai, porų taisyklė, JSONL
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-203
+  - TA-204
+- id: NI-24.7
+  pavadinimas: Rankinės poros tik testavimui
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-205
+- id: NI-24.8
+  pavadinimas: 'Atkuriamumas: ta pati sėkla, užfiksuotos versijos'
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-206
+- id: NI-25.1
+  pavadinimas: MNRL su tripletais ir sakiniais, 128 žetonai, parinkimas pagal validacijos recall@10
+  budas: V+P
+  busena: įgyvendinta
+  atvejai:
+  - TA-210
+  - TA-211
+  - TA-212
+- id: NI-25.2
+  pavadinimas: Suderintas geresnis už bazinį (kombinacijos ir rankinės poros), be manos ryšių
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-213
+  - TA-214
+- id: NI-25.3
+  pavadinimas: Slenkstis parinktas validacijos aibėje
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-215
+- id: NI-25.4
+  pavadinimas: recall@10 pagal sąveikų rūšis
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-216
+- id: NI-25.5
+  pavadinimas: Kiekvienos būsenos vektorius Qdrant su kortos ID ir spalvomis
+  budas: I
+  busena: neįgyvendinta
+  atvejai:
+  - TA-218
+- id: NI-25.6
+  pavadinimas: Realiuoju laiku vektorizuojama tik užklausa
+  budas: I
+  busena: neįgyvendinta
+  atvejai:
+  - TA-218
+- id: NI-25.7
+  pavadinimas: Įrašoma modelio versija
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-217
+- id: FR-01
+  pavadinimas: Registracija
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-02
+  pavadinimas: Prisijungimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-03
+  pavadinimas: Atsijungimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-04
+  pavadinimas: Nukreipimas į prisijungimą
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-05
+  pavadinimas: Paskyros šalinimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-06
+  pavadinimas: Kaladžių sąrašo pateikimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-07
+  pavadinimas: Kaladės sukūrimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-08
+  pavadinimas: Kortų sąrašo atpažinimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-09
+  pavadinimas: Importo rezultatas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-10
+  pavadinimas: Kaladės nustatymų keitimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-11
+  pavadinimas: Kaladės ištrynimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-12
+  pavadinimas: Kaladės turinio pateikimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-13
+  pavadinimas: Kortos pridėjimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-14
+  pavadinimas: Kortos kiekio keitimas ir pašalinimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-15
+  pavadinimas: Kortos perkėlimas tarp sąrašų
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-16
+  pavadinimas: Automatinis pakeitimų išsaugojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-17
+  pavadinimas: Kaladės eksportas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-18
+  pavadinimas: Kortų paieška pagal pavadinimą ir „Scryfall“ sintaksę
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-19
+  pavadinimas: Semantinė kortų paieška (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-20
+  pavadinimas: Panašių kortų paieška (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-21
+  pavadinimas: Kortos informacijos pateikimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-22
+  pavadinimas: Sinergijų grafo sudarymas (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-23
+  pavadinimas: Kortų pridėjimo rekomendacijos (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-24
+  pavadinimas: Kortų šalinimo rekomendacijos (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-25
+  pavadinimas: Vietos naujai kortai radimas (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-26
+  pavadinimas: Rekomendacijos pagrindimas (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-27
+  pavadinimas: Rekomendacijos pritaikymas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-28
+  pavadinimas: Kaladės išgryninimas (DI)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-29
+  pavadinimas: Kortų ryšių skaičių pateikimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-30
+  pavadinimas: Kortų sąveikų paaiškinimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: FR-31
+  pavadinimas: Kortų duomenų įkėlimas
+  budas: V+I
+  busena: įgyvendinta
+  atvejai:
+  - TA-145
+  - TA-146
+- id: FR-32
+  pavadinimas: Kasdienis kortų duomenų atnaujinimas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-148
+  - TA-150
+  - TA-151
+  - TA-152
+- id: FR-33
+  pavadinimas: Kortos teksto skaidymas į būsenas
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-154
+- id: FR-34
+  pavadinimas: Kortų vektorių apskaičiavimas
+  budas: V+I
+  busena: neįgyvendinta
+  atvejai:
+  - TA-155
+  - TA-156
+  pastaba: Vektoriai ir savarankiškumas – NI-25 serverio dalis (CardEncoder).
+- id: NFR-01
+  pavadinimas: Serverio operacinė sistema
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-02
+  pavadinimas: Nepriklausomumas nuo platformos
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-03
+  pavadinimas: Kliento aplinka
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-04
+  pavadinimas: Reliacinė duomenų bazė
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-05
+  pavadinimas: Kaskadinis trynimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-06
+  pavadinimas: Vektorinė duomenų bazė
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-07
+  pavadinimas: Kortų identifikavimas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-146
+  - TA-151
+- id: NFR-08
+  pavadinimas: Prieiga prie duomenų bazių
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-09
+  pavadinimas: Kortų katalogo atskyrimas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-151
+- id: NFR-10
+  pavadinimas: Kortų sąrašo importo formatas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-11
+  pavadinimas: Kaladės eksporto formatas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-12
+  pavadinimas: Kortų duomenų formatas
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-145
+- id: NFR-13
+  pavadinimas: Mokymo rinkinių formatas
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-204
+- id: NFR-14
+  pavadinimas: Atnaujinimo žurnalas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-152
+- id: NFR-15
+  pavadinimas: Darbas internete
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-16
+  pavadinimas: Sąsajos ir serverio protokolas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-17
+  pavadinimas: „Scryfall“ API naudojimo taisyklės
+  budas: V+I
+  busena: įgyvendinta
+  atvejai:
+  - TA-027
+  - TA-031
+  - TA-053
+  - TA-149
+  pastaba: Paieškos talpykla 24 val. dar neįgyvendinta (testavimo plano 6.4), TA-030 neįtrauktas.
+- id: NFR-18
+  pavadinimas: LLM API limitai
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-200
+  pastaba: Groq siunčiama 8 užklausos per minutę dėl 8 000 žetonų per minutę ribos.
+- id: NFR-19
+  pavadinimas: „Commander Spellbook“ API
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-196
+- id: NFR-20
+  pavadinimas: Kortų paveikslėliai
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-053
+- id: NFR-21
+  pavadinimas: Tinklo prieiga
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-22
+  pavadinimas: Serverio dalies kalba ir karkasas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-23
+  pavadinimas: Naudotojo sąsajos kalba ir karkasas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-24
+  pavadinimas: DI ir grafų bibliotekos
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-25
+  pavadinimas: Versijų valdymas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-26
+  pavadinimas: Modelio derinimo aplinka
+  budas: R
+  busena: įgyvendinta
+  atvejai: []
+  pastaba: 'Nukrypimas: modelis derinamas GitHub Actions be GPU (docs/NI-25.md). Įrodymas – training-data workflow žurnalas.'
+- id: NFR-27
+  pavadinimas: Ryšių skaičių vaizdavimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-28
+  pavadinimas: Manos kainų ir spalvų vaizdavimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-29
+  pavadinimas: Duomenų klasifikavimas ir identifikavimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-30
+  pavadinimas: Sinergijų grafo atkuriamumas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-31
+  pavadinimas: Modelio tikslumas
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-213
+- id: NFR-32
+  pavadinimas: Sinergijos ryšio slenkstis
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-215
+- id: NFR-33
+  pavadinimas: Bendruomenių aptikimo parametras
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-34
+  pavadinimas: Kaladės sudėties vertinimo ribojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-35
+  pavadinimas: Bendro slenksčio ribojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-36
+  pavadinimas: Naujų mechanikų ribojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-37
+  pavadinimas: Kelių reikalaujamų būsenų ribojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-38
+  pavadinimas: Sinergijų potinklių aptikimo ribojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-39
+  pavadinimas: Pakeitimų išsaugojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-40
+  pavadinimas: Kortų duomenų aktualumas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-148
+- id: NFR-41
+  pavadinimas: Mokymo duomenų patikimumas
+  budas: V+R
+  busena: įgyvendinta
+  atvejai:
+  - TA-202
+  pastaba: Automatiškai tikrinama, ar yra peržiūros failas ir klaidų ≤ 10 %; pati peržiūra – administratoriaus.
+- id: NFR-42
+  pavadinimas: Serverio stebėsena
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-43
+  pavadinimas: „Scryfall“ nepasiekiamumas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-44
+  pavadinimas: Nepavykęs kortų atnaujinimas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-153
+- id: NFR-45
+  pavadinimas: Neteisingi įvesties duomenys
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-46
+  pavadinimas: Atsarginės kopijos
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-47
+  pavadinimas: Komponentų atkūrimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-48
+  pavadinimas: Paieškos atsako laikas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-49
+  pavadinimas: Iš anksto apskaičiuoti vektoriai
+  budas: I
+  busena: neįgyvendinta
+  atvejai:
+  - TA-218
+  pastaba: Laukia semantinės paieškos ir CardEncoder serveryje.
+- id: NFR-50
+  pavadinimas: Grafo skaičiavimas atskiroje gijoje
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-51
+  pavadinimas: Grafų laikymas atmintyje
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-52
+  pavadinimas: Sinergijų analizės atsako laikas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-53
+  pavadinimas: Kaladės dydžio riba
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-54
+  pavadinimas: Serverio ištekliai
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-55
+  pavadinimas: Atnaujinimo užduoties atskyrimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-56
+  pavadinimas: Sistemos ruošinys
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-217
+  pastaba: Modelio atsisiuntimas serveryje – NI-25 serverio dalis.
+- id: NFR-57
+  pavadinimas: Diegimo platforma
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-58
+  pavadinimas: Domenas ir sertifikatas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-59
+  pavadinimas: Diegimo kaina
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-60
+  pavadinimas: Modelio parengimas prieš įkėlimą
+  budas: R
+  busena: įgyvendinta
+  atvejai: []
+  pastaba: Proceso reikalavimas; kuriant sistemą sąmoningai nesilaikoma (19 lentelės paaiškinimas).
+- id: NFR-61
+  pavadinimas: Pradinis kortų duomenų įkėlimas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-147
+- id: NFR-62
+  pavadinimas: Naudotojų duomenų kaupimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-63
+  pavadinimas: Naudotojų pasirengimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-64
+  pavadinimas: Suprantami DI rezultatai
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-65
+  pavadinimas: Išbandymas be registracijos
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-66
+  pavadinimas: Perėjimas iš kitų įrankių
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-67
+  pavadinimas: Administratoriaus pasirengimas
+  budas: R
+  busena: įgyvendinta
+  atvejai: []
+  pastaba: Proceso reikalavimas.
+- id: NFR-68
+  pavadinimas: Rankinis kortų atnaujinimas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-150
+- id: NFR-69
+  pavadinimas: Modelio versijų valdymas
+  budas: I
+  busena: įgyvendinta
+  atvejai:
+  - TA-157
+  - TA-217
+- id: NFR-70
+  pavadinimas: Modelio tobulinimas
+  budas: V+R
+  busena: įgyvendinta
+  atvejai:
+  - TA-216
+- id: NFR-71
+  pavadinimas: Keičiami parametrai
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-72
+  pavadinimas: Konfigūracijos perkeliamumas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-73
+  pavadinimas: LLM teikėjo pakeičiamumas
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-208
+- id: NFR-74
+  pavadinimas: Kiti komponentai
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-75
+  pavadinimas: Minimalūs asmens duomenys
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-76
+  pavadinimas: Slaptažodžių saugojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-77
+  pavadinimas: Šifruotas ryšys
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-78
+  pavadinimas: Autentifikacija
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-79
+  pavadinimas: Prieigos teisės
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-80
+  pavadinimas: Prisijungimo klaidų pranešimai
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-81
+  pavadinimas: Paskyros šalinimo apsauga
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-82
+  pavadinimas: Duomenų perdavimas LLM
+  budas: V
+  busena: įgyvendinta
+  atvejai:
+  - TA-207
+- id: NFR-83
+  pavadinimas: Prisijungimo bandymų ribojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-84
+  pavadinimas: Paskyros funkcijų ribojimai
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-85
+  pavadinimas: Paieškos užklausų riba
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-86
+  pavadinimas: Gerbėjų turinio pranešimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-87
+  pavadinimas: Nekomercinis naudojimas
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-88
+  pavadinimas: Tekstų ir duomenų gavyba
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-89
+  pavadinimas: „Commander Spellbook“ duomenys
+  budas: R
+  busena: įgyvendinta
+  atvejai: []
+  pastaba: 'Teisinis reikalavimas: šaltinis nurodomas ml/README.md, duomenys neperpublikuojami.'
+- id: NFR-90
+  pavadinimas: „Groq“ ir „Cerebras“ naudojimo sąlygos
+  budas: R
+  busena: įgyvendinta
+  atvejai: []
+  pastaba: 'Teisinis reikalavimas: nuoroda į Groq ir Cerebras sąlygas; limitus tikrina TA-200.'
+- id: NFR-91
+  pavadinimas: Asmens duomenų apsauga (BDAR)
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-92
+  pavadinimas: Patariamasis rezultatų pobūdis
+  budas: null
+  busena: neparuošta
+  atvejai: []
+- id: NFR-93
+  pavadinimas: Statistika
+  budas: null
+  busena: neparuošta
+  atvejai: []

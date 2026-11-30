@@ -1,0 +1,231 @@
+import json
+import logging
+import os
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from . import config
+from .jsonl import read_json, write_json
+
+LOG = logging.getLogger(__name__)
+USAGE_FILE = config.WORK_DIR / "llm_usage.json"
+
+LINK_PROMPT = """You label Magic: The Gathering card synergies for training a text embedding model.
+You get numbered pairs of cards that form combos. Each card is split into states: "Requires"
+(a condition or cost) and "Creates" (an effect). For every pair, find each case where a Creates
+state of one card satisfies a Requires state of the other card. Use only that pair's state ids.
+For each link give:
+- kind: one of {kinds}
+- sentence: one short plain-English sentence a beginner would use to describe what the
+  Requires state needs (no card names).
+Answer with JSON only, one entry per pair: {{"pairs": [{{"n": <pair number>, "links":
+[{{"requires": "<id>", "creates": "<id>", "kind": "<kind>", "sentence": "<text>"}}]}}]}}.
+Use "links": [] if no state of that pair satisfies another."""
+
+CONFIRM_PROMPT = """You check negative examples for a Magic: The Gathering embedding model.
+You get numbered tasks. Each has an anchor "Requires" state and candidate "Creates" states.
+For every task, list the candidates that do NOT satisfy the anchor. Answer with JSON only,
+one entry per task: {"tasks": [{"n": <task number>, "not_satisfying": ["<candidate id>", ...]}]}."""
+
+
+class QuotaExhausted(Exception):
+    pass
+
+
+class InvalidAnswer(ValueError):
+    pass
+
+
+class ProviderError(RuntimeError):
+    """Teikėjas nepasiekiamas arba ilgai grąžina 429 – bandoma kitą kartą."""
+
+
+def _today() -> str:
+    return datetime.now(UTC).date().isoformat()
+
+
+class ProviderPool:
+    def __init__(self, providers=config.LLM_PROVIDERS, usage_file=None,
+                 transport: Callable[[dict, dict], dict] | None = None,
+                 clock=time.monotonic, sleep=time.sleep):
+        self.providers = [p for p in providers if transport or os.getenv(p["key_env"])]
+        if not self.providers:
+            raise RuntimeError("Nenurodytas nė vienas LLM raktas: GROQ_API_KEY arba CEREBRAS_API_KEY")
+        self.usage_file = usage_file or USAGE_FILE
+        self.usage = read_json(self.usage_file, {})
+        self.transport = transport or self._http
+        self.clock, self.sleep = clock, sleep
+        self.last_call: dict[str, float] = {}
+
+    def _day(self, name: str) -> dict:
+        day = self.usage.setdefault(_today(), {})
+        return day.setdefault(name, {"requests": 0, "tokens": 0})
+
+    def _available(self, provider: dict, estimate: int) -> bool:
+        used = self._day(provider["name"])
+        if provider["requests_per_day"] and used["requests"] >= provider["requests_per_day"]:
+            return False
+        return not provider["tokens_per_day"] or used["tokens"] + estimate <= provider["tokens_per_day"]
+
+    def _choose(self, estimate: int) -> dict:
+        available = [p for p in self.providers if self._available(p, estimate)]
+        if not available:
+            raise QuotaExhausted
+        def ready_at(p):
+            return self.last_call.get(p["name"], float("-inf")) + 60 / p["requests_per_minute"]
+        return min(available, key=ready_at)
+
+    def chat(self, system: str, user: str, estimate: int = 1000) -> str:
+        provider = self._choose(estimate)
+        wait = self.last_call.get(provider["name"], float("-inf")) + 60 / provider["requests_per_minute"]
+        if (delay := wait - self.clock()) > 0:
+            self.sleep(delay)
+        self.last_call[provider["name"]] = self.clock()
+        body = {
+            "model": provider["model"], "temperature": 0, "reasoning_effort": "low",
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        try:
+            response = self.transport(provider, body)
+        except (OSError, ValueError) as error:  # urllib klaidos, neteisingas JSON
+            raise ProviderError(f"{provider['name']}: {error}") from error
+        used = self._day(provider["name"])
+        used["requests"] += 1
+        used["tokens"] += int((response.get("usage") or {}).get("total_tokens") or estimate)
+        write_json(self.usage_file, self.usage)
+        return response["choices"][0]["message"]["content"]
+
+    @staticmethod
+    def _http(provider: dict, body: dict) -> dict:
+        request = urllib.request.Request(
+            provider["url"], data=json.dumps(body).encode(), method="POST",
+            headers={"Authorization": f"Bearer {os.environ[provider['key_env']]}",
+                     "Content-Type": "application/json"},
+        )
+        for attempt in range(10):
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    return json.load(response)
+            except urllib.error.HTTPError as error:
+                # 429 – per minutę viršytas žetonų limitas; 5xx – laikina teikėjo klaida.
+                if (error.code != 429 and error.code < 500) or attempt == 9:
+                    raise
+                time.sleep(min(120.0, float(error.headers.get("retry-after") or 20)))
+        raise RuntimeError("unreachable")
+
+
+def _parse(answer: str) -> dict:
+    try:
+        data = json.loads(answer)
+    except json.JSONDecodeError as error:
+        raise InvalidAnswer(f"ne JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise InvalidAnswer("atsakymas ne objektas")
+    return data
+
+
+def validate_links(entry: dict, card_a: dict, card_b: dict, aliases: dict[str, str]) -> list[dict]:
+    states = {s["id"]: (card["id"], s) for card in (card_a, card_b) for s in card["states"]}
+    links = entry.get("links")
+    if not isinstance(links, list):
+        raise InvalidAnswer("nėra sąrašo „links“")
+    result, seen = [], set()
+    for link in links:
+        if not isinstance(link, dict):
+            raise InvalidAnswer("ryšys ne objektas")
+        req_id, cre_id = aliases.get(link.get("requires")), aliases.get(link.get("creates"))
+        if req_id not in states or cre_id not in states:
+            raise InvalidAnswer("nežinomas būsenos ID")
+        req, cre = states[req_id], states[cre_id]
+        if req[1]["kind"] != "requires" or cre[1]["kind"] != "creates":
+            raise InvalidAnswer("sumaišytos būsenų rūšys")
+        if req[0] == cre[0]:
+            raise InvalidAnswer("abi būsenos iš tos pačios kortos")
+        if link.get("kind") not in config.INTERACTION_KINDS:
+            raise InvalidAnswer(f"nežinoma sąveikos rūšis {link.get('kind')!r}")
+        sentence = str(link.get("sentence") or "").strip()
+        if not 3 <= len(sentence.split()) <= 30 or not sentence.isascii():
+            raise InvalidAnswer("netinkamas pradedančiojo sakinys")
+        if (req_id, cre_id) not in seen:
+            seen.add((req_id, cre_id))
+            result.append({"requires": req_id, "creates": cre_id, "kind": link["kind"],
+                           "sentence": sentence})
+    return result
+
+
+def validate_confirmation(entry: dict, aliases: dict[str, str]) -> list[str]:
+    ids = entry.get("not_satisfying")
+    if not isinstance(ids, list) or any(i not in aliases for i in ids):
+        raise InvalidAnswer("netinkami kandidatų ID")
+    return [state_id for alias, state_id in aliases.items() if alias in ids]
+
+
+def ask_batch(pool: ProviderPool, system: str, items: list, build: Callable, validate: Callable,
+              list_key: str, tokens_per_item: int = 600) -> tuple[dict[int, object], dict[int, str]]:
+    results: dict[int, object] = {}
+    errors: dict[int, str] = {}
+    pending = list(range(len(items)))
+    for _ in range(config.LLM_RETRIES + 1):
+        if not pending:
+            break
+        text, contexts = build([items[i] for i in pending])
+        answer = pool.chat(system, text, estimate=tokens_per_item * len(pending))
+        try:
+            entries = _parse(answer).get(list_key)
+            if not isinstance(entries, list):
+                raise InvalidAnswer(f"nėra sąrašo „{list_key}“")
+        except InvalidAnswer as invalid:
+            LOG.warning("Netinkamas LLM atsakymas: %s", invalid)
+            errors.update(dict.fromkeys(pending, str(invalid)))
+            continue
+        by_number = {entry.get("n"): entry for entry in entries if isinstance(entry, dict)}
+        still = []
+        for number, (index, context) in enumerate(zip(pending, contexts, strict=True), 1):
+            try:
+                if number not in by_number:
+                    raise InvalidAnswer(f"nėra atsakymo {number}")
+                results[index] = validate(by_number[number], context)
+            except InvalidAnswer as invalid:
+                LOG.warning("Netinkamas LLM atsakymas (%d): %s", number, invalid)
+                errors[index] = str(invalid)
+                still.append(index)
+        pending = still
+    return results, {index: errors[index] for index in pending}
+
+
+def link_batch(pairs: list[tuple[dict, dict]]) -> tuple[str, list[tuple[dict, dict, dict[str, str]]]]:
+    blocks, contexts = [], []
+    for n, (card_a, card_b) in enumerate(pairs, 1):
+        aliases: dict[str, str] = {}
+        lines = [f"Pair {n}"]
+        for letter, card in (("A", card_a), ("B", card_b)):
+            for number, state in enumerate(card["states"], 1):
+                alias = f"P{n}{letter}{number}"
+                aliases[alias] = state["id"]
+                lines.append(f"{alias} | {state['text']}")
+        blocks.append("\n".join(lines))
+        contexts.append((card_a, card_b, aliases))
+    return "\n\n".join(blocks), contexts
+
+
+def validate_link_entry(entry: dict, context: tuple[dict, dict, dict[str, str]]) -> list[dict]:
+    return validate_links(entry, *context)
+
+
+def confirm_batch(tasks: list[tuple[dict, list[dict]]]) -> tuple[str, list[dict[str, str]]]:
+    blocks, contexts = [], []
+    for n, (anchor, candidates) in enumerate(tasks, 1):
+        aliases = {f"T{n}c{i}": c["id"] for i, c in enumerate(candidates, 1)}
+        lines = [f"Task {n}", f"Anchor: {anchor['text']}"]
+        lines += [f"{alias} | {c['text']}" for alias, c in zip(aliases, candidates, strict=True)]
+        blocks.append("\n".join(lines))
+        contexts.append(aliases)
+    return "\n\n".join(blocks), contexts
+
+
+def link_prompt() -> str:
+    return LINK_PROMPT.format(kinds=", ".join(config.INTERACTION_KINDS))
