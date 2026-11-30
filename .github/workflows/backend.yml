@@ -1,25 +1,53 @@
-# Serverio (backend/) CI: pytest su laikina SQLite baze, kaip README
+# Serverio (backend/) ir mokymo duomenų (ml/) testai: pytest.
+# Testai žymimi atvejo ir reikalavimų ID (tools/pytest_traceability.py); JUnit ataskaitos įkeliamos
+# kaip artefaktas „junit-backend“, iš kurio testavimas.yml sudaro atsekamumo ataskaitą.
+# Integraciniams testams (backend/tests/integration) paleidžiami tikri PostgreSQL ir Qdrant.
 name: backend
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop]        # PR į main tikrina testavimas.yml
     paths:
       - "backend/**"
+      - "ml/**"
+      - "tools/**"
+      - "docs/testavimas/**"
       - ".github/workflows/backend.yml"
-  workflow_call:          # main šakoje paleidžia deploy.yml
+  workflow_call:               # testavimas.yml ir deploy.yml
+    inputs:
+      santrauka:
+        description: Rodyti atsekamumo santrauką šiame darbe
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-backend-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
     name: pytest
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine        # kaip compose.yaml
+        env:
+          POSTGRES_DB: workshop_test
+          POSTGRES_USER: workshop
+          POSTGRES_PASSWORD: workshop-test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U workshop -d workshop_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      qdrant:
+        image: qdrant/qdrant:v1.20.2     # kaip compose.yaml
+        ports: ["6333:6333"]
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://workshop:workshop-test@localhost:5432/workshop_test
+      TEST_QDRANT_URL: http://localhost:6333
     defaults:
       run:
         working-directory: backend
@@ -30,10 +58,33 @@ jobs:
         with:
           python-version: "3.13"          # kaip backend/Dockerfile
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          cache-dependency-path: |
+            backend/requirements*.txt
+            ml/requirements.txt
 
       - name: Priklausomybės
-        run: pip install -r requirements-dev.txt
+        run: pip install -r requirements-dev.txt pyyaml
 
-      - name: Testai
-        run: pytest -q
+      - name: Serverio testai (V, I, K)
+        run: pytest -q --junitxml=../reports/backend.xml
+
+      - name: Mokymo duomenų ir modelio testai (ml/, NI-24, NI-25)
+        if: always()
+        run: |
+          pip install "numpy>=2,<3"
+          pytest -q ../ml/tests --junitxml=../reports/ml.xml
+
+      - name: Atsekamumo santrauka (be vartų)
+        if: always() && (github.event_name == 'pull_request' || inputs.santrauka)
+        working-directory: .
+        run: |
+          python tools/atsekamumas.py --junit "reports/*.xml" --dir reports/ataskaita > /dev/null || true
+          if [ -f reports/ataskaita/suvestine.md ]; then cat reports/ataskaita/suvestine.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: JUnit ataskaitos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-backend
+          path: reports/*.xml
+          if-no-files-found: ignore
