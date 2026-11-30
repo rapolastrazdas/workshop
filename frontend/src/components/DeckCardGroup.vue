@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { DeckCard } from '../decks'
+import type { DeckCard, DeckCardAction } from '../decks'
 
 defineProps<{ label: string; count: number; cards: DeckCard[]; disabled: boolean; maybeboard?: boolean }>()
 defineEmits<{
   open: [card: DeckCard]
-  edit: [card: DeckCard, action: 'add' | 'decrease' | 'remove' | 'move']
+  edit: [card: DeckCard, action: DeckCardAction]
 }>()
 
 function manaSymbols(cost: string) {

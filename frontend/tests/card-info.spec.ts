@@ -47,6 +47,7 @@ test('editor opens a deck card and saves additions to both lists', async ({ page
     await expect(dialog.locator('[aria-label="Kiekis svarstomų kortų sąraše"]')).toHaveText('1')
     await dialog.getByRole('button', { name: 'Sumažinti pagrindinių kortų kiekį' }).click()
     await expect(dialog.locator('[aria-label="Kiekis pagrindinių kortų sąraše"]')).toHaveText('1')
+    await expect(dialog.getByRole('button', { name: '+ Pagrindinis', exact: true })).toBeEnabled()
     await page.reload()
     await expect(page.getByText('Kortų: 1', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Svarstomos kortos (1)' })).toBeVisible()
