@@ -1,9 +1,9 @@
 ﻿# Urza's Workshop
 
-MTG kortų kaladžių kūrimo sistema. Šiuo metu veikia registracija,
-prisijungimas, atsijungimas, paskyros ištrynimas ir savo kaladžių sąrašo peržiūra.
-Galima kurti ir ištrinti kalades, keisti jų pavadinimus ir importuoti papildomus tekstinius kortų sąrašus iš turimo kortų katalogo.
-Kaladės redaktoriuje pagrindinės ir svarstomos kortos rodomos atskirai.
+MTG kortų kaladžių kūrimo sistema. Kortų galima ieškoti pagal pavadinimą ar
+„Scryfall“ sintaksę ir peržiūrėti jų informaciją. Prisijungę naudotojai gali
+kurti, redaguoti ir ištrinti kalades, importuoti tekstinius kortų sąrašus,
+keisti kortų kiekius ir perkelti kortas tarp pagrindinio ir svarstomų sąrašų.
 
 ## Paleidimas su Docker
 
@@ -19,8 +19,8 @@ docker compose up --build -d --wait
 ```
 
 Duomenų bazė ir jos lentelės paruošiamos automatiškai.
-Kortų katalogas pirmą kartą atsisiunčiamas fone, todėl kortų importas
-pradeda veikti užbaigus pirmą atsisiuntimą. Eigą rodo
+Kortų katalogas pirmą kartą atsisiunčiamas fone. Kai katalogas įkeltas,
+veikia kortų importas ir paieška. Įkėlimo eigą rodo
 `docker compose logs card-updater`, rankinį patikrinimą paleidžia
 `docker compose exec -T card-updater python -m app.tasks.catalog_update`.
 
