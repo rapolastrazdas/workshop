@@ -1,0 +1,51 @@
+﻿kind;requires_card;requires_excerpt;creates_card;creates_excerpt;note
+enters;Baleful Strix;When this card enters;Cavern Harpy;return a blue or black creature;Harpy grąžina Strix į ranką, pakartotinai išleidus – vėl ETB
+tokens;Mirkwood Bats;Whenever you create or sacrifice a token;Raise the Alarm;Create two 1/1 white Soldier;Raise the Alarm sukuria žetonus – Bats suveikia
+tokens;Rosie Cotton of South Lane;Whenever you create a token;Krenko's Command;Create two 1/1 red Goblin;Krenko's Command žetonai – Rosie deda skaitiklius
+tokens;Belladonna Took;Whenever a token you control enters;Selesnya Evangel;Create a 1/1 green Saproling;Evangel Saproling žetonas – Belladonna suveikia
+counters;Constable of the Realm;Whenever one or more +1/+1 counters are put on this card;Ozolith, the Shattered Spire;Put a +1/+1 counter on target artifact or creature;Ozolith deda skaitiklį – Constable ištremia
+counters;Sage of Fables;Remove a +1/+1 counter from a creature you control;Ajani's Pridemate;put a +1/+1 counter on this card;Pridemate skaitikliai – Sage kainai
+life;Archangel of Thune;Whenever you gain life;Vona, Butcher of Magan;lifelink;Vona lifelink suveikia Archangel
+untap_tap;Wake Thrasher;Whenever a permanent you control becomes untapped;Seedborn Muse;Untap all permanents you control;Seedborn atsuka visus – Thrasher auga
+life;Lunar Convocation;if you gained life this turn;Indulging Patrician;Lifelink;Patrician lifelink įjungia Convocation
+graveyard;Dread Return;this card is in your graveyard;Mulch;rest into your graveyard;Mulch gali nuleisti Dread Return į kapines (flashback)
+graveyard;Organ Grinder;Exile three cards from your graveyard;Nephalia Drownyard;mills three cards;Drownyard pripildo kapines Grinder kainai
+enters;Massacre Wurm;When this card enters;Obsessive Stitcher;Return target creature card from your graveyard to the battlefield;Stitcher prikelia Wurm
+graveyard;Undertaker;Discard a card;Pyre Zombie;return it to your hand;Pyre Zombie grįžta į ranką – vėl galima išmesti
+sacrifice;Disciple of Griselbrand;Sacrifice a creature;Tenacious Dead;return it to the battlefield;Tenacious Dead grįžta ir vėl aukojama
+dies_or_leaves;Endless Cockroaches;When this card dies;Skullmulcher;Devour;Devour paaukoja Cockroaches, jie grįžta į ranką
+enters;Phyrexian Rager;When this card enters;Champion of Stray Souls;Return X target creature cards from your graveyard to the battlefield;Champion prikelia Rager – vėl ETB
+sacrifice;Tymaret, the Murder King;Sacrifice another creature;Bloodghast;return this card from your graveyard to the battlefield;Bloodghast grįžta ir vėl aukojamas
+card_draw;Nihilistic Glee;Discard a card;Archivist;Draw a card;Archivist kortos – Glee kainai
+untap_tap;Springleaf Drum;Tap an untapped creature you control;Wirewood Symbiote;Untap target creature;Symbiote atsuka padarą Drum kainai
+dies_or_leaves;Reaper from the Abyss;if a creature died this turn;Shadowborn Demon;destroy target non-Demon creature;Demon sunaikina padarą – Reaper suveikia
+other;Mask of Memory;Whenever equipped creature deals combat damage;Vulshok Battlemaster;attach all Equipment;Battlemaster pritvirtina Mask
+other;Paleoloth;power 5 or greater enters;Krosan Tusker;power 6;Tusker jėga 6
+other;Garruk's Packleader;power 3 or greater enters;Temur Sabertooth;power 4;Sabertooth jėga 4
+dies_or_leaves;Shirei, Shizo's Caretaker;power 1 or less is put into your graveyard;Perilous Myr;power 1;Myr jėga 1 – grįžta per Shirei
+enters;Fecund Greenshell;toughness greater than its power enters;Wall of Blossoms;power 0, toughness 4;Wall ištvermė didesnė už jėgą
+sacrifice;Ayli, Eternal Pilgrim;Sacrifice another creature;Wall of Lost Thoughts;toughness 4;Ayli duoda gyvybių pagal ištvermę 4
+cost_reduction;Thought Monitor;artifacts you control;Servo Schematic;Servo artifact creature token;Servo pigina Monitor (affinity)
+copy_blink;Baleful Strix;When this card enters;Mimic Vat;Create a token that's a copy;Vat kopija – Strix ETB kiekvieną ėjimą
+enters;Molten Gatekeeper;Whenever another creature you control enters;Skittering Surveyor;Artifact Creature — Construct;Surveyor įėjimas suveikia Gatekeeper
+enters;Elvish Visionary;When this card enters;Equilibrium;return target creature to its owner's hand;Equilibrium grąžina Visionary pakartotiniam ETB
+mana;Savage Firecat;Whenever you tap a land for mana;Gemstone Mine;Add one mana of any color;Gemstone Mine – žemė su manos gebėjimu
+life;Sanguine Bond;Whenever you gain life;Tithe Drinker;you gain that much life;vietoj Magus of the Mirror + Murderous Betrayal
+life;Convalescent Care;if you have 5 or less life;Kuro, Pitlord;you pay 1 life;"Kuro moka gyvybes iki 5 ar mažiau; Care atstato"
+life;Convalescent Care;if you have 5 or less life;Slaughter;you pay 4 life;Slaughter buyback kaina – 4 gyvybės
+life;Bloodthirsty Conqueror;Whenever an opponent loses life;Nihilistic Glee;Target opponent loses 1 life;vietoj Infernal Contract + Shroudstomper
+life;Ajani's Pridemate;Whenever you gain life;Disciple of Griselbrand;You gain life equal to;vietoj Eye of Vecna + Cosmos Elixir
+life;Font of Agonies;Whenever you pay life;Kuro, Pitlord;you pay 1 life;kiekviena Kuro sumokėta gyvybė – skaitiklis ant Font
+graveyard;Gravewaker;a creature card is in your graveyard;Satyr Wayfinder;Put the rest into your graveyard;Wayfinder nuleidžia padarus į kapines, Gravewaker juos prikelia
+graveyard;Bloodghast;this card is in your graveyard;Stitcher's Supplier;mill three cards;Supplier nuleidžia Bloodghast į kapines, jis grįžta su landfall
+graveyard;Footsteps of the Goryo;a creature card is in your graveyard;Tainted Indulgence;discard a card;išmetamas didelis padaras, Footsteps jį prikelia
+graveyard;Twilight's Call;a creature card is in a graveyard;Ancient Excavation;discard a card for each card drawn;Excavation išmeta padarus, Twilight's Call juos visus grąžina
+graveyard;Torrential Gearhulk;an instant card is in your graveyard;Tainted Indulgence;Instant;Gearhulk ETB pakartotinai sužaidžia Indulgence iš kapinių
+mana;Hired Hexblade;if mana from a Treasure was spent;Strike It Rich;Create a Treasure token;Treasure mana – Hexblade traukia kortą
+mana;Gruul Scrapper;if {R} was spent to cast it;Battlefield Forge;Add {R} or {W};Forge duoda {R} – Scrapper gauna haste
+dies_or_leaves;Reaper from the Abyss;if a creature died this turn;Kuro, Pitlord;Target creature gets -1/-1;vietoj Doom Whisperer + Shadowborn Demon
+counters;Barkhide Troll;Remove a +1/+1 counter from this card;Unspeakable Symbol;Put a +1/+1 counter on target creature;Symbol deda skaitiklį – Troll kainai
+other;Paleoloth;power 5 or greater enters;Massacre Wurm;power 6;vietoj Mirror of the Forebears + Massacre Wurm
+untap_tap;Selesnya Evangel;Tap an untapped creature you control;Jandor's Saddlebags;Untap target creature;Saddlebags atsuka padarą Evangel kainai
+cost_reduction;Myr Enforcer;artifacts you control;Wayfarer's Bauble;Artifact;vietoj Blood Funnel + Infernal Contract
+graveyard;Auriok Salvagers;an artifact card with mana value 1 or less;Wayfarer's Bauble;you sacrifice this card;Salvagers grąžina paaukotą Bauble
