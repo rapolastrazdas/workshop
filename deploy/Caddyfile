@@ -1,4 +1,6 @@
 {$DOMAIN} {
 	encode gzip
-	reverse_proxy frontend:80
+	reverse_proxy frontend:8081 {
+		header_up X-Workshop-Client-IP {http.request.remote.host}
+	}
 }
