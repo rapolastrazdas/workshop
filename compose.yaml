@@ -20,7 +20,7 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-workshop}:${POSTGRES_PASSWORD:-workshop-local-only}@db:5432/${POSTGRES_DB:-workshop}
-      SESSION_MINUTES: ${SESSION_MINUTES:-60}
+      SESSION_MINUTES: ${SESSION_MINUTES:-10080}
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
     depends_on:
