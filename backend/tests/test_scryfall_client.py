@@ -33,10 +33,14 @@ def test_requests_send_user_agent_and_accept(monkeypatch):
 @pytest.mark.ta("TA-033", "TA-034")
 @pytest.mark.req("FR-18")
 @pytest.mark.parametrize("status", [400, 404])
-def test_invalid_query_or_no_results_give_empty_answer(monkeypatch, status):
+def test_search_distinguishes_invalid_query_from_no_results(monkeypatch, status):
     monkeypatch.setattr(scryfall.httpx, "get", lambda url, **kwargs: response(url, status))
     monkeypatch.setattr(scryfall.time, "sleep", lambda seconds: None)
-    assert scryfall.search_cards("t:nonsense", 1) == {}
+    if status == 400:
+        with pytest.raises(scryfall.InvalidSearch):
+            scryfall.search_cards("t:nonsense", 1)
+    else:
+        assert scryfall.search_cards("no-such-card", 1) == {}
 
 
 @pytest.mark.ta("TA-031")

@@ -20,9 +20,9 @@ passwords = PasswordHash.recommended()
 # Verify a real hash for unknown accounts too, avoiding an obvious timing shortcut.
 dummy_hash = passwords.hash(secrets.token_urlsafe(32))
 bearer = HTTPBearer(auto_error=False)
-session_minutes = int(os.getenv("SESSION_MINUTES", "60"))
-if not 1 <= session_minutes <= 1440:
-    raise ValueError("SESSION_MINUTES must be between 1 and 1440")
+session_minutes = int(os.getenv("SESSION_MINUTES", "10080"))
+if not 1 <= session_minutes <= 10080:
+    raise ValueError("SESSION_MINUTES must be between 1 and 10080")
 
 EXPIRED_SESSION = "Jūsų sesija baigėsi. Prisijunkite iš naujo."
 
