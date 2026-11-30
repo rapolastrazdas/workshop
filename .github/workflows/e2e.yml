@@ -1,22 +1,22 @@
-# Naršyklės (Playwright) testai su visa sistema docker compose, kaip README
+# Naršyklės (Playwright, projektas „e2e“) testai su visa sistema docker compose, kaip README
 name: e2e
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop]        # PR į main tikrina testavimas.yml
     paths:
       - "backend/**"
       - "frontend/**"
       - "compose.yaml"
       - ".github/workflows/e2e.yml"
-  workflow_call:          # main šakoje paleidžia deploy.yml
-  workflow_dispatch:      # rankinis paleidimas iš Actions skirtuko
+  workflow_call:               # testavimas.yml ir deploy.yml
+  workflow_dispatch:           # rankinis paleidimas iš Actions skirtuko
 
 permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Paleisti sistemą
+        id: up
         run: docker compose up --build -d --wait
+
+      - name: "TA-194: švari kopija paleidžiama su docker compose up --wait"
+        if: always()
+        run: >-
+          python3 tools/junit_zingsnis.py --out reports/e2e-zingsniai.xml
+          --name "TA-194 docker compose up --wait" --ta TA-194 --req NFR-56,NFR-62
+          --outcome "${{ steps.up.outcome }}"
 
       - name: Įkelti kortų katalogą iš Scryfall
         # Laukia, kol katalogas bus atsisiųstas; be jo kortų importo ir paieškos testai krenta
@@ -50,11 +58,20 @@ jobs:
         working-directory: frontend
         env:
           BASE_URL: http://localhost:8080
-        run: npm run test:e2e
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../reports/e2e.xml
+        run: npm run test:e2e -- --reporter=list,junit
 
       - name: Konteinerių žurnalai (nepavykus)
         if: failure()
         run: docker compose logs --tail 200
+
+      - name: JUnit ataskaitos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-e2e
+          path: reports/*.xml
+          if-no-files-found: ignore
 
       - name: Sustabdyti
         if: always()
