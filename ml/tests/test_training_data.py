@@ -1,0 +1,456 @@
+import csv
+import json
+from uuid import UUID
+
+import numpy as np
+import pytest
+
+from training_data import config, llm, pipeline, sources, splits
+from training_data.jsonl import read_jsonl, write_json, write_jsonl
+
+
+def uid(number: int) -> str:
+    return str(UUID(int=number))
+
+
+def card(number: int, text: str, type_line: str = "Creature — Human", **extra) -> dict:
+    return {"oracle_id": uid(number), "name": f"Card {number}", "type_line": type_line,
+            "mana_cost": "{1}{B}", "cmc": 2.0, "power": "1", "toughness": "1", "oracle_text": text,
+            **extra}
+
+
+ALTAR = card(1, "Sacrifice a creature: Add {C}{C}.", "Artifact", power=None, toughness=None)
+ARTIST = card(2, "Whenever another creature dies, each opponent loses 1 life.")
+TOKENS = card(3, "{1}, {T}: Create a 1/1 black Zombie creature token.")
+DRAW = card(4, "Whenever you gain life, draw a card.")
+GAIN = card(5, "{T}: You gain 1 life.")
+
+
+def variant(number, cards, feature="Infinite death triggers", status="OK"):
+    return {"id": f"{number}-x", "status": status, "produces": [{"feature": {"name": feature}}],
+            "uses": [{"card": {"oracleId": c["oracle_id"], "name": c["name"]}} for c in cards]}
+
+
+@pytest.mark.ta("TA-196")
+@pytest.mark.req("NI-24.1", "NFR-19")
+def test_infinite_combos_become_pairs():
+    combos = sources.infinite_combos([
+        variant(1, [ALTAR, ARTIST, TOKENS]),
+        variant(2, [DRAW, GAIN], feature="Win the game"),
+        variant(3, [ALTAR, ARTIST], status="NR"),
+        variant(4, [ALTAR]),
+    ])
+    assert [c["id"] for c in combos] == ["1-x"]
+    pairs = sources.combo_pairs(combos)
+    assert sorted(pairs) == sorted(tuple(sorted(p)) for p in [
+        (uid(1), uid(2)), (uid(1), uid(3)), (uid(2), uid(3))])
+
+
+@pytest.mark.ta("TA-196")
+@pytest.mark.req("NI-24.1", "NFR-19")
+def test_spellbook_file_is_streamed(tmp_path):
+    pytest.importorskip("ijson")
+    path = tmp_path / "variants.json"
+    path.write_text(json.dumps({"timestamp": "x", "variants": [variant(1, [ALTAR, ARTIST])]}))
+    assert [c["id"] for c in sources.load_combos(path)] == ["1-x"]
+    path.write_text(json.dumps([variant(2, [DRAW, GAIN])]))
+    assert [c["id"] for c in sources.load_combos(path)] == ["2-x"]
+
+
+@pytest.mark.ta("TA-203", "TA-214")
+@pytest.mark.req("NI-24.6", "NI-25.2")
+def test_card_record_and_functional_duplicates():
+    record = sources.card_record(ALTAR)
+    assert [s["text"] for s in record["states"]] == [
+        "Creates: Artifact, mana value 2", "Requires: Sacrifice a creature",
+        "Creates: you sacrifice a creature", "Creates: Add {C}{C}"]
+    assert record["states"][1]["id"] == f"{uid(1)}::1:r"
+    twin = sources.card_record({**ALTAR, "oracle_id": uid(9), "name": "Other Altar", "mana_cost": "{5}"})
+    assert sources.functional_key(record) == sources.functional_key(twin)
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_assign_cards_respects_fixed_rules():
+    cards = {uid(n): {"id": uid(n), "type_line": "Creature", "states": [{"text": f"Creates: {n}"}]}
+             for n in range(1, 41)}
+    cards[uid(40)]["states"] = cards[uid(39)]["states"]
+    pairs = {(uid(1), uid(n)): ["c"] for n in range(2, 30)}
+    assignment = splits.assign_cards(cards, pairs, sources.functional_key, manual_cards={uid(2)})
+    assert assignment[uid(1)] == "train"
+    assert assignment[uid(2)] == "test"
+    assert assignment[uid(39)] == assignment[uid(40)]
+    counts = {name: list(assignment.values()).count(name) for name in splits.SPLITS}
+    assert counts["train"] >= 30 and counts["validation"] >= 3 and counts["test"] >= 3
+    assert splits.pair_split((uid(1), uid(2)), assignment) == "test"
+
+
+@pytest.mark.ta("TA-197", "TA-206")
+@pytest.mark.req("NI-24.1", "NI-24.8")
+def test_sample_pairs_limits_each_card():
+    assignment = {uid(n): "train" for n in range(1, 60)}
+    pairs = [(uid(1), uid(n)) for n in range(2, 60)]
+    sample = splits.sample_pairs(pairs, assignment, targets={"train": 100})
+    assert len(sample) == config.MAX_PAIRS_PER_CARD
+    assert all(row["split"] == "train" for row in sample)
+    again = splits.sample_pairs(pairs, assignment, targets={"train": 100})
+    assert sample == again
+
+
+def records():
+    return {c["id"]: c for c in map(sources.card_record, [ALTAR, ARTIST, TOKENS, DRAW, GAIN])}
+
+
+@pytest.mark.ta("TA-199")
+@pytest.mark.req("NI-24.3", "NI-24.4")
+def test_validate_links():
+    cards = records()
+    altar, artist = cards[uid(1)], cards[uid(2)]
+    _, (context,) = llm.link_batch([(altar, artist)])
+    link = {"requires": "P1B2", "creates": "P1A2", "kind": "dies_or_leaves",
+            "sentence": "I need creatures to die."}
+    with pytest.raises(llm.InvalidAnswer, match="sumaišytos"):
+        llm.validate_link_entry({"links": [link]}, context)
+    link["creates"] = "P1A4"
+    assert llm.validate_link_entry({"links": [link]}, context) == [{
+        "requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
+        "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
+    for bad in [{}, {"links": [{"requires": "Z9"}]}, {"links": [{**link, "kind": "explosions"}]},
+                {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B2"}]}]:
+        with pytest.raises(llm.InvalidAnswer):
+            llm.validate_link_entry(bad, context)
+    assert llm.validate_link_entry({"links": []}, context) == []
+    aliases = {"T1c1": "s1", "T1c2": "s2"}
+    assert llm.validate_confirmation({"not_satisfying": ["T1c2", "T1c1"]}, aliases) == ["s1", "s2"]
+    with pytest.raises(llm.InvalidAnswer):
+        llm.validate_confirmation({"not_satisfying": ["T1c3"]}, aliases)
+
+
+@pytest.mark.ta("TA-201")
+@pytest.mark.req("NI-24.4")
+def test_batch_resends_only_invalid_items(work):
+    sent = []
+    answers = [
+        '{"tasks": [{"n": 1, "not_satisfying": ["T1c1"]}, {"n": 2, "not_satisfying": ["bad"]},'
+        ' {"n": 3, "not_satisfying": []}]}',
+        "not json",
+        '{"tasks": [{"n": 1, "not_satisfying": ["T1c1"]}]}',
+    ]
+
+    def transport(provider, body):
+        sent.append(body["messages"][1]["content"])
+        return {"choices": [{"message": {"content": answers.pop(0)}}], "usage": {"total_tokens": 10}}
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    tasks = [({"text": f"Requires: {n}"}, [{"id": f"s{n}", "text": "Creates: x"}]) for n in range(3)]
+    results, errors = llm.ask_batch(pool, llm.CONFIRM_PROMPT, tasks, llm.confirm_batch,
+                                    llm.validate_confirmation, "tasks")
+    assert results == {0: ["s0"], 1: ["s1"], 2: []} and errors == {}
+    assert sent[0].count("Task ") == 3 and sent[1].count("Task ") == 1 == sent[2].count("Task ")
+    assert "Requires: 1" in sent[2]
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
+def test_provider_pool_respects_limits(work):
+    providers = [
+        {"name": "a", "model": "m", "requests_per_minute": 2, "requests_per_day": 3, "tokens_per_day": None},
+        {"name": "b", "model": "m", "requests_per_minute": 1, "requests_per_day": None, "tokens_per_day": 1500},
+    ]
+    calls = []
+
+    def transport(provider, body):
+        calls.append(provider["name"])
+        assert body["reasoning_effort"] == "low"
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 700}}
+
+    clock = FakeClock()
+    pool = llm.ProviderPool(providers, transport=transport, clock=clock, sleep=clock.sleep)
+    for _ in range(5):
+        pool.chat("s", "u", estimate=700)
+    assert sorted(calls) == ["a", "a", "a", "b", "b"]
+    with pytest.raises(llm.QuotaExhausted):
+        pool.chat("s", "u", estimate=700)
+    usage = json.loads(llm.USAGE_FILE.read_text())
+    assert sum(day["a"]["requests"] for day in usage.values()) == 3
+
+
+def fake_encoder(texts):
+    vocabulary = sorted({word for text in texts for word in text.lower().split()})
+    vectors = np.array([[text.lower().split().count(w) for w in vocabulary] for text in texts], float)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+def setup_work(cards):
+    assignment = {uid(1): "train", uid(2): "train", uid(3): "train", uid(4): "test", uid(5): "test"}
+    write_jsonl(pipeline.CARDS, cards.values())
+    write_json(pipeline.ASSIGNMENT, assignment)
+    write_json(pipeline.W / "known_pairs.json", [[uid(1), uid(2)], [uid(4), uid(5)]])
+    write_jsonl(pipeline.PAIRS, [
+        {"id": "p1", "pair": [uid(1), uid(2)], "split": "train", "combos": ["1-x"]},
+        {"id": "p2", "pair": [uid(4), uid(5)], "split": "test", "combos": ["2-x"]},
+    ])
+    write_jsonl(pipeline.MANUAL_RESOLVED, [])
+
+
+@pytest.mark.ta("TA-201", "TA-202")
+@pytest.mark.req("NI-24.4", "NI-24.5")
+def test_pipeline_from_pairs_to_jsonl(work):
+    cards = records()
+    setup_work(cards)
+    link = ('{"n": 1, "links": [{"requires": "P1B2", "creates": "P1A4", "kind": "dies_or_leaves", '
+            '"sentence": "I need creatures to die."}]}')
+    answers = {
+        "Pair": ['{"pairs": [' + link + ', {"n": 2, "links": "?"}]}',
+                 '{"pairs": [{"n": 1, "links": "?"}]}', '{"pairs": []}'],
+        "Task": ['{"tasks": [{"n": 1, "not_satisfying": ["T1c1"]}]}'],
+    }
+
+    def transport(provider, body):
+        prompt = body["messages"][1]["content"]
+        key = "Task" if prompt.startswith("Task") else "Pair"
+        return {"choices": [{"message": {"content": answers[key].pop(0)}}], "usage": {"total_tokens": 900}}
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    pipeline.label(pool)
+    assert [r["id"] for r in read_jsonl(pipeline.LINKS)] == ["p1"]
+    assert [r["id"] for r in read_jsonl(pipeline.REJECTED)] == ["p2"]
+    pipeline.label(pool)
+    assert answers["Pair"] == []
+
+    pipeline.mine_candidates(fake_encoder)
+    (row,) = read_jsonl(pipeline.CANDIDATES)
+    assert row["candidates"] and all(uid(1) not in c["id"] and uid(2) not in c["id"]
+                                     for c in row["candidates"])
+    assert all(c["id"].split(":")[0] == uid(3) for c in row["candidates"])
+
+    pipeline.confirm(pool)
+    (triplet,) = read_jsonl(pipeline.TRIPLETS)
+    assert triplet["anchor"]["text"] == "Requires: Whenever another creature dies"
+    assert triplet["positive"]["text"] == "Creates: Add {C}{C}"
+    assert triplet["negative"]["card_id"] == uid(3) and triplet["negative_source"] == "model"
+
+    pipeline.review_sample()
+    with pipeline.REVIEW.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file, delimiter=";"))
+    rows[0].update(verdict="fix", fixed_sentence="I want my creatures to die.")
+    with pipeline.REVIEW.open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, pipeline.REVIEW_COLUMNS, delimiter=";")
+        writer.writeheader()
+        writer.writerows(rows)
+    assert pipeline.review_apply() == 1.0
+
+    summary = pipeline.export()
+    assert summary["counts"] == {"train": 1, "validation": 0, "test": 0, "test_manual": 0}
+    (exported,) = read_jsonl(config.PROCESSED_DIR / "train.jsonl")
+    assert exported["sentence"] == "I want my creatures to die." and exported["reviewed"] == "fixed"
+    assert {"anchor", "positive", "negative", "kind", "sentence"} <= exported.keys()
+    assert summary["rejected_by_llm"] == 1
+
+
+@pytest.mark.ta("TA-205")
+@pytest.mark.req("NI-24.7")
+def test_manual_pairs_are_resolved_by_name_and_excerpt():
+    cards = records()
+    rows = [{"requires_card": "Card 4", "requires_excerpt": "gain life", "creates_card": "card 5",
+             "creates_excerpt": "gain 1 life", "kind": "life"}]
+    (pair,) = pipeline.resolve_manual_pairs(rows, cards)
+    assert pair["requires"]["text"] == "Requires: Whenever you gain life"
+    assert pair["creates"]["text"] == "Creates: You gain 1 life"
+    with pytest.raises(ValueError, match="neturi"):
+        pipeline.resolve_manual_pairs([{**rows[0], "creates_excerpt": "fly"}], cards)
+
+
+def test_env_file_does_not_override_existing_variables(tmp_path, monkeypatch):
+    from training_data.__main__ import load_env_file
+
+    env = tmp_path / ".env"
+    env.write_text('# komentaras\nGROQ_API_KEY="abc"\nexport CEREBRAS_API_KEY=xyz\n', encoding="utf-8")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("CEREBRAS_API_KEY", "jau")
+    load_env_file(env)
+    import os
+    assert os.environ["GROQ_API_KEY"] == "abc" and os.environ["CEREBRAS_API_KEY"] == "jau"
+
+
+@pytest.mark.ta("TA-196")
+@pytest.mark.req("NI-24.1", "NFR-19")
+def test_download_resumes_after_interruption(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+
+    class Response(io.BytesIO):
+        def __init__(self, data, status):
+            super().__init__(data)
+            self.status = status
+
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(request.get_header("Range"))
+        if len(calls) == 1:
+            raise OSError("connection reset")
+        return Response(b"world", 206)
+
+    target = tmp_path / "file.json"
+    target.with_suffix(".json.part").write_bytes(b"hello ")
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    sources.download_once("https://example.test/file", target)
+    assert target.read_bytes() == b"hello world"
+    assert calls == ["bytes=6-", "bytes=6-"]
+    assert sources.download_once("https://example.test/file", target) == target and len(calls) == 2
+
+
+@pytest.mark.ta("TA-205")
+@pytest.mark.req("NI-24.7")
+def test_manual_template_rows_are_read_and_blank_rows_skipped(tmp_path, monkeypatch):
+    template = tmp_path / "manual.csv"
+    template.write_text(
+        "kind;requires_card;requires_excerpt;creates_card;creates_excerpt;note\n"
+        "life;Card 4;gain life;Card 5;gain 1 life;\n"
+        "tokens;;;;;\n"
+        "card_draw;Card 4;;Card 5;gain;neužbaigta\n",
+        encoding="utf-8-sig")
+    monkeypatch.setattr(config, "MANUAL_PAIRS_CSV", template)
+    monkeypatch.setattr(config, "MANUAL_PAIRS", tmp_path / "none.jsonl")
+    rows = pipeline.manual_rows()
+    assert [row["line"] for row in rows] == [2, 4]
+    assert len(pipeline.resolve_manual_pairs(rows[:1], records())) == 1
+    with pytest.raises(ValueError, match="neužpildyta: requires_excerpt"):
+        pipeline.resolve_manual_pairs(rows[1:], records())
+
+
+@pytest.mark.ta("TA-197")
+@pytest.mark.req("NI-24.1")
+def test_extra_sample_adds_only_new_train_pairs_within_card_limit(work):
+    assignment = {uid(n): "train" for n in range(1, 40)}
+    known = [[uid(1), uid(n)] for n in range(2, 40)] + [[uid(2), uid(3)]]
+    write_json(pipeline.ASSIGNMENT, assignment)
+    write_json(pipeline.W / "known_pairs.json", known)
+    write_jsonl(pipeline.PAIRS, [{"id": "p", "pair": [uid(2), uid(3)], "split": "train", "combos": []}])
+    pipeline.extra_sample()
+    rows = list(read_jsonl(pipeline.PAIRS))
+    pairs = [tuple(r["pair"]) for r in rows]
+    assert len(pairs) == len(set(pairs)) and len(rows) > 1
+    assert all(r["split"] == "train" for r in rows)
+    assert sum(uid(1) in pair for pair in pairs) <= config.MAX_PAIRS_PER_CARD
+
+
+@pytest.mark.ta("TA-198")
+@pytest.mark.req("NI-24.2", "FR-33")
+def test_training_data_uses_the_server_state_splitter():
+    import app.domain.state_split as server
+
+    assert sources.split_card is server.split_card
+    states = [s for s in server.split_card(ALTAR) if not (s.kind == "requires" and s.mana_only)]
+    assert [s["text"] for s in sources.card_record(ALTAR)["states"]] == [s.text for s in states]
+
+
+@pytest.mark.ta("TA-207")
+@pytest.mark.req("NFR-82")
+def test_llm_receives_only_public_card_texts(work):
+    cards = records()
+    setup_work(cards)
+    known_texts = {s["text"] for card in cards.values() for s in card["states"]}
+    prompts = []
+
+    def transport(provider, body):
+        prompts.extend(m["content"] for m in body["messages"])
+        return {"choices": [{"message": {"content": '{"pairs": []}'}}], "usage": {"total_tokens": 10}}
+
+    pipeline.label(llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None))
+    user_prompts = prompts[1::2]
+    assert user_prompts
+    for prompt in user_prompts:
+        for line in prompt.splitlines():
+            if " | " in line:
+                assert line.split(" | ", 1)[1] in known_texts  # tik kortų būsenos
+            else:
+                assert line == "" or line.startswith("Pair ")
+    assert not any("@" in p for p in prompts)
+
+
+@pytest.mark.ta("TA-208")
+@pytest.mark.req("NFR-73")
+def test_new_llm_provider_is_configuration_only(work, monkeypatch):
+    provider = {"name": "kitas", "url": "https://example.test/v1/chat/completions", "model": "gpt-oss-120b",
+                "key_env": "KITAS_API_KEY", "requests_per_minute": 60, "requests_per_day": None,
+                "tokens_per_day": None}
+    monkeypatch.setenv("KITAS_API_KEY", "x")
+    sent = []
+
+    def transport(p, body):
+        sent.append((p["name"], body["model"]))
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    pool = llm.ProviderPool([provider], transport=transport, sleep=lambda s: None)
+    assert pool.chat("s", "u") == "{}"
+    assert sent == [("kitas", "gpt-oss-120b")]
+
+
+def processed_row(n: int, split: str, anchor: int, positive: int, negative: int, **extra) -> dict:
+    def state(card):
+        return {"card_id": uid(card), "state_id": f"{uid(card)}::1:c", "text": f"Creates: {card}"}
+    return {"id": f"t{n}", "split": split, "kind": "tokens", "sentence": "I need tokens.",
+            "negative_source": "model", "anchor": state(anchor), "positive": state(positive),
+            "negative": state(negative), **extra}
+
+
+@pytest.mark.ta("TA-203", "TA-204", "TA-205")
+@pytest.mark.req("NI-24.6", "NI-24.7", "NFR-13")
+def test_verify_accepts_consistent_data_and_reports_every_rule(work):
+    assignment = {uid(1): "train", uid(2): "train", uid(3): "train", uid(4): "validation", uid(5): "test"}
+    write_json(pipeline.ASSIGNMENT, assignment)
+    write_jsonl(pipeline.PAIRS, [{"id": "p1", "pair": [uid(1), uid(2)], "split": "train"},
+                                 {"id": "p2", "pair": [uid(1), uid(5)], "split": "test"}])
+    manual = [{"id": "m1", "kind": "life",
+               "requires": {"card_id": uid(5), "state_id": "a", "text": "Requires: x"},
+               "creates": {"card_id": uid(5), "state_id": "b", "text": "Creates: y"}}]
+    write_jsonl(config.PROCESSED_DIR / "test_manual.jsonl", manual)
+    write_jsonl(config.PROCESSED_DIR / "train.jsonl", [processed_row(1, "train", 1, 2, 3)])
+    write_jsonl(config.PROCESSED_DIR / "validation.jsonl", [processed_row(2, "validation", 4, 1, 4)])
+    write_jsonl(config.PROCESSED_DIR / "test.jsonl", [processed_row(3, "test", 5, 1, 3)])
+    result = pipeline.verify()
+    assert result["problems"] == 0 and result["administrator_reviewed"] is False
+
+    write_jsonl(pipeline.PAIRS, [{"id": "p1", "pair": [uid(1), uid(5)], "split": "train"}])  # turėtų būti test
+    write_jsonl(config.PROCESSED_DIR / "train.jsonl", [
+        processed_row(1, "train", 1, 2, 4),                    # neigiamas iš validacijos aibės
+        processed_row(4, "train", 1, 2, 3, kind="explosions"),  # schema: nežinoma rūšis
+        {k: v for k, v in processed_row(5, "train", 1, 2, 3).items() if k != "sentence"},
+    ])
+    assignment[uid(5)] = "train"                                 # rankinės poros korta ne testavimo
+    write_json(pipeline.ASSIGNMENT, assignment)
+    assert pipeline.verify()["problems"] >= 5
+
+
+@pytest.mark.ta("TA-202")
+@pytest.mark.req("NI-24.5", "NFR-41")
+def test_review_evidence_requires_sample_and_error_rate(work):
+    write_jsonl(config.PROCESSED_DIR / "train.jsonl", [processed_row(n, "train", 1, 2, 3) for n in range(5)])
+    write_json(pipeline.DECISIONS, {"error_rate": 0.2, "reviewed": 5, "decisions": {}})
+    assert pipeline.verify()["administrator_reviewed"] is False
+    write_json(pipeline.DECISIONS, {"error_rate": 0.0, "reviewed": 5, "decisions": {}})
+    assert pipeline.verify()["administrator_reviewed"] is True
+
+
+@pytest.mark.ta("TA-202")
+@pytest.mark.req("NI-24.5")
+def test_review_sample_is_proportional_to_interaction_kinds(work):
+    rows = [processed_row(n, "train", 1, 2, 3, kind="tokens" if n < 80 else "mana") for n in range(100)]
+    write_jsonl(pipeline.TRIPLETS, rows)
+    pipeline.review_sample(size=10)
+    with pipeline.REVIEW.open(encoding="utf-8-sig", newline="") as file:
+        kinds = [r["kind"] for r in csv.DictReader(file, delimiter=";")]
+    assert kinds.count("tokens") == 8 and kinds.count("mana") == 2
