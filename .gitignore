@@ -21,3 +21,6 @@ coverage/
 .local/
 Thumbs.db
 .DS_Store
+
+# Testų ataskaitos
+reports/
