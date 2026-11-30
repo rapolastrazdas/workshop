@@ -57,6 +57,15 @@ test('shows the empty invitation and refreshes the grouped lists after importing
   const rows = page.getByRole('listitem').filter({ hasText: 'Expensive Spell' })
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('2×')
-  await expect(rows.first()).toContainText('{5}{R}')
+  await expect(rows.first().getByRole('img', { name: 'Manos kaina: {5}{R}' })).toBeVisible()
   await expect(rows.last()).toContainText('3×')
+
+  const main = page.locator('.editor-main')
+  const maybeboard = page.locator('.maybeboard-panel')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  expect((await maybeboard.boundingBox())!.x).toBeGreaterThan((await main.boundingBox())!.x)
+  await page.setViewportSize({ width: 360, height: 800 })
+  const mainBox = (await main.boundingBox())!
+  expect((await maybeboard.boundingBox())!.y).toBeGreaterThan(mainBox.y + mainBox.height)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })

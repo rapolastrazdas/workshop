@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import CardSearch from "../components/CardSearch.vue"
 import CardInfoDialog from '../components/CardInfoDialog.vue'
+import DeckCardGroup from '../components/DeckCardGroup.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, ApiError } from '../api'
@@ -67,10 +68,6 @@ const mainGroups = computed(() => {
   }
   return groups.filter(group => group.count > 0)
 })
-const cardGroups = computed(() => [
-  ...mainGroups.value.map(group => ({ ...group, heading: 'h3' })),
-  { label: 'Svarstomos kortos', heading: 'h2', count: maybeboardCount.value, cards: maybeboard.value },
-])
 
 function settingsSaved(result: DeckWrite) {
   settingsOpen.value = false
@@ -117,7 +114,7 @@ watch(() => route.params.id, (id) => {
 </script>
 
 <template>
-  <section class="content-area" :aria-busy="loading" aria-label="Kaladės redaktorius">
+  <section class="content-area deck-editor" :aria-busy="loading" aria-label="Kaladės redaktorius">
     <RouterLink class="back-link" to="/mano-kalades">Mano kaladės</RouterLink>
     <p v-if="loading && !deck" class="muted" role="status">Kraunama kaladė…</p>
     <h1 v-else-if="notFound">Kaladė nerasta</h1>
@@ -126,7 +123,7 @@ watch(() => route.params.id, (id) => {
       <button class="button" @click="load">Bandyti dar kartą</button>
     </div>
     <template v-else-if="deck">
-      <CardSearch editor @select="card => openCard(card.id, card.info)">
+      <CardSearch class="editor-search" editor @select="card => openCard(card.id, card.info)">
         <template #actions="{ card }">
           <button class="button" :disabled="saving || loading" @click="edit(card.id, 'main', 'add')">+ Pagrindinis</button>
           <button class="button" :disabled="saving || loading" @click="edit(card.id, 'maybeboard', 'add')">+ Svarstomos</button>
@@ -153,43 +150,57 @@ watch(() => route.params.id, (id) => {
       </CardInfoDialog>
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.skipped_main)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
-      <div class="decks-heading">
-        <h1>{{ deck.name }}</h1>
+      <header class="editor-heading">
+        <div>
+          <h1>{{ deck.name }}</h1>
+          <div class="editor-summary">
+            <DeckColors v-if="deck.card_count" :colors="deck.colors" :known="deck.colors_known" :card-count="deck.card_count" />
+            <p class="muted">Kortų: <strong>{{ deck.card_count }}</strong></p>
+          </div>
+        </div>
         <button class="button" :disabled="loading" @click="settingsOpen = true">Nustatymai</button>
-      </div>
-      <p class="muted">Kortų: {{ deck.card_count }}</p>
-      <DeckColors :colors="deck.colors" :known="deck.colors_known" :card-count="deck.card_count" />
+      </header>
       <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" @click="load">Bandyti dar kartą</button></p>
       <div class="deck-composition">
-        <h2>Pagrindinės kortos</h2>
-        <p v-if="!loading && !error && cards.length === 0" class="muted">
-          Kaladėje dar nėra kortų. Ieškokite kortų arba importuokite kortų sąrašą.
-        </p>
-        <section v-for="group in cardGroups" :key="group.label" class="deck-card-group">
-          <component :is="group.heading">{{ group.label }} ({{ group.count }})</component>
-          <ul v-if="group.cards.length" class="deck-card-list">
-            <li v-for="card in group.cards" :key="card.oracle_id">
-              <span>{{ card.quantity }}×</span>
-              <button class="deck-card-name" type="button" @click="openCard(card.oracle_id)">{{ card.name ?? 'Nežinoma korta' }}</button>
-              <span class="deck-mana-cost">{{ card.mana_cost === null ? '—' : card.mana_cost }}</span>
-              <div class="card-actions">
-                <button :disabled="saving || loading" aria-label="Padidinti kiekį" @click="edit(card.oracle_id, card.list_name, 'add')">+</button>
-                <button :disabled="saving || loading" aria-label="Sumažinti kiekį" @click="edit(card.oracle_id, card.list_name, 'decrease')">−</button>
-                <button :disabled="saving || loading" @click="edit(card.oracle_id, card.list_name, 'remove')">Pašalinti</button>
-                <button :disabled="saving || loading" @click="edit(card.oracle_id, card.list_name, 'move')">
-                  {{ card.list_name === 'main' ? 'Perkelti į svarstomas' : 'Perkelti į pagrindines' }}
-                </button>
-              </div>
-            </li>
-          </ul>
+        <section class="editor-main">
+          <h2>Pagrindinės kortos</h2>
+          <p v-if="!loading && !error && mainGroups.length === 0" class="editor-empty muted">
+            {{ cards.length === 0 ? 'Kaladėje dar nėra kortų.' : 'Pagrindinių kortų dar nėra.' }}
+            Ieškokite kortų arba importuokite kortų sąrašą.
+          </p>
+          <div v-if="mainGroups.length" class="editor-mana-groups">
+            <DeckCardGroup v-for="group in mainGroups" :key="group.label" v-bind="group"
+              :disabled="saving || loading" @open="card => openCard(card.oracle_id)"
+              @edit="(card, action) => edit(card.oracle_id, card.list_name, action)" />
+          </div>
         </section>
+        <DeckCardGroup label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
+          :disabled="saving || loading" maybeboard @open="card => openCard(card.oracle_id)"
+          @edit="(card, action) => edit(card.oracle_id, card.list_name, action)" />
       </div>
     </template>
   </section>
 </template>
 
 <style scoped>
-.deck-card-name { text-align: left; text-decoration: underline; color: inherit; }
+.deck-editor { max-width: 1800px; padding: 28px clamp(16px, 3.4vw, 64px) 48px; }
+.editor-search { padding: 16px; margin-bottom: 24px; border-radius: 8px; background: #e8edf2; }
+.editor-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.editor-heading h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.15; }
+.editor-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.editor-summary p { margin: 0; }
+.deck-composition { display: grid; align-items: start; gap: 20px; }
+.editor-main { min-width: 0; }
+.editor-main > h2 { margin: 0 0 12px; font-size: 19px; }
+.editor-mana-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px 14px; align-items: start; }
+.editor-empty { margin: 0; padding: 16px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #fff; }
+@media (min-width: 900px) {
+  .deck-composition { grid-template-columns: minmax(0, 1fr) minmax(290px, 25%); column-gap: clamp(20px, 2.5vw, 42px); }
+  .deck-composition > .maybeboard-panel { margin-top: 41px; }
+}
+@media (min-width: 1440px) {
+  .editor-mana-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .card-info-list-actions { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 18px; }
 .card-info-list-actions div { display: flex; align-items: center; gap: 8px; }
 </style>
