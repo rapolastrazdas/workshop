@@ -132,7 +132,15 @@ watch(() => route.params.id, (id) => {
 
 <template>
   <section class="content-area deck-editor" :aria-busy="loading" aria-label="Kaladės redaktorius">
-    <RouterLink class="back-link" to="/mano-kalades">Mano kaladės</RouterLink>
+    <CardSearch v-if="deck" editor @select="card => openCard(searchCard(card), card.info)">
+      <template #actions="{ card }">
+        <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'main', 'add')">+ Pagrindinis</button>
+        <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'maybeboard', 'add')">+ Svarstomos</button>
+      </template>
+    </CardSearch>
+    <RouterLink class="button editor-back" to="/mano-kalades">
+      <span aria-hidden="true">←</span> Mano kaladės
+    </RouterLink>
     <p v-if="loading && !deck" class="muted" role="status">Kraunama kaladė…</p>
     <h1 v-else-if="notFound">Kaladė nerasta</h1>
     <div v-else-if="error && !deck" class="load-error">
@@ -140,27 +148,29 @@ watch(() => route.params.id, (id) => {
       <button class="button" @click="load">Bandyti dar kartą</button>
     </div>
     <template v-else-if="deck">
-      <CardSearch editor @select="card => openCard(searchCard(card), card.info)">
-        <template #actions="{ card }">
-          <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'main', 'add')">+ Pagrindinis</button>
-          <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'maybeboard', 'add')">+ Svarstomos</button>
-        </template>
-      </CardSearch>
       <p v-if="editError && !selectedCard" role="alert" class="error-banner">{{ editError }}</p>
       <CardInfoDialog v-if="selectedCard" :key="selectedCard.card.oracle_id" :card-id="selectedCard.card.oracle_id"
         :initial="selectedCard.info" editor @close="selectedCard = null">
         <div class="card-info-list-actions">
-          <div>
-            <button class="button" :disabled="saving || loading" @click="edit(selectedCard.card, 'main', 'add')">+ Pagrindinis</button>
-            <span aria-label="Kiekis pagrindinių kortų sąraše">{{ selectedQuantity('main') }}</span>
-            <button class="button" aria-label="Sumažinti pagrindinių kortų kiekį" :disabled="saving || loading || !selectedQuantity('main')"
-              @click="edit(selectedCard.card, 'main', 'decrease')">−</button>
+          <div class="card-info-list-action" role="group" aria-label="Pagrindinių kortų kiekis">
+            <span>Pagrindinės</span>
+            <div class="card-info-quantity">
+              <button class="button" :disabled="saving || loading" aria-label="+ Pagrindinis" type="button"
+                @click="edit(selectedCard.card, 'main', 'add')">+</button>
+              <span aria-label="Kiekis pagrindinių kortų sąraše">{{ selectedQuantity('main') }}</span>
+              <button class="button" aria-label="Sumažinti pagrindinių kortų kiekį" :disabled="saving || loading || !selectedQuantity('main')" type="button"
+                @click="edit(selectedCard.card, 'main', 'decrease')">−</button>
+            </div>
           </div>
-          <div>
-            <button class="button" :disabled="saving || loading" @click="edit(selectedCard.card, 'maybeboard', 'add')">+ Svarstomos</button>
-            <span aria-label="Kiekis svarstomų kortų sąraše">{{ selectedQuantity('maybeboard') }}</span>
-            <button class="button" aria-label="Sumažinti svarstomų kortų kiekį" :disabled="saving || loading || !selectedQuantity('maybeboard')"
-              @click="edit(selectedCard.card, 'maybeboard', 'decrease')">−</button>
+          <div class="card-info-list-action" role="group" aria-label="Svarstomų kortų kiekis">
+            <span>Svarstomos</span>
+            <div class="card-info-quantity">
+              <button class="button" :disabled="saving || loading" aria-label="+ Svarstomos" type="button"
+                @click="edit(selectedCard.card, 'maybeboard', 'add')">+</button>
+              <span aria-label="Kiekis svarstomų kortų sąraše">{{ selectedQuantity('maybeboard') }}</span>
+              <button class="button" aria-label="Sumažinti svarstomų kortų kiekį" :disabled="saving || loading || !selectedQuantity('maybeboard')" type="button"
+                @click="edit(selectedCard.card, 'maybeboard', 'decrease')">−</button>
+            </div>
           </div>
         </div>
         <p v-if="editError" role="alert" class="error-banner">{{ editError }}</p>
@@ -201,6 +211,7 @@ watch(() => route.params.id, (id) => {
 
 <style scoped>
 .deck-editor { max-width: 1800px; padding: 28px clamp(16px, 3.4vw, 64px) 48px; }
+.editor-back { gap: 8px; margin-bottom: 20px; }
 .editor-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
 .editor-heading h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.15; }
 .editor-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
@@ -217,6 +228,9 @@ watch(() => route.params.id, (id) => {
 @media (min-width: 1440px) {
   .editor-mana-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.card-info-list-actions { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 18px; }
-.card-info-list-actions div { display: flex; align-items: center; gap: 8px; }
+.card-info-list-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 18px; }
+.card-info-list-action, .card-info-quantity { display: flex; align-items: center; gap: 6px; }
+.card-info-list-action { flex-wrap: wrap; gap: 6px 12px; }
+.card-info-quantity .button { min-width: 34px; min-height: 34px; padding: 3px 8px; }
+.card-info-quantity span { min-width: 38px; padding: 4px 8px; text-align: center; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 650; }
 </style>
