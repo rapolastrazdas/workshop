@@ -1,6 +1,17 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from app.domain.state_split import (
     CREATES, REQUIRES, is_keyword_line, mana_value, prepare_text, split_card,
 )
+
+
+# Visi šio failo testai tikrina FR-33 (TA-154); ta pati funkcija naudojama ir ml/ (NI-24 2).
+pytestmark = [pytest.mark.ta("TA-154"), pytest.mark.req("FR-33", "NI-24.2")]
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def texts(states, kind=None):
@@ -275,3 +286,25 @@ def test_report_rules_for_mana_requirements_and_simple_lands():
     tap, sac = stone[2], stone[4]
     assert tap.text == "Requires: {T}" and tap.mana_only
     assert sac.text == "Requires: {1}, {T}, Sacrifice this card" and not sac.mana_only
+
+
+def test_states_of_reference_cards_match_the_etalon():
+    """15 tikrų kortų iš „Scryfall“ fiktūros: būsenos sutampa su peržiūrėtu etalonu."""
+    cards = {}
+    for line in (FIXTURES / "scryfall" / "oracle_cards_small.jsonl").read_text(encoding="utf-8").splitlines():
+        card = json.loads(line)
+        cards[card["name"]] = card
+    etalon = json.loads((FIXTURES / "state_split" / "etalon.json").read_text(encoding="utf-8"))
+    assert len(etalon) == 15
+    for name, expected in etalon.items():
+        actual = [{"face": s.face, "ability": s.ability, "kind": s.kind, "text": s.text,
+                   "mana_only": s.mana_only, "self_satisfied": s.self_satisfied}
+                  for s in split_card(cards[name])]
+        assert actual == expected, name
+
+
+def test_original_ability_text_is_kept_for_search_results():
+    states = split_card({"name": "Blood Artist", "type_line": "Creature — Vampire", "mana_cost": "{1}{B}",
+                         "oracle_text": "Whenever Blood Artist or another creature dies, target player loses 1 life "
+                                        "and you gain 1 life."})
+    assert states[-1].ability_text.startswith("Whenever Blood Artist or another creature dies")

@@ -1,12 +1,15 @@
 import gzip
 import json
 import logging
+import sys
+from pathlib import Path
 from urllib.parse import unquote
 from uuid import UUID
 
 import httpx
 import pytest
 
+from app.tasks import catalog_update as updater
 from app.tasks.catalog_update import (
     IMPORT_VERSION, card_fields, card_payload, download_cards, is_game_card, sync_catalog,
 )
@@ -130,6 +133,8 @@ def old_catalog(qdrant: FakeQdrant, cards: list[dict], **metadata):
 
 # --- Parsing the dump (FR-31) ---
 
+@pytest.mark.ta("TA-146")
+@pytest.mark.req("FR-31", "NFR-12")
 @pytest.mark.parametrize("compressed", [True, False])
 def test_import_normalizes_cards_from_current_and_legacy_dumps(compressed):
     card = {
@@ -153,6 +158,8 @@ def test_import_normalizes_cards_from_current_and_legacy_dumps(compressed):
     assert result["card_faces"][1]["image_url"] == "https://example.com/shore.jpg"
 
 
+@pytest.mark.ta("TA-146")
+@pytest.mark.req("FR-31")
 def test_card_fields_keep_stats_and_illustrator():
     fields = card_fields({
         "name": "Bear", "power": "2", "toughness": "2", "artist": "Jane Doe",
@@ -165,6 +172,8 @@ def test_card_fields_keep_stats_and_illustrator():
     assert fields["image_url"] == "https://example.com/bear.jpg"
 
 
+@pytest.mark.ta("TA-146")
+@pytest.mark.req("FR-31")
 def test_planeswalker_and_battle_faces_keep_loyalty_and_defense():
     result = stored(card(1, layout="transform", card_faces=[
         {"name": "Walker", "loyalty": "3", "artist": "A"},
@@ -190,6 +199,8 @@ def test_planeswalker_and_battle_faces_keep_loyalty_and_defense():
     {"legalities": {"historic": "legal", "alchemy": "legal", "commander": "not_legal"}},
     {"legalities": {}},
 ], ids=lambda extra: next(iter(extra.values())) if extra else "none")
+@pytest.mark.ta("TA-145")
+@pytest.mark.req("FR-31", "NFR-12", "NI-23.1")
 def test_non_game_objects_are_excluded(extra):
     assert not is_game_card(card(1, **extra))
     assert download([card(1, **extra), card(2)]).keys() == {card_id(2)}
@@ -201,10 +212,14 @@ def test_non_game_objects_are_excluded(extra):
     {"legalities": {"vintage": "restricted"}},
     {"legalities": {"future": "legal"}},
 ], ids=["legal-un-card", "banned-everywhere", "restricted", "not-yet-released"])
+@pytest.mark.ta("TA-145")
+@pytest.mark.req("FR-31")
 def test_real_paper_cards_are_kept(extra):
     assert is_game_card(card(1, **extra))
 
 
+@pytest.mark.ta("TA-145")
+@pytest.mark.req("FR-31", "NFR-07")
 def test_objects_without_oracle_id_are_skipped(caplog):
     with caplog.at_level(logging.WARNING):
         cards = download([{"name": "Weird object", "legalities": LEGAL}, card(2)])
@@ -212,6 +227,8 @@ def test_objects_without_oracle_id_are_skipped(caplog):
     assert "Skipped 1 objects" in caplog.text
 
 
+@pytest.mark.ta("TA-146")
+@pytest.mark.req("FR-31", "NFR-07")
 @pytest.mark.parametrize("regular_first", [True, False])
 def test_reversible_card_is_stored_once(regular_first):
     reversible = {
@@ -234,11 +251,15 @@ def test_reversible_card_is_stored_once(regular_first):
     assert download(dump)[card_id(5)]["oracle_text"] == "Regular printing"
 
 
+@pytest.mark.ta("TA-146")
+@pytest.mark.req("NFR-07")
 def test_duplicate_oracle_id_fails_the_import():
     with pytest.raises(ValueError, match="Duplicate Oracle ID"):
         download([card(1), card(1)])
 
 
+@pytest.mark.ta("TA-153")
+@pytest.mark.req("NFR-44")
 def test_dump_with_only_excluded_objects_fails_the_import():
     with pytest.raises(ValueError, match="no Oracle cards"):
         download([card(1, layout="token")])
@@ -246,6 +267,8 @@ def test_dump_with_only_excluded_objects_fails_the_import():
 
 # --- Syncing to Qdrant (FR-32, NFR-07, NFR-14, NFR-44) ---
 
+@pytest.mark.ta("TA-148", "TA-149")
+@pytest.mark.req("FR-32", "NFR-17", "NFR-40", "NI-23.2")
 def test_same_revision_skips_download_and_database_writes():
     def source_response(request):
         assert request.url.path == "/bulk-data"
@@ -268,6 +291,8 @@ def test_same_revision_skips_download_and_database_writes():
             sync_catalog(source, db, "cards")
 
 
+@pytest.mark.ta("TA-147")
+@pytest.mark.req("NFR-61", "NI-23.1")
 def test_first_import_creates_catalog_behind_alias():
     qdrant = FakeQdrant()
     run_sync(qdrant, [card(1), card(2, layout="token"), card(3)])
@@ -278,6 +303,8 @@ def test_first_import_creates_catalog_behind_alias():
     assert qdrant.aliases["cards__current"].startswith("cards__current__ni23_")
 
 
+@pytest.mark.ta("TA-151", "TA-152")
+@pytest.mark.req("FR-32", "NFR-07", "NFR-14", "NI-23.3", "NI-23.5")
 def test_update_adds_new_changes_existing_and_keeps_removed_cards(caplog):
     qdrant = FakeQdrant()
     old_catalog(qdrant, [card(1), card(2), card(3)])
@@ -291,6 +318,8 @@ def test_update_adds_new_changes_existing_and_keeps_removed_cards(caplog):
     assert qdrant.aliases["cards__current"] != "cards__ni23_old"
 
 
+@pytest.mark.ta("TA-152")
+@pytest.mark.req("FR-32", "NFR-14")
 def test_new_import_rules_rebuild_catalog_even_without_new_scryfall_data(caplog):
     qdrant = FakeQdrant()
     # A catalog from before the filter existed still holds a token.
@@ -303,6 +332,8 @@ def test_new_import_rules_rebuild_catalog_even_without_new_scryfall_data(caplog)
     assert "removed=1" in caplog.text
 
 
+@pytest.mark.ta("TA-153")
+@pytest.mark.req("NFR-44")
 def test_failed_update_keeps_the_old_catalog_active():
     qdrant = FakeQdrant()
     old_catalog(qdrant, [card(1)])
@@ -313,6 +344,8 @@ def test_failed_update_keeps_the_old_catalog_active():
     assert qdrant.points("cards__current").keys() == {card_id(1)}
 
 
+@pytest.mark.ta("TA-148")
+@pytest.mark.req("FR-32", "NFR-40")
 def test_older_scryfall_data_is_ignored():
     qdrant = FakeQdrant()
     old_catalog(qdrant, [card(1)], scryfall_updated_at=UPDATED)
@@ -332,6 +365,8 @@ class FakeEncoder:
         return {"state": [1.0, 0.0]}
 
 
+@pytest.mark.ta("TA-157")
+@pytest.mark.req("NFR-69", "NI-23.4")
 def test_unchanged_cards_reuse_vectors_and_new_model_recomputes_all():
     qdrant = FakeQdrant()
     first = FakeEncoder("v1")
@@ -346,3 +381,110 @@ def test_unchanged_cards_reuse_vectors_and_new_model_recomputes_all():
     run_sync(qdrant, [card(1), card(2, oracle_text="Errata")], encoder=new_model)
     assert sorted(new_model.encoded) == ["Card 1", "Card 2"]
     assert all(p["payload"]["model_version"] == "v2" for p in qdrant.points("cards__current").values())
+
+
+# --- NI-23 papildomi testai (testavimo plano TS-22) ---
+
+FIXTURE = Path(__file__).parent / "fixtures" / "scryfall" / "oracle_cards_small.jsonl"
+EXCLUDED_FIXTURE_OBJECTS = {
+    "Tyranid", "Koth of the Hammer Emblem", "The Great Aerie", "Mine Security", "Phyrexian Broodstar",
+    "Brightglass Gearhulk // Brightglass Gearhulk",
+}
+
+
+@pytest.mark.ta("TA-145", "TA-146", "TA-053")
+@pytest.mark.req("FR-31", "NFR-12", "NFR-20", "NI-23.1", "NI-23.6")
+def test_real_scryfall_fixture_keeps_only_game_cards_and_image_links():
+    rows = [json.loads(line) for line in FIXTURE.read_text(encoding="utf-8").splitlines()]
+    cards = download(rows)
+    names = {c["name"] for c in cards.values()}
+    assert len(rows) == 61 and len(cards) == 55
+    assert not names & EXCLUDED_FIXTURE_OBJECTS  # žetonas, emblema, planar, Alchemy, Un, art series
+    assert {"Chaos Orb", "Lightning Bolt", "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"} <= names
+    fable = next(c for c in cards.values() if c["name"].startswith("Fable"))
+    assert [f["name"] for f in fable["card_faces"]] == ["Fable of the Mirror-Breaker", "Reflection of Kiki-Jiki"]
+    links = [c["image_url"] for c in cards.values() if c["image_url"]]
+    links += [f["image_url"] for c in cards.values() for f in c["card_faces"]]
+    assert links and all(link.startswith("https://cards.scryfall.io/") for link in links)
+
+
+@pytest.mark.ta("TA-150")
+@pytest.mark.req("FR-32", "NFR-68", "NI-23.2")
+def test_manual_command_runs_one_update(monkeypatch):
+    calls = []
+    monkeypatch.setattr(updater, "run_once", lambda: calls.append(1))
+    monkeypatch.setattr(sys, "argv", ["catalog_update"])
+    assert updater.main() == 0 and calls == [1]
+
+
+@pytest.mark.ta("TA-150", "TA-153")
+@pytest.mark.req("NFR-68", "NFR-44", "NFR-14")
+def test_manual_command_reports_failure(monkeypatch, caplog):
+    def fail():
+        raise RuntimeError("Scryfall down")
+
+    monkeypatch.setattr(updater, "run_once", fail)
+    monkeypatch.setattr(sys, "argv", ["catalog_update"])
+    with caplog.at_level(logging.ERROR):
+        assert updater.main() == 1
+    assert "Catalog update failed" in caplog.text
+
+
+class StopLoop(Exception):
+    pass
+
+
+@pytest.mark.ta("TA-148", "TA-153")
+@pytest.mark.req("FR-32", "NFR-40", "NFR-44")
+def test_daily_mode_retries_next_day_after_failure(monkeypatch):
+    calls, pauses = [], []
+
+    def run():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("Scryfall down")
+
+    def sleep(seconds):
+        pauses.append(seconds)
+        if len(calls) >= 2:
+            raise StopLoop
+
+    monkeypatch.setattr(updater, "run_once", run)
+    monkeypatch.setattr(updater.time, "sleep", sleep)
+    monkeypatch.setattr(sys, "argv", ["catalog_update", "--daily"])
+    with pytest.raises(StopLoop):
+        updater.main()
+    assert len(calls) == 2
+    assert all(0 < pause <= updater.DAILY_SECONDS for pause in pauses)
+
+
+@pytest.mark.ta("TA-151")
+@pytest.mark.req("FR-32", "NFR-07", "NFR-09", "NI-23.3")
+def test_update_never_touches_users_and_decks(client):
+    from sqlalchemy import select
+
+    from app.data.models import Deck, DeckCard, User
+
+    _, factory = client
+    with factory() as db:
+        user = User(email="jonas@test.lt", password_hash="hash")
+        db.add(user)
+        db.flush()
+        deck = Deck(user_id=user.id, name="Kaladė")
+        db.add(deck)
+        db.flush()
+        db.add(DeckCard(deck_id=deck.id, oracle_id=card_id(2), list_name="main", quantity=2))
+        db.commit()
+
+    def snapshot():
+        with factory() as db:
+            return ([(u.id, u.email, u.password_hash) for u in db.scalars(select(User))],
+                    [(d.id, d.user_id, d.name) for d in db.scalars(select(Deck))],
+                    [(c.deck_id, c.oracle_id, c.list_name, c.quantity) for c in db.scalars(select(DeckCard))])
+
+    before = snapshot()
+    qdrant = FakeQdrant()
+    old_catalog(qdrant, [card(1), card(2)])
+    run_sync(qdrant, [card(1), card(2, oracle_text="Errata"), card(3)])
+    assert snapshot() == before
+    assert qdrant.points("cards__current")[card_id(2)]["payload"]["oracle_text"] == "Errata"
