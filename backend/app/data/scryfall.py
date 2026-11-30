@@ -20,6 +20,10 @@ _lock = Lock()
 _last_request = 0.0
 
 
+class InvalidSearch(Exception):
+    pass
+
+
 def _wait_for_turn() -> None:
     global _last_request
     with _lock:
@@ -29,11 +33,13 @@ def _wait_for_turn() -> None:
 
 
 def search_cards(query: str, page: int) -> dict:
-    """Kortų paieška „Scryfall“ sintakse; neteisinga užklausa arba nieko nerasta – tuščias atsakymas."""
+    """Fetch one alphabetically ordered page of Scryfall search results."""
     _wait_for_turn()
-    response = httpx.get(f"{API_URL}/cards/search", params={"q": query, "page": page},
+    response = httpx.get(f"{API_URL}/cards/search", params={"q": query, "page": page, "order": "name"},
                          headers=HEADERS, timeout=10)
-    if response.status_code in (400, 404):
+    if response.status_code == 400:
+        raise InvalidSearch
+    if response.status_code == 404:
         return {}
     return response.raise_for_status().json()
 
