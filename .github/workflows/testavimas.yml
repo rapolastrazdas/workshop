@@ -1,0 +1,107 @@
+# Testavimas prieš sujungiant develop su main (ataskaitos 3.10 skyrius).
+#
+# Paleidžia visus automatinius testus (backend, ml, frontend, e2e), surenka jų JUnit ataskaitas ir
+# tools/atsekamumas.py sudaro testavimo ataskaitą: 3.10.1 scenarijų ir 3.10.2 atvejų lenteles bei
+# atsekamumo matricą „reikalavimas → atvejai → rezultatas“. Ataskaita rodoma paleidimo santraukoje
+# ir išsaugoma artefakte „testavimo-ataskaita“ (ataskaita.html – lentelės kopijuojamos į Word).
+#
+# Vartai nepraeina, jei nepraėjo bent vienas testas arba testų žymės neatitinka katalogo
+# (docs/testavimas/scenarijai.yml). Griežtas režimas (repozitorijos kintamasis
+# TESTAVIMAS_GRIEZTAI=true arba rankinio paleidimo parinktis) papildomai reikalauja testų
+# visiems planuojamiems atvejams.
+#
+# Kad PR į main nebūtų galima sujungti nepraėjus vartams: Settings → Branches → main →
+# „Require status checks to pass“ → pažymėti „testavimas / atsekamumas“.
+name: testavimas
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      grieztai:
+        description: Reikalauti testų visiems planuojamiems atvejams
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testavimas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  katalogas:
+    name: Scenarijų ir reikalavimų katalogas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - run: python tools/atsekamumas.py --tikrinti
+
+  backend:
+    needs: katalogas
+    uses: ./.github/workflows/backend.yml
+    with:
+      santrauka: false
+
+  frontend:
+    needs: katalogas
+    uses: ./.github/workflows/frontend.yml
+
+  e2e:
+    needs: katalogas
+    uses: ./.github/workflows/e2e.yml
+
+  atsekamumas:
+    name: atsekamumas
+    needs: [katalogas, backend, frontend, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Šaltinio šaka
+        if: github.event_name == 'pull_request' && github.head_ref != 'develop'
+        run: echo "::warning::PR į main ne iš develop (${{ github.head_ref }})."
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+
+      - name: JUnit ataskaitos
+        uses: actions/download-artifact@v4
+        with:
+          pattern: junit-*
+          merge-multiple: true
+          path: reports
+
+      - name: Testavimo ataskaita ir vartai
+        env:
+          GRIEZTAI: ${{ inputs.grieztai || vars.TESTAVIMAS_GRIEZTAI == 'true' }}
+        run: |
+          set +e
+          args=(--junit "reports/*.xml" --dir testavimo-ataskaita --vartai)
+          [ "$GRIEZTAI" = "true" ] && args+=(--grieztai)
+          python tools/atsekamumas.py "${args[@]}"
+          status=$?
+          cat testavimo-ataskaita/suvestine.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Ataskaita
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testavimo-ataskaita
+          path: testavimo-ataskaita/
+
+      - name: Ar visi darbai pavyko
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::Bent vienas testų darbas nepavyko: katalogas=${{ needs.katalogas.result }}, backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, e2e=${{ needs.e2e.result }}"
+          exit 1
