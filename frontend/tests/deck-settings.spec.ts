@@ -19,11 +19,13 @@ async function settings(page: Page) {
   return page.getByRole('dialog', { name: 'Kaladės nustatymai', exact: true })
 }
 
-test('TA-082 FR-10: current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
+test('TA-079 TA-082 TA-078 NI-06.1 NI-06.4 NI-06.6 NFR-10: current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await expect(dialog.getByLabel('Pavadinimas', { exact: true })).toHaveValue('Original')
   await expect(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true })).toHaveValue('')
+  await expect(dialog.locator('textarea').and(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true }))).toBeVisible()
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
   await expect(dialog.getByLabel(/Formatas|Bracket/)).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Ištrinti kaladę', exact: true })).toBeEnabled()
   await dialog.getByLabel('Pavadinimas', { exact: true }).fill('Atnaujinta kaladė')
@@ -36,7 +38,7 @@ test('TA-082 FR-10: current name is shown and a saved rename immediately updates
   await expect(page.getByRole('link', { name: 'Atnaujinta kaladė. Kortų: 0.', exact: true })).toBeVisible()
 })
 
-test('TA-082 FR-10: cancel, close and Escape discard changed name and import text', async ({ page }) => {
+test('TA-082 NI-06.5: cancel, close and Escape discard changed name and import text', async ({ page }) => {
   await openDeck(page)
   for (const action of ['Atšaukti', 'Uždaryti', 'Escape']) {
     const dialog = await settings(page)
@@ -52,7 +54,7 @@ test('TA-082 FR-10: cancel, close and Escape discard changed name and import tex
   await expect(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true })).toHaveValue('')
 })
 
-test('TA-080 FR-10: blank and overlong names cannot be saved', async ({ page }) => {
+test('TA-080 NI-06.2: blank and overlong names cannot be saved', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   for (const name of ['', 'ą'.repeat(101)]) {

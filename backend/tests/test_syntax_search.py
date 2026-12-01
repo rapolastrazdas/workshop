@@ -18,8 +18,8 @@ def clear_search_state():
         state.clear()
 
 
-@pytest.mark.ta("TA-027", "TA-030", "TA-032")
-@pytest.mark.req("FR-18", "NFR-17")
+@pytest.mark.ta("TA-027", "TA-030", "TA-035")
+@pytest.mark.req("NI-13.2", "NI-13.6", "NI-13.7")
 def test_search_loads_upstream_pages_on_demand_and_caches_for_a_day(client, monkeypatch):
     http, _ = client
     now = [0]
@@ -61,14 +61,58 @@ def test_search_loads_upstream_pages_on_demand_and_caches_for_a_day(client, monk
     assert http.get("/api/cards/search", params={"q": "t:instant OR fire"}).status_code == 200
     assert calls == [(query, 1), (query, 2), (query, 1)]
 
+    def offline(*_):
+        raise httpx.ConnectError("Scryfall is unavailable")
+
+    monkeypatch.setattr(scryfall, "search_cards", offline)
+    assert http.get("/api/cards/search", params={"q": "t:instant OR fire"}).status_code == 200
+    unavailable = http.get("/api/cards/search", params={"q": "different query"})
+    assert unavailable.status_code == 503
+    assert unavailable.json()["detail"] == "Kortų paieška laikinai neveikia. Bandykite vėliau."
+
+
+@pytest.mark.ta("TA-032")
+@pytest.mark.req("FR-18", "NI-13.4")
+def test_search_loads_the_second_scryfall_page_after_first_175_cards(client, monkeypatch):
+    http, _ = client
+    fetched = []
+
+    def upstream(query, page):
+        fetched.append(page)
+        start, stop = (0, 175) if page == 1 else (175, 200)
+        return {
+            "data": [{"oracle_id": str(i), "name": f"Card {i:03}", "type_line": "Instant"}
+                     for i in range(start, stop)],
+            "has_more": page == 1, "total_cards": 200,
+        }
+
+    class Catalog:
+        def payloads_for(self, ids, fields):
+            return {card_id: {} for card_id in ids}
+
+    monkeypatch.setattr(scryfall, "search_cards", upstream)
+    app.dependency_overrides[get_card_catalog] = Catalog
+    results = []
+    for page in range(1, 10):
+        response = http.get("/api/cards/search", params={"q": "t:instant", "page": page})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 200
+        assert data["more"] == (page < 9)
+        assert fetched == ([1] if page < 8 else [1, 2])
+        assert len(data["cards"]) == (8 if page == 1 else 24)
+        results.extend(card["id"] for card in data["cards"])
+    assert results == [str(i) for i in range(200)]
+
 
 @pytest.mark.parametrize("upstream_status, api_status, expected", [
-    (400, 400, "Užklausa neteisinga. Patikrinkite sintaksę."),
-    (404, 200, {"cards": [], "total": 0, "more": False, "total_is_estimate": False}),
-    (503, 503, "Kortų paieška laikinai neveikia. Bandykite vėliau."),
+    pytest.param(400, 400, "Užklausa neteisinga. Patikrinkite sintaksę.",
+                 marks=[pytest.mark.ta("TA-034"), pytest.mark.req("FR-18", "MSG-39")]),
+    pytest.param(404, 200, {"cards": [], "total": 0, "more": False, "total_is_estimate": False},
+                 marks=[pytest.mark.ta("TA-033"), pytest.mark.req("FR-18", "MSG-25")]),
+    pytest.param(503, 503, "Kortų paieška laikinai neveikia. Bandykite vėliau.",
+                 marks=[pytest.mark.ta("TA-035"), pytest.mark.req("NI-13.6")]),
 ])
-@pytest.mark.ta("TA-033", "TA-034", "TA-035")
-@pytest.mark.req("FR-18", "MSG-39", "NFR-33", "MSG-26")
 def test_search_distinguishes_invalid_empty_and_unavailable(client, monkeypatch, upstream_status, api_status, expected):
     http, _ = client
 
@@ -83,8 +127,8 @@ def test_search_distinguishes_invalid_empty_and_unavailable(client, monkeypatch,
     assert (response.json() if api_status == 200 else response.json()["detail"]) == expected
 
 
-@pytest.mark.ta("TA-029", "TA-037")
-@pytest.mark.req("FR-18", "NFR-68", "MSG-40")
+@pytest.mark.ta("TA-029", "TA-231")
+@pytest.mark.req("NI-13.3", "NI-13.6")
 def test_search_limit_is_per_ip_and_max_length_is_950(client, monkeypatch):
     http, _ = client
     now = [0]
@@ -101,3 +145,28 @@ def test_search_limit_is_per_ip_and_max_length_is_950(client, monkeypatch):
     now[0] = 60
     assert http.get("/api/cards/search", params=params, headers=headers).status_code == 200
     assert http.get("/api/cards/search", params={"q": "a" * 951}, headers=headers).status_code == 422
+
+
+@pytest.mark.ta("TA-051")
+@pytest.mark.req("NI-11.2", "FR-21")
+def test_card_details_return_creature_fields(client):
+    http, _ = client
+    oracle_id = "00000000-0000-0000-0000-000000000001"
+    image = "https://cards.scryfall.io/normal/test.jpg"
+    payload = {
+        "name": "Grizzly Bears", "type_line": "Creature — Bear", "mana_cost": "{1}{G}",
+        "oracle_text": "", "image_url": image, "artist": "D. Alexander Gregory",
+        "power": "2", "toughness": "2",
+    }
+
+    class Catalog:
+        def payloads_for(self, ids, fields):
+            return {oracle_id: {field: payload[field] for field in fields if field in payload}} if oracle_id in ids else {}
+
+    app.dependency_overrides[get_card_catalog] = Catalog
+    result = http.get(f"/api/cards/{oracle_id}")
+    assert result.status_code == 200
+    assert result.json() == {
+        "id": oracle_id, "name": "Grizzly Bears", "type": "Creature — Bear", "mana_cost": "{1}{G}",
+        "text": "", "image": image, "artist": "D. Alexander Gregory", "power": "2", "toughness": "2", "faces": [],
+    }
