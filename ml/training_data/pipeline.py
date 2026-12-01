@@ -379,6 +379,39 @@ def status() -> dict:
     return result
 
 
+def refresh_states() -> dict:
+    """Perskaičiuoja kortų būsenas (FR-33) toms pačioms kortoms, nekeičiant aibių ir porų imties.
+    Naudojama pakeitus būsenų taisykles; po to – „reset-labels“ ir žymėjimas iš naujo."""
+    old = _cards()
+    fresh = sources.load_cards(sources.download_scryfall_cards(), wanted=set(old))
+    missing = sorted(set(old) - set(fresh))
+    if missing:
+        raise SystemExit(f"Scryfall faile nerasta {len(missing)} kortų, pvz., {missing[:3]}")
+    def count(cards, kind):
+        return sum(1 for c in cards.values() for s in c["states"] if s["kind"] == kind)
+    write_jsonl(CARDS, (fresh[card_id] for card_id in sorted(fresh)))
+    result = {"cards": len(fresh),
+              "requires": {"before": count(old, "requires"), "after": count(fresh, "requires")},
+              "creates": {"before": count(old, "creates"), "after": count(fresh, "creates")},
+              "cards_without_requires": {"before": sum(1 for c in old.values() if not sources.states_of(c, "requires")),
+                                         "after": sum(1 for c in fresh.values() if not sources.states_of(c, "requires"))}}
+    LOG.info("refresh-states: %s", result)
+    return result
+
+
+def reset_labels() -> dict:
+    """Išvalo LLM žymėjimus (ryšius, kandidatus, tripletus, jų atmetimus), kad poros būtų
+    pažymėtos iš naujo. Poros, aibės, rankinės poros ir LLM sunaudojimas lieka."""
+    removed = {"links": sum(1 for _ in read_jsonl(LINKS)), "candidates": sum(1 for _ in read_jsonl(CANDIDATES)),
+               "triplets": sum(1 for _ in read_jsonl(TRIPLETS)), "rejected": sum(1 for _ in read_jsonl(REJECTED))}
+    for path in (LINKS, CANDIDATES, TRIPLETS, REJECTED):
+        path.unlink(missing_ok=True)
+    for split in splits.SPLITS:
+        (config.PROCESSED_DIR / f"{split}.jsonl").unlink(missing_ok=True)
+    LOG.warning("reset-labels: pašalinta %s – poros bus žymimos iš naujo", removed)
+    return removed
+
+
 def _rejected_reasons(limit: int = 5) -> list[tuple[str, int]]:
     reasons = Counter()
     for row in read_jsonl(REJECTED):

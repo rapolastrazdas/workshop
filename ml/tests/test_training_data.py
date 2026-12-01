@@ -62,9 +62,9 @@ def test_spellbook_file_is_streamed(tmp_path):
 def test_card_record_and_functional_duplicates():
     record = sources.card_record(ALTAR)
     assert [s["text"] for s in record["states"]] == [
-        "Creates: Artifact, mana value 2", "Requires: Sacrifice a creature",
-        "Creates: you sacrifice a creature", "Creates: Add {C}{C}"]
-    assert record["states"][1]["id"] == f"{uid(1)}::1:r"
+        "Requires: casting an artifact spell with mana cost {1}{B}", "Creates: Artifact, mana value 2",
+        "Requires: Sacrifice a creature", "Creates: you sacrifice a creature", "Creates: Add {C}{C}"]
+    assert record["states"][0].get("casting_cost") and record["states"][2]["id"] == f"{uid(1)}::1:r"
     twin = sources.card_record({**ALTAR, "oracle_id": uid(9), "name": "Other Altar", "mana_cost": "{5}"})
     assert sources.functional_key(record) == sources.functional_key(twin)
 
@@ -107,19 +107,19 @@ def test_validate_links():
     cards = records()
     altar, artist = cards[uid(1)], cards[uid(2)]
     _, (context,) = llm.link_batch([(altar, artist)])
-    link = {"requires": "P1B2", "creates": "P1A2", "kind": "dies_or_leaves",
+    link = {"requires": "P1B3", "creates": "P1A3", "kind": "dies_or_leaves",
             "sentence": "I need creatures to die."}
     with pytest.raises(llm.InvalidAnswer, match="sumaišytos"):
         llm.validate_link_entry({"links": [link]}, context)
-    link["creates"] = "P1A4"
+    link["creates"] = "P1A5"
     expected = [{"requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
                  "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
     assert llm.validate_link_entry({"links": [link]}, context) == expected
     # Tos pačios kortos ryšys praleidžiamas, bet kiti poros ryšiai išlieka.
-    same_card = {**link, "requires": "P1B2", "creates": "P1B3"}
+    same_card = {**link, "requires": "P1B3", "creates": "P1B4"}
     assert llm.validate_link_entry({"links": [same_card, link]}, context) == expected
     for bad in [{}, {"links": [{"requires": "Z9"}]}, {"links": [{**link, "kind": "explosions"}]},
-                {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B2"}]}]:
+                {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B3"}]}]:
         with pytest.raises(llm.InvalidAnswer):
             llm.validate_link_entry(bad, context)
     assert llm.validate_link_entry({"links": []}, context) == []
@@ -212,7 +212,7 @@ def setup_work(cards):
 def test_pipeline_from_pairs_to_jsonl(work):
     cards = records()
     setup_work(cards)
-    link = ('{"n": 1, "links": [{"requires": "P1B2", "creates": "P1A4", "kind": "dies_or_leaves", '
+    link = ('{"n": 1, "links": [{"requires": "P1B3", "creates": "P1A5", "kind": "dies_or_leaves", '
             '"sentence": "I need creatures to die."}]}')
     answers = {
         "Pair": ['{"pairs": [' + link + ', {"n": 2, "links": "?"}]}',
@@ -478,8 +478,67 @@ def test_training_data_uses_the_server_state_splitter():
     import app.domain.state_split as server
 
     assert sources.split_card is server.split_card
-    states = [s for s in server.split_card(ALTAR) if not (s.kind == "requires" and s.mana_only)]
-    assert [s["text"] for s in sources.card_record(ALTAR)["states"]] == [s.text for s in states]
+    for item in (ALTAR, TOKENS, GAIN):     # visos serverio būsenos, kaip ir „Qdrant“ (NI-25)
+        assert [s["text"] for s in sources.card_record(item)["states"]] == [
+            s.text for s in server.split_card(item)]
+
+
+@pytest.mark.ta("TA-198")
+@pytest.mark.req("NI-24.2", "FR-33")
+def test_casting_and_activation_costs_are_kept():
+    """Atsukimo, manos ir pakartotinio išleidimo kombinacijoms reikia ir aktyvavimo, ir išleidimo kainų."""
+    states = sources.card_record(TOKENS)["states"]
+    assert "Requires: {1}, {T}" in [s["text"] for s in states]
+    assert [s["text"] for s in states if s.get("casting_cost")] == [
+        "Requires: casting a creature spell with mana cost {1}{B}"]
+    assert [s["text"] for s in sources.card_record(GAIN)["states"]][2] == "Requires: {T}"
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_refresh_states_recomputes_cards_without_touching_pairs(work, monkeypatch, tmp_path):
+    pytest.importorskip("app.tasks.catalog_update")  # backend priklausomybės (CI jas turi)
+    cards = records()
+    old = {k: {**v, "states": [s for s in v["states"] if s["text"] != "Requires: {T}"]} for k, v in cards.items()}
+    setup_work(old)
+    pairs_before = pipeline.PAIRS.read_text()
+    legal = {"legalities": {"commander": "legal"}}
+    dump = tmp_path / "scryfall_oracle_cards.jsonl"
+    extra = card(77, "Flying")
+    dump.write_text("\n".join(json.dumps({**c, **legal}) for c in (ALTAR, ARTIST, TOKENS, DRAW, GAIN, extra)))
+    monkeypatch.setattr(sources, "download_scryfall_cards", lambda: dump)
+    result = pipeline.refresh_states()
+    assert result["cards"] == 5
+    assert result["requires"]["after"] == result["requires"]["before"] + 1
+    assert {c["id"]: c for c in read_jsonl(pipeline.CARDS)} == cards
+    assert pipeline.PAIRS.read_text() == pairs_before
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_refresh_states_refuses_when_a_card_is_missing(work, monkeypatch, tmp_path):
+    pytest.importorskip("app.tasks.catalog_update")  # backend priklausomybės (CI jas turi)
+    setup_work(records())
+    dump = tmp_path / "scryfall_oracle_cards.jsonl"
+    dump.write_text(json.dumps({**ALTAR, "legalities": {"commander": "legal"}}))
+    monkeypatch.setattr(sources, "download_scryfall_cards", lambda: dump)
+    with pytest.raises(SystemExit, match="nerasta 4"):
+        pipeline.refresh_states()
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_reset_labels_clears_llm_work_but_keeps_pairs_and_usage(work):
+    setup_work(records())
+    write_jsonl(pipeline.LINKS, [{"id": "p1", "links": []}])
+    write_jsonl(pipeline.REJECTED, [{"id": "p2", "stage": "label"}])
+    write_jsonl(pipeline.CANDIDATES, [{"id": "c1"}])
+    write_jsonl(pipeline.TRIPLETS, [{"id": "t1"}])
+    write_json(llm.USAGE_FILE, {"groq": {}})
+    assert pipeline.reset_labels() == {"links": 1, "candidates": 1, "triplets": 1, "rejected": 1}
+    assert not any(p.exists() for p in (pipeline.LINKS, pipeline.REJECTED, pipeline.CANDIDATES, pipeline.TRIPLETS))
+    assert pipeline.PAIRS.exists() and pipeline.CARDS.exists() and llm.USAGE_FILE.exists()
+    assert pipeline.reset_labels() == {"links": 0, "candidates": 0, "triplets": 0, "rejected": 0}
 
 
 @pytest.mark.ta("TA-207")

@@ -109,6 +109,18 @@ dažniausios atmetimo priežastys, peržiūros ir modelio būsena.
 Kiekvieno treniravimo modelis ir vertinimas 14 dienų saugomi paleidimo artefakte
 `modelis-N`, net jei modelis nepralenkė bazinio ir į Releases neįkeltas.
 
+Pakeitus būsenų taisykles (`state_split.py` ar `sources.card_record`), rankiniame paleidime
+pažymima varnelė `rebuild_labels`: `refresh-states` perskaičiuoja `cards.jsonl` būsenas toms
+pačioms kortoms (aibės ir poros nesikeičia), `reset-labels` išvalo LLM ryšius, kandidatus,
+tripletus ir jų atmetimus – poros žymimos iš naujo. LLM sunaudojimas ir rankinės poros lieka.
+
+Mokymo duomenyse – visos serverio būsenos (FR-33): ir aktyvuojamų gebėjimų kainos (`{T}`, `{2}{U}`),
+ir kortos išleidimo kaina (`casting_cost`), nes pakartotinio išleidimo kombinacijose sugeneruota mana
+ją padengia. LLM užklausa išleidimo kainą sieti leidžia tik tada, kai kombinacija kortą išleidžia
+iš naujo, o kita korta duoda tam manos, ją atpigina ar leidžia išleisti nemokamai. Paprastos žemių
+manos savybės („{T}: Add {G}“) būsenų nesudaro (`state_split.py`). Funkcinių dublikatų raktas
+išleidimo kainos neapima.
+
 Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
 Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
 sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite

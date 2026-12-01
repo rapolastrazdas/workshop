@@ -148,6 +148,11 @@ def test_training_is_skipped_without_enough_triplets_even_when_forced(tmp_path, 
         json.dumps({"train_triplets": config.MIN_TRIPLETS_TO_TRAIN}), encoding="utf-8")
     assert not cli.should_train() and cli.should_train(force=True)    # nepagausėjo, bet priverstinai
 
+    big = config.MIN_TRIPLETS_TO_TRAIN + config.RETRAIN_EVERY_TRIPLETS
+    (tmp_path / "train.jsonl").write_text(rows(big), encoding="utf-8")
+    (tmp_path / "model_state.json").write_text(json.dumps({"train_triplets": big + 5000}), encoding="utf-8")
+    assert cli.should_train()                                          # duomenys perkurti – nuo nulio
+
 
 @pytest.mark.slow
 @pytest.mark.ta("TA-210")

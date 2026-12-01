@@ -20,6 +20,10 @@ on:
         description: "Treniruoti modelį net jei tripletų pagausėjo nedaug (jei jų bent 100)"
         type: boolean
         default: false
+      rebuild_labels:
+        description: "Vieną kartą: perskaičiuoti kortų būsenas ir pažymėti poras iš naujo (pakeitus būsenų taisykles)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write          # ml-data šaka ir GitHub Releases
@@ -130,6 +134,15 @@ jobs:
           else
             python -m training_data prepare
           fi
+
+      - name: Būsenos iš naujo ir žymėjimų išvalymas (tik pažymėjus rebuild_labels)
+        if: inputs.rebuild_labels
+        working-directory: ml
+        run: |
+          echo "::warning::rebuild_labels: kortų būsenos perskaičiuojamos, LLM ryšiai ir tripletai žymimi iš naujo"
+          python -m training_data refresh-states
+          python -m training_data reset-labels
+          python -m training_data status
 
       - name: LLM – gebėjimų ryšiai (label)
         working-directory: ml
