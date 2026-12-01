@@ -150,15 +150,22 @@ def package() -> dict:
     return {"version": version, "archive": str(archive), "better_than_base": metrics["better_than_base"]}
 
 
-def should_train() -> bool:
+def should_train(force: bool = False) -> bool:
+    """Ar verta treniruoti: tripletų bent MIN_TRIPLETS_TO_TRAIN ir (be --force) pagausėjo bent
+    RETRAIN_EVERY_TRIPLETS nuo paskutinio karto. Per mažai duomenų – niekada, net su --force."""
     count = sum(1 for _ in read_jsonl(config.PROCESSED_DIR / "train.jsonl"))
+    if count < config.MIN_TRIPLETS_TO_TRAIN:
+        LOG.warning("Mokymo tripletų %d < %d – treniravimas praleidžiamas", count, config.MIN_TRIPLETS_TO_TRAIN)
+        return False
     last = (read_json(STATE) or {}).get("train_triplets", 0)
-    return count >= config.MIN_TRIPLETS_TO_TRAIN and count - last >= config.RETRAIN_EVERY_TRIPLETS
+    return force or count - last >= config.RETRAIN_EVERY_TRIPLETS
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m model_training")
     parser.add_argument("step", choices=["train", "evaluate", "package", "should-train"])
+    parser.add_argument("--force", action="store_true",
+                        help="should-train: nelaukti RETRAIN_EVERY_TRIPLETS naujų tripletų")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.step == "train":
@@ -168,7 +175,7 @@ def main() -> None:
     elif args.step == "package":
         print(json.dumps(package()))
     else:
-        print("true" if should_train() else "false")
+        print("true" if should_train(args.force) else "false")
 
 
 if __name__ == "__main__":
