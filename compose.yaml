@@ -23,6 +23,10 @@ services:
       SESSION_MINUTES: ${SESSION_MINUTES:-10080}
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
+      MODEL_VERSION: ${MODEL_VERSION:-}
+      MODEL_REPO: ${MODEL_REPO:-rapolastrazdas/workshop}
+    volumes:
+      - models:/models
     depends_on:
       db:
         condition: service_healthy
@@ -46,6 +50,11 @@ services:
     environment:
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
+      # Suderinto modelio žyma GitHub Releases (NI-25); tuščia – kortų būsenų vektoriai neskaičiuojami
+      MODEL_VERSION: ${MODEL_VERSION:-}
+      MODEL_REPO: ${MODEL_REPO:-rapolastrazdas/workshop}
+    volumes:
+      - models:/models
     depends_on:
       qdrant:
         condition: service_started
@@ -53,3 +62,4 @@ services:
 volumes:
   postgres_data:
   qdrant_data:
+  models:

@@ -34,6 +34,19 @@ docker compose stop
 
 Sustabdžius programą, duomenys išlieka.
 
+### DI modelis (NI-25)
+
+Semantinei paieškai ir sinergijoms reikia suderinto modelio iš GitHub Releases
+(jį sukuria `training-data.yml`, žr. `ml/README.md`). `.env` faile nurodykite jo žymą,
+pvz., `MODEL_VERSION=model-20261205-1417-t1180`, ir paleiskite `docker compose up -d`.
+`card-updater` parsisiunčia modelį į tomą `models` ir apskaičiuoja visų kortų būsenų
+vektorius (kelios dešimtys minučių; eigą rodo `docker compose logs card-updater`).
+Kol `MODEL_VERSION` tuščias, sistema veikia be vektorių.
+
+Serveryje modelis keičiamas repozitorijos kintamuoju `MODEL_VERSION`
+(Settings → Secrets and variables → Actions → Variables) ir paleidžiant
+Actions → deploy → Run workflow. Kol perskaičiuojama, naudojami seni vektoriai.
+
 ## Testai
 
 Testams papildomai reikia Python 3.13 ir Node.js 24.
