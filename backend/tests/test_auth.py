@@ -1,5 +1,6 @@
 import time
 from collections import OrderedDict
+from datetime import datetime
 from types import SimpleNamespace
 
 import jwt
@@ -106,6 +107,56 @@ def test_login_uniform_failure(client):
     assert http.get("/api/auth/me", headers=header(result.json()["access_token"])).status_code == 200
 
 
+@pytest.mark.ta("TA-008")
+@pytest.mark.req("FR-01")
+def test_password_whitespace_is_preserved(client):
+    http, _ = client
+    password = f" {PASSWORD} "
+    assert register(http, password=password).status_code == 201
+    assert http.post("/api/auth/login", json={"email": "player@example.com", "password": password}).status_code == 200
+    assert http.post("/api/auth/login", json={"email": "player@example.com", "password": PASSWORD}).status_code == 401
+
+
+@pytest.mark.ta("TA-011")
+@pytest.mark.req("FR-02")
+def test_login_normalizes_email_case_and_whitespace(client):
+    http, _ = client
+    assert register(http).status_code == 201
+    response = http.post("/api/auth/login", json={"email": " PLAYER@EXAMPLE.COM ", "password": PASSWORD})
+    assert response.status_code == 200
+    assert response.json()["user"]["email"] == "player@example.com"
+
+
+@pytest.mark.ta("TA-015")
+@pytest.mark.req("FR-02", "NFR-78")
+def test_login_token_at_seven_day_expiry_boundary(client, monkeypatch):
+    http, _ = client
+    assert register(http).status_code == 201
+    login = http.post("/api/auth/login", json={"email": "player@example.com", "password": PASSWORD})
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    claims = jwt.decode(token, signing_key, algorithms=["HS256"])
+    deadline = claims["iat"] + 7 * 24 * 60 * 60
+    assert claims["exp"] == deadline == login.json()["expires_at"]
+
+    for when, status in [(deadline - 60, 200), (deadline + 60, 401)]:
+        monkeypatch.setattr(jwt.api_jwt, "datetime", SimpleNamespace(
+            now=lambda tz: datetime.fromtimestamp(when, tz),
+        ))
+        assert http.get("/api/auth/me", headers=header(token)).status_code == status
+
+
+@pytest.mark.ta("TA-019")
+@pytest.mark.req("NFR-78")
+def test_session_rejects_token_signed_with_a_different_key(client):
+    http, _ = client
+    token = register(http).json()["access_token"]
+    claims = jwt.decode(token, signing_key, algorithms=["HS256"])
+    assert http.get("/api/auth/me", headers=header(token)).status_code == 200
+    other_signature = jwt.encode(claims, "test-only-different-signing-key".ljust(32), algorithm="HS256")
+    assert http.get("/api/auth/me", headers=header(other_signature)).status_code == 401
+
+
 @pytest.mark.parametrize("path", ["/api/auth/me", "/api/decks", "/api/decks/123"])
 def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
     http, _ = client
@@ -113,6 +164,8 @@ def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
     assert http.get(path, headers=header("forged-token")).status_code == 401
 
 
+@pytest.mark.ta("TA-013", "TA-014")
+@pytest.mark.req("FR-02", "NFR-83", "MSG-36")
 def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch):
     http, _ = client
     register(http, "rate@example.com")
@@ -127,7 +180,7 @@ def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch
             assert result.status_code == 401
         blocked = http.post("/api/auth/login", json={"email": address, "password": password})
         assert blocked.status_code == 429
-        assert blocked.json()["detail"] == accounts.LOGIN_BLOCKED
+        assert blocked.json()["detail"] == "Per daug nesėkmingų bandymų. Bandykite po 1 minutės."
         now[0] += 60
         assert http.post("/api/auth/login", json={"email": address, "password": password}).status_code == unblocked
 
@@ -145,6 +198,8 @@ def test_legacy_logout_revokes_only_legacy_session(client):
     assert http.get("/api/decks", headers=header(account["access_token"])).status_code == 200
 
 
+@pytest.mark.ta("TA-018")
+@pytest.mark.req("FR-04", "MSG-07")
 def test_expired_token_rejected(client):
     http, _ = client
     token = expired_token(register(http).json()["access_token"])
@@ -153,6 +208,11 @@ def test_expired_token_rejected(client):
         assert response.status_code == 401
         assert response.json()["detail"] == "Sesija baigėsi. Prisijunkite iš naujo."
     assert http.post("/api/auth/logout", headers=header(token)).status_code == 401
+    edit = http.post("/api/decks/1/cards", headers=header(token), json={
+        "oracle_id": "00000000-0000-0000-0000-000000000001", "list_name": "main", "action": "add",
+    })
+    assert edit.status_code == 401
+    assert edit.json()["detail"] == "Sesija baigėsi. Prisijunkite iš naujo."
 
 
 @pytest.mark.parametrize("password", ["wrong-password", "", "x" * 1025])
@@ -173,8 +233,8 @@ def test_account_wrong_password_preserves_all_data(client, password):
     assert http.get("/api/auth/me", headers=header(account["access_token"])).status_code == 200
 
 
-@pytest.mark.ta("TA-023")
-@pytest.mark.req("NI-02.4", "NI-02.5")
+@pytest.mark.ta("TA-023", "TA-025")
+@pytest.mark.req("NI-02.4", "NI-02.5", "NFR-78")
 def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     http, factory = client
     account = register(http).json()
@@ -210,15 +270,28 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     assert register(http).status_code == 201
 
 
-@pytest.mark.parametrize("credential", ["missing", "forged", "expired"])
+@pytest.mark.parametrize("credential", [
+    pytest.param("missing", marks=[pytest.mark.ta("TA-024"), pytest.mark.req("NFR-81")]),
+    "forged",
+    pytest.param("expired", marks=[pytest.mark.ta("TA-026"), pytest.mark.req("FR-05", "MSG-07")]),
+])
 def test_account_deletion_requires_valid_session(client, credential):
     http, factory = client
     account = register(http).json()
+    with factory() as db:
+        deck = Deck(user_id=account["user"]["id"], name="Keep draft")
+        db.add(deck)
+        db.flush()
+        deck_id = deck.id
+        db.add(DeckCard(deck_id=deck_id, oracle_id="00000000-0000-0000-0000-000000000001", quantity=4))
+        db.commit()
     headers = {} if credential == "missing" else header(expired_token(account["access_token"]) if credential == "expired" else "fake")
     response = http.request("DELETE", "/api/auth/account", headers=headers, json={"password": PASSWORD})
     assert response.status_code == 401
     with factory() as db:
         assert db.get(User, account["user"]["id"]) is not None
+        assert db.get(Deck, deck_id).name == "Keep draft"
+        assert db.get(DeckCard, (deck_id, "00000000-0000-0000-0000-000000000001", "main")).quantity == 4
 
 
 def test_account_deletion_rolls_back_when_transaction_fails(client):

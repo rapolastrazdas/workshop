@@ -201,6 +201,25 @@ def test_name_normalization_and_double_face_alias_contract():
     ]
 
 
+@pytest.mark.ta("TA-077")
+@pytest.mark.req("NFR-66")
+@pytest.mark.parametrize("card_list", [
+    pytest.param("2 Lightning Bolt (M10) 146\n1 Fable of the Mirror-Breaker (NEO) 141", id="moxfield"),
+    pytest.param("2x Lightning Bolt (m10) 146\n1x Fable of the Mirror-Breaker (neo)", id="archidekt"),
+])
+def test_plain_text_deck_exports_import_all_cards(account, card_list):
+    http, factory, headers, _ = account
+    response = http.post("/api/decks", headers=headers, json={"card_list": card_list})
+    assert response.status_code == 201
+    data = response.json()
+    assert data["import_result"]["imported"] == 3
+    assert data["import_result"]["unrecognized_lines"] == []
+    with factory() as db:
+        deck_id = data["deck"]["id"]
+        assert db.get(DeckCard, (deck_id, BOLT, "main")).quantity == 2
+        assert db.get(DeckCard, (deck_id, FABLE, "main")).quantity == 1
+
+
 def test_printing_suffix_is_accepted_during_creation_and_settings_import(account):
     http, factory, headers, _ = account
     response = http.post("/api/decks", headers=headers, json={"card_list": "2 Lightning Bolt (M10) 146\n1x LIGHTNING BOLT (A25) 141"})

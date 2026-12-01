@@ -16,11 +16,13 @@ async function openNew(page: Page) {
   return dialog
 }
 
-test('TA-221 TA-222 NI-04.1 NI-04.4: named deck is created, opens and remains in the list after reload', async ({ page }) => {
+test('TA-221 TA-222 TA-078 NI-04.1 NI-04.4 NFR-10: named deck is created, opens and remains in the list after reload', async ({ page }) => {
   await register(page)
   const dialog = await openNew(page)
   await expect(dialog.getByLabel('Pavadinimas (nebūtinas)', { exact: true })).toBeFocused()
   await expect(dialog.getByLabel(/Formatas|Bracket/)).toHaveCount(0)
+  await expect(dialog.locator('textarea').and(dialog.getByLabel('Kortų sąrašas (nebūtinas)', { exact: true }))).toBeVisible()
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
   await dialog.getByLabel('Pavadinimas (nebūtinas)', { exact: true }).fill('Hues & Clues')
   await dialog.getByRole('button', { name: 'Sukurti', exact: true }).click()
   await expect(page).toHaveURL(/\/kalades\/\d+$/)
