@@ -60,9 +60,45 @@ def test_search_loads_upstream_pages_on_demand_and_caches_for_a_day(client, monk
     assert calls == [(query, 1), (query, 2), (query, 1)]
 
 
+@pytest.mark.ta("TA-032")
+@pytest.mark.req("FR-18")
+def test_search_loads_the_second_scryfall_page_after_first_175_cards(client, monkeypatch):
+    http, _ = client
+    fetched = []
+
+    def upstream(query, page):
+        fetched.append(page)
+        start, stop = (0, 175) if page == 1 else (175, 200)
+        return {
+            "data": [{"oracle_id": str(i), "name": f"Card {i:03}", "type_line": "Instant"}
+                     for i in range(start, stop)],
+            "has_more": page == 1, "total_cards": 200,
+        }
+
+    class Catalog:
+        def payloads_for(self, ids, fields):
+            return {card_id: {} for card_id in ids}
+
+    monkeypatch.setattr(scryfall, "search_cards", upstream)
+    app.dependency_overrides[get_card_catalog] = Catalog
+    results = []
+    for page in range(1, 10):
+        response = http.get("/api/cards/search", params={"q": "t:instant", "page": page})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 200
+        assert data["more"] == (page < 9)
+        assert fetched == ([1] if page < 8 else [1, 2])
+        assert len(data["cards"]) == (8 if page == 1 else 24)
+        results.extend(card["id"] for card in data["cards"])
+    assert results == [str(i) for i in range(200)]
+
+
 @pytest.mark.parametrize("upstream_status, api_status, expected", [
-    (400, 400, "Užklausa neteisinga. Patikrinkite sintaksę."),
-    (404, 200, {"cards": [], "total": 0, "more": False, "total_is_estimate": False}),
+    pytest.param(400, 400, "Užklausa neteisinga. Patikrinkite sintaksę.",
+                 marks=[pytest.mark.ta("TA-034"), pytest.mark.req("FR-18", "MSG-39")]),
+    pytest.param(404, 200, {"cards": [], "total": 0, "more": False, "total_is_estimate": False},
+                 marks=[pytest.mark.ta("TA-033"), pytest.mark.req("FR-18", "MSG-25")]),
     (503, 503, "Kortų paieška laikinai neveikia. Bandykite vėliau."),
 ])
 def test_search_distinguishes_invalid_empty_and_unavailable(client, monkeypatch, upstream_status, api_status, expected):
