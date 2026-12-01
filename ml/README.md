@@ -121,6 +121,11 @@ iš naujo, o kita korta duoda tam manos, ją atpigina ar leidžia išleisti nemo
 manos savybės („{T}: Add {G}“) būsenų nesudaro (`state_split.py`). Funkcinių dublikatų raktas
 išleidimo kainos neapima.
 
+Prieš `label` žingsnis `combo-notes` į `work/combos.jsonl` įrašo porų kombinacijų aprašymus iš
+Spellbook (ką sukuria, prielaidos, žingsniai, iki 900 simbolių). LLM gauna kortų pavadinimus ir
+mažiausios kombinacijos žingsnius, todėl mato, kaip kortos sąveikauja; be jų dauguma porų likdavo
+be ryšių (net 2 kortų kombinacijose – tik ~7 %).
+
 Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
 Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
 sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite

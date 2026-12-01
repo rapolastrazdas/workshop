@@ -102,6 +102,38 @@ def load_combos(path: Path) -> list[dict]:
         return infinite_combos(ijson.items(file, prefix, use_float=True))
 
 
+NOTE_CHARS = 900  # kombinacijos žingsnių ilgis LLM užklausoje (~200 žetonų)
+
+
+def _one_line(text: object, limit: int = NOTE_CHARS) -> str:
+    line = " / ".join(part.strip() for part in str(text or "").splitlines() if part.strip())
+    return line if len(line) <= limit else line[:limit - 1].rstrip() + "…"
+
+
+def combo_note(variant: dict) -> dict:
+    """Kaip kombinacija veikia (Commander Spellbook): ką sukuria, prielaidos ir žingsniai."""
+    return {"id": str(variant.get("id")), "produces": [n for n in _feature_names(variant) if n],
+            "prerequisites": _one_line(variant.get("notablePrerequisites"), 300),
+            "steps": _one_line(variant.get("description"))}
+
+
+def combo_notes(path: Path, wanted: set[str]) -> dict[str, dict]:
+    """Nurodytų kombinacijų aprašymai, skaitant Spellbook failą srautu (ijson)."""
+    import ijson
+
+    notes = {}
+    with path.open("rb") as file:
+        first = file.read(64).lstrip()
+        file.seek(0)
+        prefix = "item" if first.startswith(b"[") else "variants.item"
+        for variant in ijson.items(file, prefix, use_float=True):
+            if str(variant.get("id")) in wanted:
+                notes[str(variant["id"])] = combo_note(variant)
+                if len(notes) == len(wanted):
+                    break
+    return notes
+
+
 def combo_pairs(combos: list[dict]) -> dict[tuple[str, str], list[str]]:
     pairs: dict[tuple[str, str], list[str]] = {}
     for combo in combos:
@@ -152,6 +184,6 @@ def states_of(record: dict, kind: str) -> list[dict]:
     return [state for state in record["states"] if state["kind"] == kind]
 
 
-__all__ = ["CREATES", "REQUIRES", "card_record", "combo_pairs", "download_scryfall_cards",
+__all__ = ["CREATES", "REQUIRES", "card_record", "combo_note", "combo_notes", "combo_pairs", "download_scryfall_cards",
            "download_spellbook", "functional_key", "infinite_combos", "load_cards", "load_combos",
            "states_of"]

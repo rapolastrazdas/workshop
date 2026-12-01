@@ -144,6 +144,10 @@ jobs:
           python -m training_data reset-labels
           python -m training_data status
 
+      - name: Kombinacijų aprašymai LLM užklausai (combo-notes, tik trūkstami)
+        working-directory: ml
+        run: python -m training_data combo-notes
+
       - name: LLM – gebėjimų ryšiai (label)
         working-directory: ml
         run: python -m training_data label
