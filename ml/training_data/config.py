@@ -25,6 +25,12 @@ HARD_NEGATIVE_CANDIDATES = 5
 BASE_MODEL = "BAAI/bge-small-en-v1.5"
 LLM_RETRIES = 2
 PAIRS_PER_REQUEST = 5
+# gpt-oss „low“ samprotavimas atsakydavo per ~0,5 s ir praleisdavo daugumą ryšių; keičiama be kodo.
+LLM_REASONING = os.environ.get("LLM_REASONING") or "medium"
+LLM_LOG_ANSWERS = int(os.environ.get("LLM_LOG_ANSWERS") or 0)
+# „label“ naudoja ne daugiau kaip tokią šiandienos LLM limitų dalį – likusi paliekama „confirm“
+# (kitaip „label“ išnaudoja visą dieną ir tripletų neatsiranda).
+LABEL_BUDGET_SHARE = float(os.environ.get("LABEL_BUDGET_SHARE") or 0.7)
 REVIEW_SAMPLE = 300
 REVIEW_MAX_ERROR_RATE = 0.10
 
