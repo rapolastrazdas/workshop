@@ -19,6 +19,15 @@ You get numbered pairs of cards that form combos. Each card is split into states
 state of one card satisfies a Requires state of the other card. Use only that pair's state ids.
 A link always connects card A with card B: never link two states of the same card (ids with the
 same letter, e.g. P1A2 and P1A4).
+These cards form combos, so most pairs have at least one link. Typical links: an untap effect
+satisfies a cost with {{T}} (untap_tap); an "Add mana" effect satisfies a mana cost (mana); a cost
+reduction satisfies a cost it makes cheaper (cost_reduction); creating tokens or copies satisfies
+"enters" or "a creature enters" conditions (tokens, enters); sacrificing or a creature dying
+satisfies "dies" or "sacrifice" conditions (sacrifice, dies_or_leaves); returning or milling cards
+satisfies graveyard conditions (graveyard); putting counters satisfies counter conditions (counters).
+A casting cost ("casting a ... spell with mana cost ...") is linked only when the combo casts that
+card again (bounce, flicker, recursion) and the other card provides the mana for it, makes it cheaper
+or lets it be cast for free; never just because the other card can produce mana.
 For each link give:
 - kind: one of {kinds}
 - sentence: one short plain-English sentence a beginner would use to describe what the

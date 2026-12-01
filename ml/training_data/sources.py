@@ -8,7 +8,7 @@ from pathlib import Path
 from . import config
 
 sys.path.insert(0, str(config.ML_DIR.parent / "backend"))
-from app.domain.state_split import CREATES, REQUIRES, split_card  # noqa: E402
+from app.domain.state_split import BODY_ABILITY, CREATES, REQUIRES, split_card  # noqa: E402
 
 LOG = logging.getLogger(__name__)
 HEADERS = {"User-Agent": "UrzasWorkshop/1.0 (NI-24 training data)", "Accept": "application/json"}
@@ -114,19 +114,23 @@ def card_record(card: dict) -> dict:
     oracle_id = card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id")
     states = []
     for state in split_card(card):
-        if state.kind == REQUIRES and state.mana_only:
-            continue
+        # Visos būsenos, kaip ir serveryje (FR-33): ir išleidimo kaina („casting … with mana cost …“),
+        # nes pakartotinio išleidimo kombinacijose (Dockside + Sabertooth, Peregrine Drake + Deadeye)
+        # sugeneruota mana ją padengia; ir aktyvuojamų gebėjimų kainos ({T}, {2}{U}).
+        casting = state.kind == REQUIRES and state.mana_only and state.ability == BODY_ABILITY
         states.append({
             "id": f"{oracle_id}:{state.key}", "kind": state.kind, "text": state.text,
             "ability_text": state.ability_text, "self_satisfied": state.self_satisfied,
+            **({"casting_cost": True} if casting else {}),
         })
     return {"id": oracle_id, "name": card.get("name", ""), "type_line": card.get("type_line", ""),
             "states": states}
 
 
 def functional_key(record: dict) -> tuple:
+    """Funkciniai dublikatai – tas pats tekstas, kita kaina: išleidimo kaina į raktą neįeina."""
     return (record["type_line"].split("—")[0].strip(),
-            tuple(sorted(state["text"] for state in record["states"])))
+            tuple(sorted(state["text"] for state in record["states"] if not state.get("casting_cost"))))
 
 
 def load_cards(path: Path, wanted: set[str] | None = None) -> dict[str, dict]:
