@@ -113,6 +113,8 @@ def test_name_is_checked_again_after_concurrent_rename(deck_data):
     assert remove(http, ids[0], owner, "Renamed").status_code == 200
 
 
+@pytest.mark.ta("TA-092")
+@pytest.mark.req("NFR-31", "NFR-04")
 def test_failed_commit_restores_deck_and_cards(deck_data):
     http, factory, owner, _, ids = deck_data
 

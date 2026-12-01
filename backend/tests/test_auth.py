@@ -128,7 +128,7 @@ def test_login_normalizes_email_case_and_whitespace(client):
 
 
 @pytest.mark.ta("TA-015")
-@pytest.mark.req("FR-02", "NFR-78")
+@pytest.mark.req("FR-02", "NFR-62")
 def test_login_token_at_seven_day_expiry_boundary(client, monkeypatch):
     http, _ = client
     assert register(http).status_code == 201
@@ -147,7 +147,7 @@ def test_login_token_at_seven_day_expiry_boundary(client, monkeypatch):
 
 
 @pytest.mark.ta("TA-019")
-@pytest.mark.req("NFR-78")
+@pytest.mark.req("NFR-62")
 def test_session_rejects_token_signed_with_a_different_key(client):
     http, _ = client
     token = register(http).json()["access_token"]
@@ -157,6 +157,8 @@ def test_session_rejects_token_signed_with_a_different_key(client):
     assert http.get("/api/auth/me", headers=header(other_signature)).status_code == 401
 
 
+@pytest.mark.ta("TA-019")
+@pytest.mark.req("NFR-62")
 @pytest.mark.parametrize("path", ["/api/auth/me", "/api/decks", "/api/decks/123"])
 def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
     http, _ = client
@@ -165,7 +167,7 @@ def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
 
 
 @pytest.mark.ta("TA-013", "TA-014")
-@pytest.mark.req("FR-02", "NFR-83", "MSG-36")
+@pytest.mark.req("FR-02", "NFR-67", "MSG-36")
 def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch):
     http, _ = client
     register(http, "rate@example.com")
@@ -234,7 +236,7 @@ def test_account_wrong_password_preserves_all_data(client, password):
 
 
 @pytest.mark.ta("TA-023", "TA-025")
-@pytest.mark.req("NI-02.4", "NI-02.5", "NFR-78")
+@pytest.mark.req("NI-02.4", "NI-02.5", "NFR-62")
 def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     http, factory = client
     account = register(http).json()
@@ -271,7 +273,7 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
 
 
 @pytest.mark.parametrize("credential", [
-    pytest.param("missing", marks=[pytest.mark.ta("TA-024"), pytest.mark.req("NFR-81")]),
+    pytest.param("missing", marks=[pytest.mark.ta("TA-024"), pytest.mark.req("NFR-65")]),
     "forged",
     pytest.param("expired", marks=[pytest.mark.ta("TA-026"), pytest.mark.req("FR-05", "MSG-07")]),
 ])
@@ -294,6 +296,8 @@ def test_account_deletion_requires_valid_session(client, credential):
         assert db.get(DeckCard, (deck_id, "00000000-0000-0000-0000-000000000001", "main")).quantity == 4
 
 
+@pytest.mark.ta("TA-092")
+@pytest.mark.req("NFR-31", "NFR-04")
 def test_account_deletion_rolls_back_when_transaction_fails(client):
     http, factory = client
     account = register(http).json()

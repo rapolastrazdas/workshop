@@ -14,7 +14,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 #   „Qdrant“ konteineriai; visiems `restart: unless-stopped` arba `always`; atnaujinimas – atskiras
 #   konteineris
 # @pytest.mark.ta("TA-186")
-# @pytest.mark.req("NFR-01", "NFR-47", "NFR-55")
+# @pytest.mark.req("NFR-01", "NFR-37", "NFR-45")
 
 # TA-187 · TS-26 · K · planuojamas
 # Įvestis: `compose` failų `ports`

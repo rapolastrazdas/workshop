@@ -123,7 +123,7 @@ test('TA-020 UI-08: signed-in users are redirected from login and registration',
   }
 })
 
-test('session redirects when the account is removed by another client', async ({ page }) => {
+test('TA-025 NFR-62: session redirects when the account is removed by another client', async ({ page }) => {
   await register(page, email())
   const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('workshop.session')!).access_token)
   expect((await page.request.delete('/api/account', { headers: { Authorization: `Bearer ${token}` }, data: { password } })).status()).toBe(200)

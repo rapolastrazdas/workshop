@@ -11,7 +11,7 @@ from app.data import database
 
 
 @pytest.mark.ta("TA-009")
-@pytest.mark.req("NFR-75")
+@pytest.mark.req("NFR-59")
 def test_migration_creates_model_schema_and_can_run_again(tmp_path, monkeypatch):
     engine = database.make_engine(f"sqlite:///{(tmp_path / 'migration.db').as_posix()}")
     monkeypatch.setattr(database, "engine", engine)

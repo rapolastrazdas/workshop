@@ -101,7 +101,7 @@ def test_only_owned_decks_with_main_card_quantities_and_colors(decks_data):
 
 
 @pytest.mark.ta("TA-084")
-@pytest.mark.req("FR-12", "NFR-79", "MSG-13", "NI-03.6")
+@pytest.mark.req("FR-12", "NFR-63", "MSG-13", "NI-03.6")
 def test_own_deck_opens_and_other_users_deck_is_indistinguishable_from_missing(decks_data):
     http, _, headers, other_headers, ids, catalog = decks_data
     response = http.get(f"/api/decks/{ids[0]}", headers=headers)
@@ -128,6 +128,8 @@ def test_own_deck_opens_and_other_users_deck_is_indistinguishable_from_missing(d
     assert http.get(f"/api/decks/{ids[0]}", headers=other_headers).status_code == 404
 
 
+@pytest.mark.ta("TA-084")
+@pytest.mark.req("MSG-13")
 @pytest.mark.parametrize("deck_id", ["invalid", "-1", "0", "999999999999999999999999", "1.5"])
 def test_invalid_deck_address_returns_not_found(decks_data, deck_id):
     http, _, headers, _, _, _ = decks_data
@@ -159,6 +161,8 @@ def test_catalog_failure_is_retryable_not_a_false_empty_list(decks_data):
     assert "Bandykite dar kartą" in response.json()["detail"]
 
 
+@pytest.mark.ta("TA-101")
+@pytest.mark.req("NFR-05")
 def test_deleting_deck_cascades_to_its_composition_only(decks_data):
     _, factory, _, _, ids, _ = decks_data
     with factory() as db:
