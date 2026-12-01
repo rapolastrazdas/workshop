@@ -32,10 +32,10 @@ test('shows the empty invitation and refreshes the grouped lists after importing
   let imported = false
   const updated = { ...summary, card_count: 7, colors: ['W', 'R'] }
   await page.route('**/api/decks/8', route => {
-    if (route.request().method() === 'PUT') {
+    if (route.request().method() === 'PATCH') {
       imported = true
       return route.fulfill({ json: { deck: updated, import_result: {
-        imported: 10, unrecognized_lines: [], skipped_main: 0,
+        imported: 10, unrecognized_lines: [], moved_to_maybeboard: 0, main_card_limit: 500,
       } } })
     }
     return route.fulfill({ json: imported

@@ -6,7 +6,7 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
     && pip install --no-cache-dir -r requirements.txt -r requirements-model.txt
 COPY . .
 # /models – tomas, į kurį parsisiunčiamas modelis iš GitHub Releases (NFR-56)
-RUN useradd --create-home workshop && mkdir -p /models && chown workshop /models
+RUN useradd --create-home workshop && install -d -o workshop /models /var/lib/workshop
 USER workshop
 ENV MODEL_DIR=/models HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 EXPOSE 8000

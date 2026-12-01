@@ -19,15 +19,20 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  if (!to.meta.requiresAuth && !auth.session) return true
+  if (!auth.session) {
+    if (to.meta.requiresAuth) {
+      showNotice('Norėdami peržiūrėti kalades, prisijunkite.', '/prisijungimas')
+      return { name: 'login' }
+    }
+    return true
+  }
   try {
     const signedIn = await verifySession()
     if (!signedIn && to.name !== 'login') return { name: 'login' }
-    if (to.meta.requiresAuth && !signedIn) return { name: 'login' }
     if (signedIn && ['login', 'register'].includes(String(to.name))) return { name: 'decks' }
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      if (to.meta.requiresAuth) return { name: 'login' }
+      if (to.name !== 'login') return { name: 'login' }
     } else {
       showNotice(error instanceof Error ? error.message : 'Nepavyko patikrinti sesijos.',
         to.meta.requiresAuth ? '/prisijungimas' : to.path, 'error')

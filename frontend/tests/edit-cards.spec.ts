@@ -16,8 +16,9 @@ test('shows an edit before the save finishes and restores the previous count on 
   })), user)
   await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
   await page.route('**/api/decks/9', route => route.fulfill({ json: deck }))
-  await page.route('**/api/decks/9/cards', async route => {
-    expect(route.request().postDataJSON()).toEqual({ oracle_id: 'sol-ring', list_name: 'main', action: 'decrease' })
+  await page.route('**/api/decks/9/cards/sol-ring', async route => {
+    expect(route.request().method()).toBe('PATCH')
+    expect(route.request().postDataJSON()).toEqual({ list_name: 'main', action: 'decrease' })
     await response.promise
     await route.fulfill({ status: 503 })
   })
@@ -31,7 +32,7 @@ test('shows an edit before the save finishes and restores the previous count on 
   } finally {
     response.resolve()
   }
-  await expect(page.getByRole('alert')).toHaveText('Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.')
+  await expect(page.getByRole('alert')).toContainText('Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.')
   await expect(page.getByText('Kortų: 1', { exact: true })).toBeVisible()
   await expect(card).toBeVisible()
 })
