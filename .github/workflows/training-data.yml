@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       train:
-        description: "Treniruoti modelį net jei tripletų pagausėjo nedaug"
+        description: "Treniruoti modelį net jei tripletų pagausėjo nedaug (jei jų bent 100)"
         type: boolean
         default: false
 
@@ -125,10 +125,12 @@ jobs:
         id: decide
         working-directory: ml
         run: |
-          if [ "${{ inputs.train }}" = "true" ]; then
-            echo "train=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "train=$(python -m model_training should-train)" >> "$GITHUB_OUTPUT"
+          force=""
+          [ "${{ inputs.train }}" = "true" ] && force="--force"
+          train=$(python -m model_training should-train $force)
+          echo "train=$train" >> "$GITHUB_OUTPUT"
+          if [ "$train" != "true" ]; then
+            echo "::notice::Modelis netreniruojamas: per mažai mokymo tripletų arba jų nepagausėjo (žr. ataskaitą)."
           fi
 
       - name: Treniravimas ir vertinimas (NI-25)
