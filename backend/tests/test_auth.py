@@ -29,6 +29,8 @@ def expired_token(token):
 
 
 
+@pytest.mark.ta("TA-001", "TA-007")
+@pytest.mark.req("NI-01.4", "NI-01.5")
 def test_registration_signs_in_and_stores_only_hashes(client):
     http, factory = client
     response = register(http, " Player@Example.com ")
@@ -52,6 +54,8 @@ def test_registration_signs_in_and_stores_only_hashes(client):
     assert claims["exp"] - claims["iat"] == 7 * 24 * 60 * 60
 
 
+@pytest.mark.ta("TA-002", "TA-004")
+@pytest.mark.req("NI-01.2")
 def test_all_field_errors_do_not_create_account(client):
     http, factory = client
     response = http.post("/api/auth/register", json={
@@ -64,6 +68,8 @@ def test_all_field_errors_do_not_create_account(client):
         assert db.scalar(select(AuthSession)) is None
 
 
+@pytest.mark.ta("TA-003")
+@pytest.mark.req("NI-01.2")
 def test_registration_password_length_is_9_to_128(client):
     http, _ = client
     assert register(http, password="12345678").status_code == 422
@@ -72,6 +78,8 @@ def test_registration_password_length_is_9_to_128(client):
     assert register(http, "over@example.com", password="ą" * 129).status_code == 422
 
 
+@pytest.mark.ta("TA-005")
+@pytest.mark.req("NI-01.3")
 def test_duplicate_email_case_insensitive(client):
     http, factory = client
     assert register(http).status_code == 201
@@ -82,6 +90,8 @@ def test_duplicate_email_case_insensitive(client):
         assert len(db.scalars(select(User)).all()) == 1
 
 
+@pytest.mark.ta("TA-010", "TA-012")
+@pytest.mark.req("NI-01.6", "NI-01.7")
 def test_login_uniform_failure(client):
     http, _ = client
     register(http)
@@ -146,6 +156,8 @@ def test_expired_token_rejected(client):
 
 
 @pytest.mark.parametrize("password", ["wrong-password", "", "x" * 1025])
+@pytest.mark.ta("TA-022")
+@pytest.mark.req("NI-02.3")
 def test_account_wrong_password_preserves_all_data(client, password):
     http, factory = client
     account = register(http).json()
@@ -161,6 +173,8 @@ def test_account_wrong_password_preserves_all_data(client, password):
     assert http.get("/api/auth/me", headers=header(account["access_token"])).status_code == 200
 
 
+@pytest.mark.ta("TA-023")
+@pytest.mark.req("NI-02.4", "NI-02.5")
 def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     http, factory = client
     account = register(http).json()

@@ -23,12 +23,13 @@ async function openDelete(page: Page) {
   return page.getByRole('dialog', { name: 'Ištrinti kaladę?', exact: true })
 }
 
-test('exact name is required and successful deletion returns to the updated list', async ({ page }) => {
+test('TA-100 TA-101 NI-07.1 NI-07.2 NI-07.4: exact name is required and successful deletion returns to the updated list', async ({ page }) => {
   await openDeck(page)
   const oldUrl = page.url()
   let writes = 0
   page.on('request', (request) => { if (request.method() === 'DELETE') writes++ })
   const dialog = await openDelete(page)
+  await expect(dialog).toContainText('ir visos jos kortos bus ištrintos. Šio veiksmo atšaukti negalima.')
   const input = dialog.getByLabel('Kaladės pavadinimas', { exact: true })
   const confirm = dialog.getByRole('button', { name: 'Ištrinti', exact: true })
   await expect(input).toBeFocused()
@@ -53,7 +54,7 @@ test('exact name is required and successful deletion returns to the updated list
   await expect(page.getByText('Kaladė nerasta.', { exact: true })).toBeVisible()
 })
 
-test('cancel, close and Escape preserve the deck and unsaved settings', async ({ page }) => {
+test('TA-103 NI-07.5: cancel, close and Escape preserve the deck and unsaved settings', async ({ page }) => {
   await openDeck(page)
   await page.getByRole('button', { name: 'Nustatymai', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Kaladės nustatymai', exact: true })
