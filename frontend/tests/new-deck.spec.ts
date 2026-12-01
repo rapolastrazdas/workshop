@@ -32,12 +32,12 @@ test('named deck is created, opens and remains in the list after reload', async 
   await expect(page.getByRole('link', { name: 'Hues & Clues. Kortų: 0.', exact: true })).toBeVisible()
 })
 
-test('blank names are numbered for the current account', async ({ page }) => {
+test('blank names use the same default name', async ({ page }) => {
   await register(page)
-  for (const number of [1, 2]) {
+  for (let count = 0; count < 2; count++) {
     const dialog = await openNew(page)
     await dialog.getByRole('button', { name: 'Sukurti', exact: true }).click()
-    await expect(page.getByRole('heading', { name: `Nauja kaladė ${number}`, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Nauja kaladė', exact: true, level: 1 })).toBeVisible()
     await page.getByRole('link', { name: 'Mano kaladės', exact: true }).click()
   }
   await expect(page.getByTestId('deck-count')).toHaveText('2 kaladės')

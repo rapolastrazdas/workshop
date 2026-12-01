@@ -1,9 +1,13 @@
 import time
+from collections import OrderedDict
+from types import SimpleNamespace
 
+import jwt
 import pytest
 from sqlalchemy import event, select
 
-from app.domain.auth import fingerprint
+from app.domain import accounts
+from app.domain.auth import fingerprint, signing_key
 from app.data.models import AuthSession, Deck, DeckCard, User
 
 PASSWORD = "TvirtasSlaptazodis9!"
@@ -17,6 +21,12 @@ def register(http, email="player@example.com", password=PASSWORD):
 
 def header(token):
     return {"Authorization": f"Bearer {token}"}
+
+def expired_token(token):
+    claims = jwt.decode(token, signing_key, algorithms=["HS256"])
+    claims["exp"] = claims["iat"] - 1
+    return jwt.encode(claims, signing_key, algorithm="HS256")
+
 
 
 def test_registration_signs_in_and_stores_only_hashes(client):
@@ -34,8 +44,12 @@ def test_registration_signs_in_and_stores_only_hashes(client):
         session = db.scalar(select(AuthSession))
         assert user.password_hash.startswith("$argon2id$")
         assert PASSWORD not in user.password_hash
-        assert session.token_hash == fingerprint(data["access_token"])
-        assert session.token_hash != data["access_token"]
+        assert session is None
+        assert user.created_at is not None
+    claims = jwt.decode(data["access_token"], signing_key, algorithms=["HS256"])
+    assert claims["sub"] == str(data["user"]["id"])
+    assert claims["exp"] == data["expires_at"]
+    assert claims["exp"] - claims["iat"] == 7 * 24 * 60 * 60
 
 
 def test_all_field_errors_do_not_create_account(client):
@@ -50,10 +64,12 @@ def test_all_field_errors_do_not_create_account(client):
         assert db.scalar(select(AuthSession)) is None
 
 
-def test_password_strictly_longer_than_eight(client):
+def test_registration_password_length_is_9_to_128(client):
     http, _ = client
     assert register(http, password="12345678").status_code == 422
     assert register(http, password="123456789").status_code == 201
+    assert register(http, "max@example.com", password="ą" * 128).status_code == 201
+    assert register(http, "over@example.com", password="ą" * 129).status_code == 422
 
 
 def test_duplicate_email_case_insensitive(client):
@@ -87,27 +103,45 @@ def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
     assert http.get(path, headers=header("forged-token")).status_code == 401
 
 
-def test_logout_revokes_only_current_token(client):
+def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch):
     http, _ = client
-    first = register(http).json()["access_token"]
-    second = http.post("/api/auth/login", json={"email": "player@example.com", "password": PASSWORD}).json()["access_token"]
-    assert http.post("/api/auth/logout", headers=header(first)).status_code == 204
-    assert http.get("/api/auth/me", headers=header(first)).status_code == 401
-    assert http.get("/api/decks", headers=header(second)).status_code == 200
-    assert http.post("/api/auth/logout", headers=header(first)).status_code == 401
+    register(http, "rate@example.com")
+    now = [1000.0]
+    monkeypatch.setattr(accounts, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(accounts, "login_attempts", OrderedDict())
+    for address, password, unblocked in [
+        ("rate@example.com", PASSWORD, 200), ("unknown-rate@example.com", PASSWORD, 401),
+    ]:
+        for _ in range(5):
+            result = http.post("/api/auth/login", json={"email": address.upper(), "password": "wrong"})
+            assert result.status_code == 401
+        blocked = http.post("/api/auth/login", json={"email": address, "password": password})
+        assert blocked.status_code == 429
+        assert blocked.json()["detail"] == accounts.LOGIN_BLOCKED
+        now[0] += 60
+        assert http.post("/api/auth/login", json={"email": address, "password": password}).status_code == unblocked
+
+
+def test_legacy_logout_revokes_only_legacy_session(client):
+    http, factory = client
+    account = register(http).json()
+    with factory() as db:
+        db.add(AuthSession(token_hash=fingerprint("legacy-token"), user_id=account["user"]["id"],
+                           expires_at=int(time.time()) + 60))
+        db.commit()
+    assert http.get("/api/auth/me", headers=header("legacy-token")).status_code == 200
+    assert http.post("/api/auth/logout", headers=header("legacy-token")).status_code == 204
+    assert http.get("/api/auth/me", headers=header("legacy-token")).status_code == 401
+    assert http.get("/api/decks", headers=header(account["access_token"])).status_code == 200
 
 
 def test_expired_token_rejected(client):
-    http, factory = client
-    token = register(http).json()["access_token"]
-    with factory() as db:
-        session = db.get(AuthSession, fingerprint(token))
-        session.expires_at = int(time.time()) - 1
-        db.commit()
+    http, _ = client
+    token = expired_token(register(http).json()["access_token"])
     for path in ["/api/auth/me", "/api/decks", "/api/decks/1"]:
         response = http.get(path, headers=header(token))
         assert response.status_code == 401
-        assert "sesija baigėsi" in response.json()["detail"]
+        assert response.json()["detail"] == "Sesija baigėsi. Prisijunkite iš naujo."
     assert http.post("/api/auth/logout", headers=header(token)).status_code == 401
 
 
@@ -124,7 +158,6 @@ def test_account_wrong_password_preserves_all_data(client, password):
     with factory() as db:
         assert db.get(User, account["user"]["id"]) is not None
         assert len(db.scalars(select(Deck)).all()) == 1
-        assert len(db.scalars(select(AuthSession)).all()) == 1
     assert http.get("/api/auth/me", headers=header(account["access_token"])).status_code == 200
 
 
@@ -144,9 +177,9 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
             db.add(DeckCard(deck_id=deck.id, oracle_id="00000000-0000-0000-0000-000000000001", quantity=4))
         db.commit()
     # A submitted user ID cannot redirect deletion to somebody else's account.
-    response = http.request("DELETE", "/api/auth/account", headers=header(account["access_token"]),
+    response = http.request("DELETE", "/api/account", headers=header(account["access_token"]),
                             json={"password": PASSWORD, "user_id": other["user"]["id"]})
-    assert response.status_code == 204
+    assert response.status_code == 200
     with factory() as db:
         assert db.get(User, account["user"]["id"]) is None
         assert db.get(User, other["user"]["id"]) is not None
@@ -154,7 +187,6 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
         remaining_cards = db.scalars(select(DeckCard)).all()
         assert len(remaining_cards) == 1
         assert db.get(Deck, remaining_cards[0].deck_id).user_id == other["user"]["id"]
-        assert [session.user_id for session in db.scalars(select(AuthSession))] == [other["user"]["id"]]
     for token in [account["access_token"], second_token]:
         assert http.get("/api/auth/me", headers=header(token)).status_code == 401
         assert http.get("/api/decks", headers=header(token)).status_code == 401
@@ -168,11 +200,7 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
 def test_account_deletion_requires_valid_session(client, credential):
     http, factory = client
     account = register(http).json()
-    if credential == "expired":
-        with factory() as db:
-            db.get(AuthSession, fingerprint(account["access_token"])).expires_at = int(time.time()) - 1
-            db.commit()
-    headers = {} if credential == "missing" else header(account["access_token"] if credential == "expired" else "fake")
+    headers = {} if credential == "missing" else header(expired_token(account["access_token"]) if credential == "expired" else "fake")
     response = http.request("DELETE", "/api/auth/account", headers=headers, json={"password": PASSWORD})
     assert response.status_code == 401
     with factory() as db:
@@ -199,4 +227,4 @@ def test_account_deletion_rolls_back_when_transaction_fails(client):
     with factory() as db:
         assert db.get(User, account["user"]["id"]) is not None
         assert len(db.scalars(select(Deck)).all()) == 1
-        assert len(db.scalars(select(AuthSession)).all()) == 1
+    assert http.get("/api/auth/me", headers=header(account["access_token"])).status_code == 200

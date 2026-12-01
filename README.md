@@ -33,6 +33,8 @@ docker compose stop
 ```
 
 Sustabdžius programą, duomenys išlieka.
+„Docker“ sugeneruotą sesijų pasirašymo raktą išsaugo tome. Savo raktą
+galite nustatyti projekto `.env` faile per `SESSION_SIGNING_KEY` (bent 32 baitų).
 
 ### DI modelis (NI-25)
 

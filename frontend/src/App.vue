@@ -1,30 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
-import { api, ApiError, auth, clearSession } from './api'
+import { auth, clearSession } from './api'
 import { router } from './router'
 import DeleteAccountDialog from './components/DeleteAccountDialog.vue'
-import { dismissNotice, notice, showNotice } from './notices'
+import { dismissNotice, notice } from './notices'
 
-const loggingOut = ref(false)
 const deletingAccount = ref(false)
 
 async function logout() {
-  if (loggingOut.value) return
-  loggingOut.value = true
-  dismissNotice()
-  try {
-    await api('/auth/logout', { method: 'POST' })
-    clearSession()
-    await router.replace({ name: 'home' })
-  } catch (error) {
-    if (!(error instanceof ApiError && error.status === 401)) {
-      showNotice(error instanceof Error ? error.message : 'Nepavyko atsijungti. Bandykite dar kartą.',
-        router.currentRoute.value.path, 'error')
-    }
-  } finally {
-    loggingOut.value = false
-  }
+  deletingAccount.value = false
+  clearSession()
+  await router.replace({ name: 'home' })
 }
 </script>
 
@@ -35,8 +22,8 @@ async function logout() {
       <nav aria-label="Paskyra">
         <template v-if="auth.session">
           <span class="account-email">{{ auth.session.user.email }}</span>
-          <button class="button" :disabled="loggingOut" @click="logout">{{ loggingOut ? 'Atsijungiama…' : 'Atsijungti' }}</button>
-          <button class="button button-danger" :disabled="loggingOut" @click="deletingAccount = true">Šalinti paskyrą</button>
+          <button class="button" @click="logout">Atsijungti</button>
+          <button class="button button-danger" @click="deletingAccount = true">Šalinti paskyrą</button>
         </template>
         <template v-else>
           <RouterLink class="button" to="/prisijungimas">Prisijungti</RouterLink>
@@ -46,10 +33,16 @@ async function logout() {
     </header>
     <DeleteAccountDialog v-if="deletingAccount && auth.session" @close="deletingAccount = false" />
     <main id="main-content">
-      <div v-if="notice.message" class="global-notice notice-banner" :class="notice.kind === 'error' ? 'error-banner' : 'info-banner'" role="alert">
-        <span>{{ notice.message }}</span>
-        <button class="dialog-close" type="button" aria-label="Uždaryti pranešimą" @click="dismissNotice">×</button>
-      </div>
+      <VSnackbar :model-value="Boolean(notice.message)" :timeout="-1" :attach="notice.target ?? false"
+        location="bottom center" :color="notice.kind === 'error' ? '#991b1b' : '#374151'">
+        <span class="notice-banner" :role="notice.kind === 'error' ? 'alert' : 'status'">
+          <span v-if="notice.kind === 'error'" class="error-icon" aria-hidden="true">!</span>
+          {{ notice.message }}
+        </span>
+        <template #actions>
+          <button class="notice-close" type="button" aria-label="Uždaryti pranešimą" @click="dismissNotice">×</button>
+        </template>
+      </VSnackbar>
       <RouterView :key="$route.path" />
     </main>
     <footer class="site-footer">

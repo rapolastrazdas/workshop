@@ -42,17 +42,18 @@ def test_named_deck_is_saved_owned_and_visible(account):
     with factory() as db:
         assert db.get(Deck, deck["id"]).user_id == user_id
     assert http.get("/api/decks", headers=headers).json() == {"count": 1, "decks": [deck]}
-    assert http.get(f"/api/decks/{deck['id']}", headers=headers).json() == {**deck, "cards": []}
+    assert http.get(f"/api/decks/{deck['id']}", headers=headers).json() == {
+        **deck, "cards": [], "main_groups": [], "main_card_limit": 500,
+    }
 
 
-def test_automatic_names_count_owned_decks_and_skip_collisions(account):
+def test_automatic_name_allows_duplicates(account):
     http, _, headers, _ = account
     first = http.post("/api/decks", headers=headers, json={}).json()["deck"]
-    assert first["name"] == "Nauja kaladė 1"
-    second = http.post("/api/decks", headers=headers, json={"name": "Nauja kaladė 3"}).json()["deck"]
+    assert first["name"] == "Nauja kaladė"
+    second = http.post("/api/decks", headers=headers, json={"name": "Nauja kaladė"}).json()["deck"]
     third = http.post("/api/decks", headers=headers, json={"name": "  "}).json()["deck"]
-    assert second["name"] == "Nauja kaladė 3"
-    assert third["name"] == "Nauja kaladė 4"
+    assert second["name"] == third["name"] == first["name"]
 
 
 def test_name_limit_uses_unicode_characters_and_rejects_without_saving(account):
@@ -79,7 +80,9 @@ def test_list_formats_duplicates_maybeboard_and_double_faces(account):
     data = response.json()
     assert data["deck"]["card_count"] == 8
     assert data["deck"]["colors"] == ["R"]
-    assert data["import_result"] == {"imported": 9, "unrecognized_lines": [], "skipped_main": 0}
+    assert data["import_result"] == {
+        "imported": 9, "unrecognized_lines": [], "moved_to_maybeboard": 0, "main_card_limit": 500,
+    }
     with factory() as db:
         rows = {(row.oracle_id, row.list_name): row.quantity for row in db.scalars(select(DeckCard))}
         assert rows == {(BOLT, "main"): 6, (FABLE, "main"): 2, (BOLT, "maybeboard"): 1}
@@ -104,21 +107,32 @@ def test_no_recognized_lines_still_creates_empty_deck(account):
     assert response.json()["import_result"]["imported"] == 0
 
 
-def test_main_limit_partial_import_and_retry_adds_only_available_space(account):
+def test_import_moves_overflow_to_maybeboard_and_rejects_an_overlong_quantity(account):
     http, factory, headers, _ = account
     response = http.post("/api/decks", headers=headers, json={"card_list": "499 Lightning Bolt\n3 Fable of the Mirror-Breaker\nMaybeboard\n600 Lightning Bolt"})
     data = response.json()
     assert data["deck"]["card_count"] == 500
-    assert data["import_result"]["skipped_main"] == 2
-    assert data["import_result"]["imported"] == 1100
-    retry = http.post(f"/api/decks/{data['deck']['id']}/import", headers=headers, json={"card_list": "Lightning Bolt\nMaybeboard\n2 Lightning Bolt"})
+    assert data["import_result"]["moved_to_maybeboard"] == 2
+    assert data["import_result"]["imported"] == 502
+    assert data["import_result"]["unrecognized_lines"] == [{"text": "600 Lightning Bolt", "list_name": "maybeboard"}]
+    retry = http.patch(f"/api/decks/{data['deck']['id']}", headers=headers, json={"card_list": "Lightning Bolt\nMaybeboard\n2 Lightning Bolt"})
     assert retry.status_code == 200
     assert retry.json()["deck"]["card_count"] == 500
-    assert retry.json()["import_result"]["skipped_main"] == 1
-    assert retry.json()["import_result"]["imported"] == 2
+    assert retry.json()["import_result"]["moved_to_maybeboard"] == 1
+    assert retry.json()["import_result"]["imported"] == 3
     with factory() as db:
         row = db.get(DeckCard, (data["deck"]["id"], BOLT, "maybeboard"))
-        assert row.quantity == 602
+        assert row.quantity == 3
+        assert db.get(DeckCard, (data["deck"]["id"], FABLE, "maybeboard")).quantity == 2
+
+
+def test_overlong_import_is_rejected_without_writing_a_deck(account):
+    http, factory, headers, _ = account
+    response = http.post("/api/decks", headers=headers, json={"card_list": "Lightning Bolt\n" * 1001})
+    assert response.status_code == 422
+    assert response.json()["detail"]["errors"]["card_list"] == "Kortų sąraše gali būti ne daugiau kaip 1 000 eilučių."
+    with factory() as db:
+        assert db.scalar(select(Deck)) is None
 
 
 def test_corrected_import_accumulates_in_existing_deck(account):
