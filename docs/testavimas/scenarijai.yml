@@ -644,7 +644,7 @@ atvejai:
 - id: TA-027
   ts: TS-05
   ivestis: Užklausa „t:instant c:u“ (antraštės jau tikrinamos `test_scryfall_client`)
-  laukiama: Į „Scryfall“ išsiųsta užklausa su priedu „game:paper -is:funny“ ir antraštėmis „User-Agent“, „Accept“; grąžinamos tik kataloge esančios kortos, surikiuotos pagal pavadinimą
+  laukiama: 'Į „Scryfall“ siunčiama užklausa su filtru „game:paper -st:token -st:memorabilia -st:minigame -st:alchemy“ ir antraštėmis „User-Agent“, „Accept“; grąžinamos tik kataloge esančios kortos, surikiuotos pagal pavadinimą'
   reikalavimai:
   - FR-18
   - NFR-17
@@ -2974,7 +2974,7 @@ atvejai:
 - id: TA-218
   ts: TS-28
   ivestis: Būsenų vektoriai „Qdrant“ su kortos ID ir spalvomis; paieškoje koduojama tik užklausa
-  laukiama: '**Neįgyvendinta** (laukia serverio `CardEncoder`); atsekamumo lentelėje „neįgyvendinta“'
+  laukiama: 'Kiekvienos būsenos vektorius įrašomas į „Qdrant“ su kortos ID ir spalvomis; paieškoje koduojama tik užklausa; be modelio versijos koduotuvas nekuriamas'
   reikalavimai:
   - NI-25.5
   - NI-25.6
