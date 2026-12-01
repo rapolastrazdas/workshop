@@ -58,6 +58,8 @@ def test_mismatch_does_not_change_deck_or_cards(deck_data, name):
         assert len(db.scalars(select(DeckCard)).all()) == 6
 
 
+@pytest.mark.ta("TA-101")
+@pytest.mark.req("NI-07.4")
 def test_deletes_selected_deck_and_both_lists_but_keeps_other_decks_and_session(deck_data):
     http, factory, owner, other, ids = deck_data
     response = remove(http, ids[0], owner)
@@ -74,6 +76,8 @@ def test_deletes_selected_deck_and_both_lists_but_keeps_other_decks_and_session(
     assert http.get("/api/decks", headers=auth(other)).json()["count"] == 1
 
 
+@pytest.mark.ta("TA-102")
+@pytest.mark.req("NI-07.3")
 def test_foreign_and_missing_decks_return_same_error_even_with_correct_name(deck_data):
     http, factory, owner, _, ids = deck_data
     foreign = remove(http, ids[2], owner)
