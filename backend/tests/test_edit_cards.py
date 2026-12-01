@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import event
 
 from app.data.models import DeckCard
 from test_decks import WHITE, RED, decks_data
@@ -55,3 +56,28 @@ def test_add_and_decrease_card_quantity(decks_data):
         assert response.json()["card_count"] == quantity
         if not quantity:
             assert response.json()["cards"] == []
+
+
+@pytest.mark.ta("TA-092")
+@pytest.mark.req("NFR-39", "NFR-04")
+def test_card_move_rolls_back_both_lists_after_database_failure(decks_data):
+    http, factory, headers, _, ids, _ = decks_data
+    deck_id = ids[0]
+
+    def fail_after_flush(db):
+        db.flush()
+        assert db.get(DeckCard, (deck_id, WHITE, "main")) is None
+        assert db.get(DeckCard, (deck_id, WHITE, "maybeboard")).quantity == 24
+        raise RuntimeError("Simulated commit failure")
+
+    event.listen(factory.class_, "before_commit", fail_after_flush)
+    try:
+        with pytest.raises(RuntimeError, match="Simulated commit failure"):
+            http.patch(f"/api/decks/{deck_id}/cards/{WHITE}", headers=headers,
+                       json={"list_name": "main", "action": "move"})
+    finally:
+        event.remove(factory.class_, "before_commit", fail_after_flush)
+
+    with factory() as db:
+        assert db.get(DeckCard, (deck_id, WHITE, "main")).quantity == 4
+        assert db.get(DeckCard, (deck_id, WHITE, "maybeboard")).quantity == 20
