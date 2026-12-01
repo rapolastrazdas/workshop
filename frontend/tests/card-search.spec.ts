@@ -1,5 +1,41 @@
 import { test, expect } from '@playwright/test'
 
+test('TA-032 FR-18 L-01: shows 8 of 200 results and loads further results on demand', async ({ page }) => {
+  const requests: number[] = []
+  await page.route('**/api/cards/search?*', route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page'))
+    requests.push(number)
+    const offset = number === 1 ? 0 : 8 + (number - 2) * 24
+    const length = Math.min(number === 1 ? 8 : 24, 200 - offset)
+    const cards = Array.from({ length }, (_, index) => {
+      const id = String(offset + index + 1)
+      return { id, name: 'Korta ' + id, type: 'Instant', image: null }
+    })
+    return route.fulfill({ json: { cards, total: 200, more: offset + length < 200 } })
+  })
+  await page.goto('/')
+  const query = page.getByRole('searchbox')
+  await query.fill('t:instant')
+  await query.press('Enter')
+  await expect(page.getByText('Rodoma 8 iš 200 kortų')).toBeVisible()
+  await page.getByRole('button', { name: 'Rodyti daugiau (192)' }).click()
+  for (const shown of [32, 56, 80, 104, 128, 152, 176, 200]) {
+    await expect(page.getByText('Rodoma ' + shown + ' iš 200 kortų')).toBeVisible()
+    if (shown < 200) await page.getByRole('button', { name: 'Rodyti daugiau (' + (200 - shown) + ')' }).click()
+  }
+  expect(requests).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+})
+
+test('TA-033 FR-18 MSG-25 UI-34: shows a message when no cards are found', async ({ page }) => {
+  await page.route('**/api/cards/search?*', route => route.fulfill({ json: { cards: [], total: 0, more: false } }))
+  await page.goto('/')
+  const query = page.getByRole('searchbox')
+  await query.fill('nonexistent card')
+  await query.press('Enter')
+  await expect(page.getByRole('status')).toContainText('Kortų nerasta.')
+  await expect(page.locator('.search-results li')).toHaveCount(0)
+})
+
 test('guest searches Scryfall and expands the results', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/')

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('shows an edit before the save finishes and restores the previous count on failure', async ({ page }) => {
+test('TA-091 FR-16 MSG-21: restores the previous count on save failure', async ({ page }) => {
   const user = { id: 1, email: 'ni09@example.com' }
   const deck = {
     id: 9, name: 'Kaladė', card_count: 1, colors: [], colors_known: true,
@@ -20,7 +20,7 @@ test('shows an edit before the save finishes and restores the previous count on 
     expect(route.request().method()).toBe('PATCH')
     expect(route.request().postDataJSON()).toEqual({ list_name: 'main', action: 'decrease' })
     await response.promise
-    await route.fulfill({ status: 503 })
+    await route.fulfill({ status: 500 })
   })
 
   await page.goto('/kalades/9')
@@ -37,7 +37,7 @@ test('shows an edit before the save finishes and restores the previous count on 
   await expect(card).toBeVisible()
 })
 
-test('adds, saves, decreases and removes deck cards', async ({ page, request }) => {
+test('TA-090 FR-16: saves deck edits automatically and restores them after reload', async ({ page, request }) => {
   const password = randomUUID()
   const registration = await request.post('/api/auth/register', { data: {
     email: `ni09-${randomUUID()}@example.com`, password, password_confirmation: password,
@@ -59,6 +59,7 @@ test('adds, saves, decreases and removes deck cards', async ({ page, request }) 
     const main = rows.first()
     await expect(main).toContainText('1×')
     await main.getByLabel('Padidinti kiekį').click()
+    await expect(page.getByRole('button', { name: 'Išsaugoti', exact: true })).toHaveCount(0)
     await expect(main).toContainText('2×')
     await hit.getByRole('button', { name: '+ Svarstomos' }).click()
     await expect(rows).toHaveCount(2)
