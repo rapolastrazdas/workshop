@@ -91,6 +91,9 @@ jobs:
           cd ~/workshop
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           export REPO="${{ github.repository }}" IMAGE_TAG="${{ github.sha }}"
+          # DI modelio žyma (NI-25, NFR-56): repozitorijos kintamasis MODEL_VERSION; pasikeitus
+          # card-updater paleidžiamas iš naujo ir perskaičiuoja kortų būsenų vektorius (NFR-69)
+          export MODEL_VERSION="${{ vars.MODEL_VERSION }}"
           docker compose -f compose.yaml -f compose.prod.yaml pull
           docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --remove-orphans
           docker image prune -f
