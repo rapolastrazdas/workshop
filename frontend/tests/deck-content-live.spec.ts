@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('TA-065 TA-081 NI-04.3 NI-05.1 NI-06.3: imports real catalog cards and shows the saved groups after reloading', async ({ page, request }) => {
+test('TA-065 TA-076 TA-081 NI-04.3 NI-05.1 NI-06.3 MSG-18: imports real catalog cards and shows the saved groups after reloading', async ({ page, request }) => {
   const password = randomUUID()
   const registration = await request.post('/api/auth/register', { data: {
     email: `ni08-${randomUUID()}@example.com`, password, password_confirmation: password,
@@ -22,6 +22,7 @@ test('TA-065 TA-081 NI-04.3 NI-05.1 NI-06.3: imports real catalog cards and show
     await page.getByRole('button', { name: 'Nustatymai' }).click()
     await page.getByLabel('Kortų importas (nebūtinas)').fill('4 Plains\nSvarstomos\n1 Sol Ring')
     await page.getByRole('button', { name: 'Išsaugoti' }).click()
+    await expect(page.getByText('Importuotų kortų: 5.', { exact: true })).toBeVisible()
     await expect(page.getByText('Bygone Bishop', { exact: true })).toBeVisible()
     await page.reload()
     await expect(page.getByText('Kortų: 5', { exact: true })).toBeVisible()

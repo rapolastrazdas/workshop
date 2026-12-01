@@ -19,11 +19,13 @@ async function settings(page: Page) {
   return page.getByRole('dialog', { name: 'Kaladės nustatymai', exact: true })
 }
 
-test('TA-079 TA-082 NI-06.1 NI-06.4 NI-06.6: current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
+test('TA-079 TA-082 TA-078 NI-06.1 NI-06.4 NI-06.6 NFR-10: current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await expect(dialog.getByLabel('Pavadinimas', { exact: true })).toHaveValue('Original')
   await expect(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true })).toHaveValue('')
+  await expect(dialog.locator('textarea').and(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true }))).toBeVisible()
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
   await expect(dialog.getByLabel(/Formatas|Bracket/)).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Ištrinti kaladę', exact: true })).toBeEnabled()
   await dialog.getByLabel('Pavadinimas', { exact: true }).fill('Atnaujinta kaladė')

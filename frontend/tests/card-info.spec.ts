@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('TA-053 TA-055 TA-057 TA-028 NI-11.1 NI-11.5 NI-11.6 NI-13.2: guest opens a search result and closes it using Escape or the close button', async ({ page }) => {
+test('TA-053 TA-055 TA-056 TA-057 TA-028 NI-11.1 NI-11.5 NI-11.6 NI-13.2: guest opens a search result and closes it using Escape or the close button', async ({ page }) => {
   await page.goto('/')
   const search = page.getByRole('searchbox')
   await search.fill('lightning bol')
@@ -15,6 +15,7 @@ test('TA-053 TA-055 TA-057 TA-028 NI-11.1 NI-11.5 NI-11.6 NI-13.2: guest opens a
   await expect(dialog.getByText('Instant', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Rasti panašias' })).toBeDisabled()
   await expect(dialog.getByRole('button', { name: '+ Pagrindinis', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: '+ Svarstomos', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await result.click()
