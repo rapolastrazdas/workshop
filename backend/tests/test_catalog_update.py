@@ -3,7 +3,6 @@ import json
 import logging
 import sys
 from pathlib import Path
-from urllib.parse import unquote
 from uuid import UUID
 
 import httpx
@@ -13,6 +12,7 @@ from app.tasks import catalog_update as updater
 from app.tasks.catalog_update import (
     IMPORT_VERSION, card_fields, card_payload, download_cards, is_game_card, sync_catalog,
 )
+from qdrant_fake import FakeQdrant
 
 
 CARD_ID = str(UUID(int=22))
@@ -48,75 +48,10 @@ def download(cards: list[dict]) -> dict[str, dict]:
         return download_cards(source, {"jsonl_download_uri": DUMP_URL})
 
 
-class FakeQdrant:
-    """The small part of the Qdrant REST API the updater uses, kept in memory."""
-
-    def __init__(self):
-        self.collections: dict[str, dict] = {}
-        self.aliases: dict[str, str] = {}
-        self.fail_upserts = False
-
-    def add(self, name: str, metadata: dict, points: list[dict]):
-        self.collections[name] = {"metadata": metadata, "points": {p["id"]: p for p in points}}
-
-    def points(self, alias: str) -> dict[str, dict]:
-        return self.collections[self.aliases[alias]]["points"]
-
-    def metadata(self, alias: str) -> dict:
-        return self.collections[self.aliases[alias]]["metadata"]
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        method, path = request.method, unquote(request.url.path)
-        body = json.loads(request.content) if request.content else {}
-        if path == "/aliases":
-            rows = [{"alias_name": a, "collection_name": c} for a, c in self.aliases.items()]
-            return self.ok({"aliases": rows})
-        if path == "/collections" and method == "GET":
-            return self.ok({"collections": [{"name": name} for name in self.collections]})
-        if path == "/collections/aliases":
-            for action in body["actions"]:
-                if "delete_alias" in action:
-                    del self.aliases[action["delete_alias"]["alias_name"]]
-                else:
-                    row = action["create_alias"]
-                    self.aliases[row["alias_name"]] = row["collection_name"]
-            return self.ok(True)
-        _, _, name, *rest = path.split("/")
-        if rest == ["exists"]:
-            return self.ok({"exists": name in self.collections})
-        if not rest and method == "PUT":
-            self.add(name, body["metadata"], [])
-            return self.ok(True)
-        if not rest and method == "DELETE":
-            del self.collections[name]
-            return self.ok(True)
-        if not rest and method == "GET":
-            return self.ok({"config": {"metadata": self.collections[name]["metadata"]}})
-        if rest == ["index"]:
-            return self.ok({})
-        if rest == ["points"]:
-            if self.fail_upserts:
-                return httpx.Response(500, json={"status": {"error": "disk full"}})
-            for point in body["points"]:
-                self.collections[name]["points"][point["id"]] = point
-            return self.ok({})
-        if rest == ["points", "scroll"]:
-            points = sorted(self.collections[name]["points"].values(), key=lambda p: p["id"])
-            start = body.get("offset") or 0
-            page = points[start:start + body["limit"]]
-            end = start + len(page)
-            return self.ok({"points": page, "next_page_offset": end if end < len(points) else None})
-        raise AssertionError(f"Unexpected Qdrant call {method} {path}")
-
-    @staticmethod
-    def ok(result):
-        return httpx.Response(200, json={"result": result})
-
-
-def run_sync(qdrant: FakeQdrant, cards: list[dict], updated: str = UPDATED, encoder=None):
+def run_sync(qdrant: FakeQdrant, cards: list[dict], updated: str = UPDATED):
     with scryfall(cards, updated) as source:
-        with httpx.Client(base_url="http://qdrant", transport=httpx.MockTransport(qdrant)) as db:
-            sync_catalog(source, db, "cards__current", encoder)
+        with qdrant.client() as db:
+            sync_catalog(source, db, "cards__current")
 
 
 def stored(payload_card: dict) -> dict:
@@ -351,36 +286,6 @@ def test_older_scryfall_data_is_ignored():
     old_catalog(qdrant, [card(1)], scryfall_updated_at=UPDATED)
     run_sync(qdrant, [card(1), card(2)], updated=EARLIER)
     assert qdrant.aliases["cards__current"] == "cards__ni23_old"
-
-
-class FakeEncoder:
-    vector_config = {"state": {"size": 2, "distance": "Cosine"}}
-
-    def __init__(self, version: str):
-        self.version = version
-        self.encoded = []
-
-    def encode(self, payload: dict) -> dict:
-        self.encoded.append(payload["name"])
-        return {"state": [1.0, 0.0]}
-
-
-@pytest.mark.ta("TA-157")
-@pytest.mark.req("NFR-69", "NI-23.4")
-def test_unchanged_cards_reuse_vectors_and_new_model_recomputes_all():
-    qdrant = FakeQdrant()
-    first = FakeEncoder("v1")
-    run_sync(qdrant, [card(1), card(2)], updated=EARLIER, encoder=first)
-    assert sorted(first.encoded) == ["Card 1", "Card 2"]
-
-    same_model = FakeEncoder("v1")
-    run_sync(qdrant, [card(1), card(2, oracle_text="Errata")], encoder=same_model)
-    assert same_model.encoded == ["Card 2"]
-
-    new_model = FakeEncoder("v2")
-    run_sync(qdrant, [card(1), card(2, oracle_text="Errata")], encoder=new_model)
-    assert sorted(new_model.encoded) == ["Card 1", "Card 2"]
-    assert all(p["payload"]["model_version"] == "v2" for p in qdrant.points("cards__current").values())
 
 
 # --- NI-23 papildomi testai (testavimo plano TS-22) ---

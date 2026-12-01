@@ -1,0 +1,4 @@
+# DI modelis serveryje (NI-25, NFR-24): būsenų ir užklausų vektoriai.
+# torch įdiegiamas atskirai iš PyTorch CPU šaltinio (žr. Dockerfile), kad nebūtų parsiųsta CUDA versija.
+# Versija ta pati kaip ml/requirements.txt, kuria modelis treniruojamas.
+sentence-transformers==3.4.1
