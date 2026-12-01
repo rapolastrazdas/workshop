@@ -1,0 +1,18 @@
+{
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "counts": {
+    "test": 0,
+    "test_manual": 50,
+    "train": 0,
+    "validation": 0
+  },
+  "kinds": {
+    "test": {},
+    "train": {},
+    "validation": {}
+  },
+  "negative_sources": {},
+  "rejected_by_llm": 0,
+  "review_error_rate": null,
+  "seed": 24
+}
