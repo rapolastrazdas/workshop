@@ -71,7 +71,12 @@ LLM_PROVIDERS = [
 # Automatizavimas (training-data.yml): laikas (Unix sekundėmis), iki kurio „label“ ir „confirm“
 # baigia darbą tarp užklausų paketų, kad GitHub Actions nenutrauktų įrašymo per vidurį.
 DEADLINE = float(os.environ.get("TRAINING_DATA_DEADLINE") or 0)
+# Ankstesnė riba vien „label“ žingsniui, kad tame pačiame paleidime liktų laiko ir „confirm“
+# (tripletai, taigi ir pirmas modelis, atsiranda anksčiau, nelaukiant visų porų pažymėjimo).
+LABEL_DEADLINE = float(os.environ.get("LABEL_DEADLINE") or 0)
+PROGRESS_FILE = WORK_DIR / "progress.jsonl"   # kiekvieno automatinio paleidimo eiga (ETA ataskaitai)
 
 
-def time_is_up() -> bool:
-    return bool(DEADLINE) and time.time() >= DEADLINE
+def time_is_up(deadline: float | None = None) -> bool:
+    deadline = DEADLINE if deadline is None else deadline
+    return bool(deadline) and time.time() >= deadline

@@ -68,6 +68,8 @@ def train() -> Path:
         "anchor": [r["sentence"] for r in rows],
         "positive": [r["positive"]["text"] for r in rows],
     })
+    LOG.info("Treniravimas: %d tripletų + %d sakinių porų, %d epochos, partija %d, mokymosi greitis %g",
+             len(rows), len(rows), config.TRAIN_EPOCHS, config.TRAIN_BATCH_SIZE, config.TRAIN_LEARNING_RATE)
     loss = losses.MultipleNegativesRankingLoss(model)
     output = config.MODEL_DIR / "current"
     shutil.rmtree(config.MODEL_DIR / "checkpoints", ignore_errors=True)  # tik šio paleidimo epochos
@@ -113,6 +115,9 @@ def select_best(final_model) -> str:
                                         texts, config.RECALL_K)
     scores["final"] = recall_at_k(encoder(final_model), queries, targets, texts, config.RECALL_K)
     best = best_checkpoint(scores)
+    for path, score in scores.items():
+        LOG.info("Validacijos recall@%d: %.3f – %s", config.RECALL_K, score, path)
+    LOG.info("Parinktas: %s", best)
     write_json(config.MODEL_DIR / "selection.json", {"validation_recall": scores, "best": best})
     return best
 
@@ -131,6 +136,12 @@ def run_evaluation() -> dict:
         "tuned": evaluate(encoder(tuned_model), data, texts, config.RECALL_K),
     }
     metrics["better_than_base"] = better_than_base(metrics["base"], metrics["tuned"], config.RECALL_K)
+    for name in ("base", "tuned"):
+        m = metrics[name]
+        LOG.info("%s: recall@%d kombinacijos %.3f, rankinės poros %.3f, slenkstis %.3f (F1 %.3f)", name,
+                 config.RECALL_K, m[f"recall@{config.RECALL_K}_combos"], m[f"recall@{config.RECALL_K}_manual"],
+                 m["threshold"]["threshold"], m["threshold"]["f1"])
+    LOG.info("Suderintas geresnis už bazinį: %s", metrics["better_than_base"])
     write_json(config.MODEL_DIR / "current" / "metrics.json", metrics)
     return metrics
 
@@ -147,6 +158,7 @@ def package() -> dict:
         tar.add(config.MODEL_DIR / "current", arcname="model")
     write_json(STATE, {"version": version, "train_triplets": metrics["counts"]["train"],
                        "metrics": {"base": metrics["base"], "tuned": metrics["tuned"]}})
+    LOG.info("Supakuota: %s (%.1f MB), versija %s", archive, archive.stat().st_size / 1e6, version)
     return {"version": version, "archive": str(archive), "better_than_base": metrics["better_than_base"]}
 
 
