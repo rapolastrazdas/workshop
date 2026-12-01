@@ -1,24 +1,24 @@
-# Naudotojo sąsajos (frontend/) CI: TypeScript tipų patikra ir build
+# Naudotojo sąsajos (frontend/) CI: tipų patikra, build ir testai be naršyklės (Playwright projektas „unit“).
 name: frontend
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop]        # PR į main tikrina testavimas.yml
     paths:
       - "frontend/**"
       - ".github/workflows/frontend.yml"
-  workflow_call:          # main šakoje paleidžia deploy.yml
+  workflow_call:               # testavimas.yml ir deploy.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: frontend-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-frontend-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: vue-tsc + vite build
+    name: vue-tsc + vite build + unit
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -37,3 +37,16 @@ jobs:
 
       - name: Build (vue-tsc --noEmit && vite build)
         run: npm run build
+
+      - name: Testai be naršyklės (V)
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../reports/frontend.xml
+        run: npm run test:unit -- --reporter=list,junit
+
+      - name: JUnit ataskaita
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-frontend
+          path: reports/*.xml
+          if-no-files-found: ignore

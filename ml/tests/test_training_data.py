@@ -259,6 +259,23 @@ def test_pipeline_from_pairs_to_jsonl(work):
     assert summary["rejected_by_llm"] == 1
 
 
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+def test_label_stops_at_the_workflow_deadline_and_resumes_later(work, monkeypatch):
+    setup_work(records())
+
+    def transport(provider, body):
+        raise AssertionError("po laiko ribos užklausos nebesiunčiamos")
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    monkeypatch.setattr(config, "DEADLINE", 1.0)        # riba jau praėjo
+    assert config.time_is_up()
+    pipeline.label(pool)
+    assert list(read_jsonl(pipeline.LINKS)) == [] and list(read_jsonl(pipeline.REJECTED)) == []
+    monkeypatch.setattr(config, "DEADLINE", 0.0)        # be ribos (vietinis paleidimas)
+    assert not config.time_is_up()
+
+
 @pytest.mark.ta("TA-205")
 @pytest.mark.req("NI-24.7")
 def test_manual_pairs_are_resolved_by_name_and_excerpt():

@@ -93,6 +93,12 @@ Actions → training-data → Run workflow):
    GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
 4. išsaugo rezultatus šakoje `ml-data`, o santrauką – paleidimo „Summary“.
 
+LLM žingsniai baigia darbą tarp užklausų paketų, kai nuo paleidimo pradžios praeina
+`LLM_MINUTES` (230 min.; aplinkos kintamasis `TRAINING_DATA_DEADLINE`), kad likę žingsniai
+ir išsaugojimas spėtų iki darbo laiko limito; kitas paleidimas tęsia nuo ten, kur baigta.
+Kiekvieno treniravimo modelis ir vertinimas 14 dienų saugomi paleidimo artefakte
+`modelis-N`, net jei modelis nepralenkė bazinio ir į Releases neįkeltas.
+
 Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
 Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
 sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite
