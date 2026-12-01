@@ -20,4 +20,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: `img src` – „Scryfall“ paveikslėlių serverio adresas; serveryje nėra paveikslėlių
 #   galinio taško; paveikslėlis neapkarpytas (`object-fit` ne `cover`)
 # @pytest.mark.ta("TA-053")
-# @pytest.mark.req("NFR-17", "NFR-20", "NFR-87", "NI-23.6")
+# @pytest.mark.req("NFR-17", "NFR-20", "NFR-70", "NI-23.6")

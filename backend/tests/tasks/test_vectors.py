@@ -1,4 +1,4 @@
-"""Kortų būsenų vektoriai (FR-34, NI-25.5, NI-25.6, NFR-69): kortų atnaujinimo užduotis ir paieška.
+"""Kortų būsenų vektoriai (FR-34, NI-25.5, NI-25.6, NFR-54): kortų atnaujinimo užduotis ir paieška.
 
 Tikro modelio nereikia: StateEncoder gauna netikrą modelį, kurio vektoriai priklauso nuo žodžių
 tekste, todėl panašumai iš anksto žinomi.
@@ -75,7 +75,7 @@ def sync(qdrant: FakeQdrant, state_encoder) -> dict:
 
 
 @pytest.mark.ta("TA-155")
-@pytest.mark.req("FR-34", "NFR-06", "NFR-49")
+@pytest.mark.req("FR-34", "NFR-06", "NFR-39")
 def test_every_state_is_stored_with_vector_kind_card_colors_and_model_version(tmp_path):
     qdrant = FakeQdrant()
     catalog(qdrant, {1: ARTIST, 2: DRAWER})
@@ -99,7 +99,7 @@ def test_every_state_is_stored_with_vector_kind_card_colors_and_model_version(tm
 
 
 @pytest.mark.ta("TA-157")
-@pytest.mark.req("NFR-69", "NI-23.4")
+@pytest.mark.req("NFR-54", "NI-23.4")
 def test_same_model_encodes_only_changed_cards_and_new_model_rebuilds_everything(tmp_path):
     qdrant = FakeQdrant()
     catalog(qdrant, {1: ARTIST, 2: DRAWER, 3: ALTAR})
@@ -129,7 +129,7 @@ def test_same_model_encodes_only_changed_cards_and_new_model_rebuilds_everything
 
 
 @pytest.mark.ta("TA-218")
-@pytest.mark.req("NI-25.5", "NI-25.6", "NFR-49")
+@pytest.mark.req("NI-25.5", "NI-25.6", "NFR-39")
 def test_search_encodes_only_the_query_and_uses_stored_state_vectors(tmp_path):
     qdrant = FakeQdrant()
     catalog(qdrant, {1: ARTIST, 2: DRAWER, 3: ALTAR})

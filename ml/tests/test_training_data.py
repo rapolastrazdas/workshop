@@ -375,7 +375,7 @@ def test_training_data_uses_the_server_state_splitter():
 
 
 @pytest.mark.ta("TA-207")
-@pytest.mark.req("NFR-82")
+@pytest.mark.req("NFR-66")
 def test_llm_receives_only_public_card_texts(work):
     cards = records()
     setup_work(cards)
@@ -399,7 +399,7 @@ def test_llm_receives_only_public_card_texts(work):
 
 
 @pytest.mark.ta("TA-208")
-@pytest.mark.req("NFR-73")
+@pytest.mark.req("NFR-58")
 def test_new_llm_provider_is_configuration_only(work, monkeypatch):
     provider = {"name": "kitas", "url": "https://example.test/v1/chat/completions", "model": "gpt-oss-120b",
                 "key_env": "KITAS_API_KEY", "requests_per_minute": 60, "requests_per_day": None,
@@ -453,7 +453,7 @@ def test_verify_accepts_consistent_data_and_reports_every_rule(work):
 
 
 @pytest.mark.ta("TA-202")
-@pytest.mark.req("NI-24.5", "NFR-41")
+@pytest.mark.req("NI-24.5")
 def test_review_evidence_requires_sample_and_error_rate(work):
     write_jsonl(config.PROCESSED_DIR / "train.jsonl", [processed_row(n, "train", 1, 2, 3) for n in range(5)])
     write_json(pipeline.DECISIONS, {"error_rate": 0.2, "reviewed": 5, "decisions": {}})
