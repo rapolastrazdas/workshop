@@ -14,15 +14,20 @@ const busy = ref(false)
 
 function validate() {
   for (const key of Object.keys(errors)) delete errors[key]
-  if (!form.email.trim()) errors.email = 'Įveskite el. pašto adresą.'
-  else if (registering.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+  const email = form.email.trim()
+  if (!email) errors.email = 'Užpildykite šį lauką.'
+  else if (Array.from(email).length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.email = 'Įveskite teisingą el. pašto adresą.'
   }
+  const passwordLength = Array.from(form.password).length
+  if (!passwordLength) errors.password = 'Užpildykite šį lauką.'
+  else if (registering.value && (passwordLength < 9 || passwordLength > 128)) {
+    errors.password = 'Slaptažodį turi sudaryti nuo 9 iki 128 simbolių.'
+  }
   if (registering.value) {
-    if (Array.from(form.password).length <= 8) errors.password = 'Slaptažodį turi sudaryti daugiau nei 8 simboliai.'
-    else if (Array.from(form.password).length > 1024) errors.password = 'Slaptažodis negali būti ilgesnis nei 1024 simboliai.'
-    if (form.password !== form.password_confirmation) errors.password_confirmation = 'Slaptažodžiai nesutampa.'
-  } else if (!form.password) errors.password = 'Įveskite slaptažodį.'
+    if (!form.password_confirmation) errors.password_confirmation = 'Užpildykite šį lauką.'
+    else if (form.password !== form.password_confirmation) errors.password_confirmation = 'Slaptažodžiai nesutampa.'
+  }
   return Object.keys(errors).length === 0
 }
 

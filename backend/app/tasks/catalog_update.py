@@ -15,6 +15,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime
 from itertools import batched
+from typing import Callable, TextIO
 from uuid import UUID, uuid4
 
 import httpx
@@ -170,7 +171,8 @@ def prune_old_versions(db: httpx.Client, alias: str, previous: str | None):
             vector.delete_collection(db, name)
 
 
-def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str, *, legacy: str | None = None):
+def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str, *, legacy: str | None = None,
+                 reserve_download: Callable[[], bool] | None = None):
     names = vector.aliases(db)
     active = names.get(alias)
     previous = active
@@ -202,6 +204,9 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str, *, legacy: 
     else:
         timestamp(updated_at)
 
+    if reserve_download and not reserve_download():
+        LOG.info("Catalog download deferred: new=0 changed=0, a download was attempted in the last 24 hours")
+        return
     pending = download_cards(source, dump)
     prune_old_versions(db, alias, previous=metadata.get("previous_collection"))
     staging = f"{alias}__ni23_{uuid4().hex}"
@@ -354,16 +359,32 @@ def sync_states(db: httpx.Client, cards_alias: str, states_alias: str, encoder: 
     return dict(counts)
 
 
+def reserve_bulk_download(state: TextIO) -> bool:
+    state.seek(0)
+    last_attempt = state.read().strip()
+    now = time.time()
+    if last_attempt and now - float(last_attempt) < DAILY_SECONDS:
+        return False
+    state.seek(0)
+    state.truncate()
+    state.write(str(now))
+    state.flush()
+    os.fsync(state.fileno())
+    return True
+
+
 def run_once():
     import fcntl
 
     catalog = get_card_catalog()
-    with open("/tmp/workshop-catalog-update.lock", "a") as lock:
+    state_path = os.getenv("CATALOG_UPDATE_STATE", "/tmp/workshop-catalog-update.lock")
+    with open(state_path, "a+", encoding="ascii") as lock:
         # The daily job and manual command share the updater container.
         fcntl.flock(lock, fcntl.LOCK_EX)
         with scryfall.bulk_client() as source:
             with vector.connect(catalog.base_url, timeout=60, trust_env=False) as db:
-                sync_catalog(source, db, catalog.collection, legacy=catalog.fallback_collection)
+                sync_catalog(source, db, catalog.collection, legacy=catalog.fallback_collection,
+                             reserve_download=lambda: reserve_bulk_download(lock))
                 encoder = get_encoder()
                 if encoder is None:
                     LOG.info("MODEL_VERSION is not set; card state vectors are not computed")

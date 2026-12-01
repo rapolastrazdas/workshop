@@ -5,7 +5,8 @@ import { dismissNotice, showNotice } from './notices'
 type User = { id: number; email: string }
 type Session = { access_token: string; expires_at: number; user: User }
 const STORAGE_KEY = 'workshop.session'
-const EXPIRED_MESSAGE = 'Jūsų sesija baigėsi. Prisijunkite iš naujo.'
+const EXPIRED_MESSAGE = 'Sesija baigėsi. Prisijunkite iš naujo.'
+const GENERIC_ERROR = 'Įvyko klaida. Bandykite dar kartą.'
 let timer: ReturnType<typeof setTimeout> | undefined
 
 // Session storage keeps sign-in across reloads within this browser tab.
@@ -54,7 +55,7 @@ export function saveSession(session: Session) {
 
 export class ApiError extends Error {
   constructor(public status: number, public detail: unknown) {
-    super(typeof detail === 'string' ? detail : 'Nepavyko atlikti veiksmo. Bandykite dar kartą.')
+    super(typeof detail === 'string' ? detail : GENERIC_ERROR)
   }
 }
 
@@ -66,7 +67,7 @@ export async function api<T>(path: string, options: RequestInit = {}, authentica
   try {
     response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store' })
   } catch {
-    throw new Error('Nepavyko susisiekti su serveriu. Patikrinkite ryšį ir bandykite dar kartą.')
+    throw new Error(GENERIC_ERROR)
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))

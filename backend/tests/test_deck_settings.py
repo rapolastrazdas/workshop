@@ -4,9 +4,9 @@ import pytest
 from sqlalchemy import select
 
 from app.domain.card_catalog import CardCatalogUnavailable, get_card_catalog
-from app.domain.auth import fingerprint
+from test_auth import expired_token, header
 from app.main import app
-from app.data.models import AuthSession, Deck, DeckCard
+from app.data.models import Deck, DeckCard
 
 BOLT, BLUE = str(UUID(int=10)), str(UUID(int=12))
 
@@ -41,7 +41,7 @@ def settings(client):
 
 def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
     http, factory, headers, deck, _ = settings
-    response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={
+    response = http.patch(f"/api/decks/{deck['id']}", headers=headers, json={
         "name": "  Renamed  ", "card_list": "3 Lightning Bolt\nBlue Draw\nSvarstomos\n2 Lightning Bolt",
     })
     assert response.status_code == 200
@@ -52,6 +52,8 @@ def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
     assert data["import_result"]["imported"] == 6
     detail = http.get(f"/api/decks/{deck['id']}", headers=headers).json()
     cards = detail.pop("cards")
+    assert sum(group["count"] for group in detail.pop("main_groups")) == 6
+    assert detail.pop("main_card_limit") == 500
     assert detail == data["deck"]
     assert {(card["oracle_id"], card["list_name"]): card["quantity"] for card in cards} == {
         (BOLT, "main"): 5, (BLUE, "main"): 1, (BOLT, "maybeboard"): 3,
@@ -126,8 +128,6 @@ def test_settings_require_valid_session(settings, credential):
     elif credential == "forged":
         headers = {"Authorization": "Bearer fake"}
     else:
-        with factory() as db:
-            db.get(AuthSession, fingerprint(token)).expires_at = 0
-            db.commit()
+        headers = header(expired_token(token))
     response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": "Not saved"})
     assert response.status_code == 401

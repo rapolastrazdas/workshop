@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../api'
 import type { CardInfo } from '../cards'
+import ManaCost from './ManaCost.vue'
 
 const props = defineProps<{ cardId: string; initial?: CardInfo; editor?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -31,7 +32,7 @@ async function load() {
   try {
     info.value = await api<CardInfo>(`/cards/${encodeURIComponent(props.cardId)}`, { signal: controller.signal }, false)
   } catch (cause) {
-    if (!controller.signal.aborted) error.value = cause instanceof Error ? cause.message : 'Nepavyko gauti kortos informacijos.'
+    if (!controller.signal.aborted && !info.value) error.value = cause instanceof Error ? cause.message : 'Įvyko klaida. Bandykite dar kartą.'
   } finally {
     loading.value = false
   }
@@ -39,7 +40,7 @@ async function load() {
 
 onMounted(() => {
   dialog.value?.showModal()
-  if (!info.value) void load()
+  void load()
 })
 
 onBeforeUnmount(() => {
@@ -55,13 +56,13 @@ onBeforeUnmount(() => {
       <h2 id="card-info-title">Kortos informacija</h2>
       <button class="dialog-close" type="button" aria-label="Uždaryti langą" @click="emit('close')">×</button>
     </div>
-    <div class="card-info-layout" :class="{ 'has-card': info && !loading && !error }">
-      <div v-if="info && !loading && !error" class="card-info-images">
+    <div class="card-info-layout" :class="{ 'has-card': info }">
+      <div v-if="info" class="card-info-images">
         <img v-for="face in images" :key="face.image ?? undefined" :src="face.image ?? undefined" :alt="face.name" width="280">
         <p v-if="!images.length" class="muted">Paveikslėlio nėra.</p>
       </div>
       <div class="card-info-content">
-        <p v-if="loading" role="status">Kraunama kortos informacija…</p>
+        <p v-if="loading && !info" role="status">Kraunama kortos informacija…</p>
         <div v-else-if="error" class="card-info-error">
           <p class="error-banner" role="alert">{{ error }}</p>
           <button class="button" type="button" @click="load">Bandyti dar kartą</button>
@@ -69,7 +70,7 @@ onBeforeUnmount(() => {
         <template v-else-if="info">
           <h3 v-if="faces.length > 1" class="card-info-full-name">{{ info.name }}</h3>
           <section v-for="(face, index) in faces" :key="index" class="card-info-face">
-            <h3>{{ face.name }} <span v-if="face.mana_cost" class="card-info-mana">{{ face.mana_cost }}</span></h3>
+            <h3>{{ face.name }} <ManaCost v-if="face.mana_cost" class="card-info-mana" :cost="face.mana_cost" /></h3>
             <p v-if="face.type">{{ face.type }}</p>
             <p v-if="face.text" class="card-info-text">{{ face.text }}</p>
             <p v-if="face.power != null && face.toughness != null">{{ face.power }}/{{ face.toughness }}</p>
@@ -77,7 +78,7 @@ onBeforeUnmount(() => {
           </section>
           <slot />
         </template>
-        <button class="button" type="button" disabled>Rasti panašias</button>
+        <button class="button" type="button" disabled><span aria-hidden="true">✦</span> Rasti panašias</button>
       </div>
     </div>
     <div v-if="editor" class="card-info-analysis">

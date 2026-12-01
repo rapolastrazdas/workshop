@@ -58,7 +58,9 @@ test('blank and overlong names cannot be saved', async ({ page }) => {
   for (const name of ['', 'ą'.repeat(101)]) {
     await dialog.getByLabel('Pavadinimas', { exact: true }).fill(name)
     await dialog.getByRole('button', { name: 'Išsaugoti', exact: true }).click()
-    await expect(dialog.getByRole('alert')).toHaveText('Pavadinimą turi sudaryti nuo 1 iki 100 simbolių.')
+    await expect(dialog.getByRole('alert')).toHaveText(name
+      ? 'Pavadinimas negali būti ilgesnis nei 100 simbolių.'
+      : 'Užpildykite šį lauką.')
     await expect(page.getByRole('heading', { name: 'Original', exact: true })).toBeVisible()
   }
 })
@@ -81,7 +83,7 @@ test('failed save leaves the old name intact and form can be retried', async ({ 
   await openDeck(page)
   let failed = false
   await page.route('**/api/decks/*', (route) => {
-    if (route.request().method() === 'PUT' && !failed) {
+    if (route.request().method() === 'PATCH' && !failed) {
       failed = true
       return route.fulfill({ status: 503, json: { detail: 'Nepavyko išsaugoti pakeitimų. Bandykite dar kartą.' } })
     }

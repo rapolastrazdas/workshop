@@ -47,10 +47,10 @@ test('exact name is required and successful deletion returns to the updated list
   await expect(page).toHaveURL(/\/mano-kalades$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByTestId('deck-count')).toHaveText('0 kaladžių')
-  await expect(page.getByRole('alert')).toContainText('Kaladė ištrinta.')
+  await expect(page.getByText(`Kaladė „${name}“ ištrinta.`, { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Atsijungti', exact: true })).toBeVisible()
   await page.goto(oldUrl)
-  await expect(page.getByRole('heading', { name: 'Kaladė nerasta', exact: true })).toBeVisible()
+  await expect(page.getByText('Kaladė nerasta.', { exact: true })).toBeVisible()
 })
 
 test('cancel, close and Escape preserve the deck and unsaved settings', async ({ page }) => {
@@ -112,5 +112,5 @@ test('session expiration closes both settings and deletion dialogs', async ({ pa
   await expect(dialog).toBeVisible()
   await expect(page).toHaveURL(/\/prisijungimas$/, { timeout: 8000 })
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('alert')).toContainText('Jūsų sesija baigėsi.')
+  await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, ApiError, auth } from '../api'
-import type { DeckWrite, ImportResult } from '../decks'
+import { IMPORT_LINE_ERROR, tooManyImportLines, type DeckWrite, type ImportResult } from '../decks'
 import { showNotice } from '../notices'
 
 const props = defineProps<{ deckId: number; deckName: string; result: ImportResult }>()
@@ -33,11 +33,15 @@ function close(event?: Event) {
 
 async function retry() {
   if (busy.value || !corrected.value.trim()) return
+  if (tooManyImportLines(corrected.value)) {
+    message.value = IMPORT_LINE_ERROR
+    return
+  }
   busy.value = true
   message.value = ''
   try {
-    const result = await api<DeckWrite>(`/decks/${props.deckId}/import`, {
-      method: 'POST', body: JSON.stringify({ card_list: corrected.value }),
+    const result = await api<DeckWrite>(`/decks/${props.deckId}`, {
+      method: 'PATCH', body: JSON.stringify({ card_list: corrected.value }),
     })
     showNotice(`Importuotų kortų: ${result.import_result?.imported ?? 0}.`)
     emit('updated', result)
@@ -59,7 +63,7 @@ async function retry() {
     </div>
     <p v-if="result.imported > 0">Atpažintos kortos jau įrašytos į kaladę „{{ deckName }}“.</p>
     <p v-else>Šiuo bandymu į kaladę „{{ deckName }}“ kortų neimportuota.</p>
-    <p v-if="result.skipped_main" role="status">Viršyta 500 pagrindinių kortų riba. Neimportuotų kortų: {{ result.skipped_main }}.</p>
+    <p v-if="result.moved_to_maybeboard" role="status">Viršyta {{ result.main_card_limit }} pagrindinių kortų riba. Į svarstomas perkelta kortų: {{ result.moved_to_maybeboard }}.</p>
     <form :aria-busy="busy" @submit.prevent="retry">
       <div v-if="result.unrecognized_lines.length" class="field">
         <p id="import-help">Neatpažintų eilučių: {{ result.unrecognized_lines.length }}. Pataisykite jas arba praleiskite.</p>
