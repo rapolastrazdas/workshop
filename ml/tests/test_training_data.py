@@ -55,6 +55,12 @@ def test_spellbook_file_is_streamed(tmp_path):
     assert [c["id"] for c in sources.load_combos(path)] == ["1-x"]
     path.write_text(json.dumps([variant(2, [DRAW, GAIN])]))
     assert [c["id"] for c in sources.load_combos(path)] == ["2-x"]
+    described = {**variant(3, [ALTAR, ARTIST]), "description": "Step one.\nStep two.",
+                 "notablePrerequisites": "You control a creature."}
+    path.write_text(json.dumps({"variants": [variant(2, [DRAW, GAIN]), described]}))
+    assert sources.combo_notes(path, {"3-x"}) == {"3-x": {
+        "id": "3-x", "produces": ["Infinite death triggers"], "prerequisites": "You control a creature.",
+        "steps": "Step one. / Step two."}}
 
 
 @pytest.mark.ta("TA-203", "TA-214")
@@ -546,7 +552,12 @@ def test_reset_labels_clears_llm_work_but_keeps_pairs_and_usage(work):
 def test_llm_receives_only_public_card_texts(work):
     cards = records()
     setup_work(cards)
+    note = sources.combo_note({"id": "1-x", "produces": [{"feature": {"name": "Infinite death triggers"}}],
+                               "description": "Sacrifice a creature.\nArtist triggers."})
+    write_jsonl(pipeline.COMBOS, [note])
     known_texts = {s["text"] for card in cards.values() for s in card["states"]}
+    public = ({f"Card {side}: {c['name']}" for c in cards.values() for side in "AB"}
+              | {"Combo: Infinite death triggers", "Steps: Sacrifice a creature. / Artist triggers."})
     prompts = []
 
     def transport(provider, body):
@@ -559,10 +570,33 @@ def test_llm_receives_only_public_card_texts(work):
     for prompt in user_prompts:
         for line in prompt.splitlines():
             if " | " in line:
-                assert line.split(" | ", 1)[1] in known_texts  # tik kortų būsenos
-            else:
-                assert line == "" or line.startswith("Pair ")
+                assert line.split(" | ", 1)[1] in known_texts  # kortų būsenos
+            else:   # pavadinimai ir viešas Spellbook kombinacijos aprašymas – jokių aibių ar ID
+                assert line == "" or line.startswith("Pair ") or line in public, line
+    assert "Steps: Sacrifice a creature. / Artist triggers." in user_prompts[0]
     assert not any("@" in p for p in prompts)
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_combo_notes_are_saved_once_and_the_smallest_combo_is_used(work, monkeypatch):
+    setup_work(records())
+    write_jsonl(pipeline.PAIRS, [{"id": "p1", "pair": [uid(1), uid(2)], "split": "train",
+                                  "combos": ["1-2-3-x", "1-x", "gone-x"]}])
+    asked = []
+
+    def fake(path, wanted):
+        asked.append(set(wanted))
+        return {c: sources.combo_note({"id": c, "description": "x" * 2000}) for c in wanted if c != "gone-x"}
+
+    monkeypatch.setattr(sources, "download_spellbook", lambda: None)
+    monkeypatch.setattr(sources, "combo_notes", fake)
+    assert pipeline.combo_notes() == {"known": 0, "added": 2, "with_steps": 2, "missing": 1}
+    assert pipeline.combo_notes()["added"] == 0 and len(asked) == 1   # nerastos nebeieškomos
+    notes = {r["id"]: r for r in read_jsonl(pipeline.COMBOS)}
+    assert len(notes["1-x"]["steps"]) == sources.NOTE_CHARS and notes["1-x"]["steps"].endswith("…")
+    assert pipeline._pair_note(next(read_jsonl(pipeline.PAIRS)), notes)["id"] == "1-x"
+    assert pipeline._pair_note({"combos": ["gone-x"]}, notes) is None
 
 
 @pytest.mark.ta("TA-208")

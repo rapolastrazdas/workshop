@@ -17,6 +17,11 @@ LINK_PROMPT = """You label Magic: The Gathering card synergies for training a te
 You get numbered pairs of cards that form combos. Each card is split into states: "Requires"
 (a condition or cost) and "Creates" (an effect). For every pair, find each case where a Creates
 state of one card satisfies a Requires state of the other card. Use only that pair's state ids.
+Most pairs come with the combo from Commander Spellbook: what it produces, prerequisites and the
+steps. Read the steps first: every step where card A's effect triggers, pays for, untaps, copies,
+returns or otherwise enables card B (or the reverse) is a link between their matching states.
+Steps may also name other cards: a combo of three or more cards can connect A and B only through
+another card; then, and only then, use "links": [].
 A link always connects card A with card B: never link two states of the same card (ids with the
 same letter, e.g. P1A2 and P1A4).
 These cards form combos, so most pairs have at least one link. Typical links: an untap effect
@@ -290,11 +295,20 @@ def ask_batch(pool: ProviderPool, system: str, items: list, build: Callable, val
     return results, {index: errors[index] for index in pending}
 
 
-def link_batch(pairs: list[tuple[dict, dict]]) -> tuple[str, list[tuple[dict, dict, dict[str, str]]]]:
+def link_batch(pairs: list[tuple]) -> tuple[str, list[tuple[dict, dict, dict[str, str]]]]:
+    """Poros (korta A, korta B[, kombinacijos aprašymas]) kaip LLM užklausos tekstas ir slapyvardžiai."""
     blocks, contexts = [], []
-    for n, (card_a, card_b) in enumerate(pairs, 1):
+    for n, (card_a, card_b, *rest) in enumerate(pairs, 1):
+        note = rest[0] if rest else None
         aliases: dict[str, str] = {}
-        lines = [f"Pair {n}"]
+        lines = [f"Pair {n}", f"Card A: {card_a.get('name', '?')}", f"Card B: {card_b.get('name', '?')}"]
+        if note:
+            if note.get("produces"):
+                lines.append("Combo: " + ", ".join(note["produces"]))
+            if note.get("prerequisites"):
+                lines.append("Prerequisites: " + note["prerequisites"])
+            if note.get("steps"):
+                lines.append("Steps: " + note["steps"])
         for letter, card in (("A", card_a), ("B", card_b)):
             for number, state in enumerate(card["states"], 1):
                 alias = f"P{n}{letter}{number}"
