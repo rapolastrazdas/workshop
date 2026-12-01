@@ -1,7 +1,10 @@
+import pytest
 from app.data.models import DeckCard
 from test_decks import WHITE, RED, decks_data
 
 
+@pytest.mark.ta("TA-087", "TA-089", "TA-175")
+@pytest.mark.req("FR-13", "FR-15", "NFR-43", "NFR-63")
 def test_limit_rolls_back_and_maybeboard_stays_editable(decks_data):
     http, factory, headers, other_headers, ids, _ = decks_data
     with factory() as db:

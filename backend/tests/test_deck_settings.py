@@ -39,6 +39,8 @@ def settings(client):
     return http, factory, headers, response.json()["deck"], token
 
 
+@pytest.mark.ta("TA-072", "TA-081")
+@pytest.mark.req("FR-09", "FR-10")
 def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
     http, factory, headers, deck, _ = settings
     response = http.patch(f"/api/decks/{deck['id']}", headers=headers, json={
@@ -64,6 +66,8 @@ def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
         assert rows == {(BOLT, "main"): 5, (BLUE, "main"): 1, (BOLT, "maybeboard"): 3}
 
 
+@pytest.mark.ta("TA-080")
+@pytest.mark.req("FR-10")
 @pytest.mark.parametrize("name", ["", "   ", "ą" * 101])
 def test_invalid_name_preserves_name_and_composition(settings, name):
     http, factory, headers, deck, _ = settings
@@ -75,6 +79,8 @@ def test_invalid_name_preserves_name_and_composition(settings, name):
         assert db.get(DeckCard, (deck["id"], BOLT, "main")).quantity == 2
 
 
+@pytest.mark.ta("TA-080")
+@pytest.mark.req("FR-10")
 def test_rename_only_accepts_100_unicode_characters_and_keeps_cards(settings):
     http, _, headers, deck, _ = settings
     response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": "ą" * 100})
@@ -84,6 +90,8 @@ def test_rename_only_accepts_100_unicode_characters_and_keeps_cards(settings):
     assert response.json()["import_result"] is None
 
 
+@pytest.mark.ta("TA-081")
+@pytest.mark.req("FR-10")
 def test_unknown_lines_are_reported_but_valid_rename_is_saved(settings):
     http, _, headers, deck, _ = settings
     response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": "Renamed", "card_list": "Unknown Card"})
@@ -108,6 +116,8 @@ def test_import_failure_rolls_back_rename_and_card_changes(settings):
         assert db.get(DeckCard, (deck["id"], BOLT, "main")).quantity == 2
 
 
+@pytest.mark.ta("TA-175")
+@pytest.mark.req("NFR-63")
 def test_other_users_settings_are_indistinguishable_from_missing(settings):
     http, factory, _, deck, _ = settings
     other = http.post("/api/auth/register", json={"email": "other@example.com", "password": "Password123!", "password_confirmation": "Password123!"}).json()

@@ -12,7 +12,7 @@ async function register(page: Page, address: string) {
   await expect(page).toHaveURL(/\/mano-kalades$/)
 }
 
-test('registration, reload, logout and login', async ({ page }) => {
+test('TA-001 TA-010 TA-012 TA-016 TA-017 FR-01 FR-02 FR-03 FR-04 MSG-06: registration, reload, logout and login', async ({ page }) => {
   const address = email()
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Registruotis', exact: true })).toBeVisible()
@@ -36,7 +36,7 @@ test('registration, reload, logout and login', async ({ page }) => {
   await expect(page).toHaveURL(/\/mano-kalades$/)
 })
 
-test('field validation and duplicate email', async ({ page }) => {
+test('TA-002 TA-004 TA-005 FR-01 MSG-05: field validation and duplicate email', async ({ page }) => {
   const address = email()
   await page.goto('/registracija')
   await page.getByLabel('El. paštas', { exact: true }).fill('invalid')
@@ -57,7 +57,7 @@ test('field validation and duplicate email', async ({ page }) => {
   await expect(page.locator('#email-error')).toHaveText('Šis el. paštas jau užregistruotas.')
 })
 
-test('guest deck URLs require sign-in', async ({ page }) => {
+test('TA-017 FR-04: guest deck URLs require sign-in', async ({ page }) => {
   for (const url of ['/mano-kalades', '/kalades/123', '/decks', '/decks/123']) {
     await page.goto(url)
     await expect(page).toHaveURL(/\/prisijungimas$/)
@@ -65,7 +65,7 @@ test('guest deck URLs require sign-in', async ({ page }) => {
   }
 })
 
-test('expired session on opening the home page', async ({ page }) => {
+test('TA-018 FR-04 MSG-07: expired session on opening the home page', async ({ page }) => {
   await register(page, email())
   await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem('workshop.session')!)
@@ -78,7 +78,7 @@ test('expired session on opening the home page', async ({ page }) => {
   expect(await page.evaluate(() => sessionStorage.getItem('workshop.session'))).toBeNull()
 })
 
-test('session expires while page stays open', async ({ page }) => {
+test('TA-018 FR-04 MSG-07: session expires while page stays open', async ({ page }) => {
   await register(page, email())
   await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem('workshop.session')!)
@@ -90,7 +90,7 @@ test('session expires while page stays open', async ({ page }) => {
   await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
 })
 
-test('session redirects when the account is removed by another client', async ({ page }) => {
+test('TA-025 NFR-62: session redirects when the account is removed by another client', async ({ page }) => {
   await register(page, email())
   const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('workshop.session')!).access_token)
   expect((await page.request.delete('/api/account', { headers: { Authorization: `Bearer ${token}` }, data: { password } })).status()).toBe(200)
