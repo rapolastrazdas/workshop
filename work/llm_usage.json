@@ -1,0 +1,12 @@
+{
+  "2026-12-01": {
+    "cerebras": {
+      "requests": 6,
+      "tokens": 10573
+    },
+    "groq": {
+      "requests": 10,
+      "tokens": 14957
+    }
+  }
+}
