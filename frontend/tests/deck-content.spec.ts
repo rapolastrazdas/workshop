@@ -28,9 +28,12 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
 })
 
-test('shows the empty invitation and refreshes the grouped lists after importing', async ({ page }) => {
+test('TA-083 FR-12 UI-01 / TA-085 FR-12 MSG-19: shows the empty invitation and groups cards after import', async ({ page }) => {
   let imported = false
-  const updated = { ...summary, card_count: 7, colors: ['W', 'R'] }
+  const otherValues = [1, 2, 3, 4, 5, 7].map(mana_value => ({
+    ...zero, oracle_id: 'card-' + mana_value, name: 'Card ' + mana_value, mana_value,
+  }))
+  const updated = { ...summary, card_count: 13, colors: ['W', 'R'] }
   await page.route('**/api/decks/8', route => {
     if (route.request().method() === 'PATCH') {
       imported = true
@@ -39,7 +42,7 @@ test('shows the empty invitation and refreshes the grouped lists after importing
       } } })
     }
     return route.fulfill({ json: imported
-      ? { ...updated, cards: [plains, expensive, zero, candidate] }
+      ? { ...updated, cards: [plains, expensive, zero, candidate, ...otherValues] }
       : { ...summary, cards: [] } })
   })
   await page.goto('/kalades/8')
@@ -49,9 +52,11 @@ test('shows the empty invitation and refreshes the grouped lists after importing
   await settings.locator('textarea').fill('4 Plains')
   await settings.getByRole('button', { name: 'Išsaugoti', exact: true }).click()
 
-  await expect(page.getByText('Kortų: 7', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '0 (1)', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '6+ (2)', exact: true })).toBeVisible()
+  await expect(page.getByText('Kortų: 13', { exact: true })).toBeVisible()
+  for (const manaValue of [0, 1, 2, 3, 4, 5]) {
+    await expect(page.getByRole('heading', { name: manaValue + ' (1)', exact: true })).toBeVisible()
+  }
+  await expect(page.getByRole('heading', { name: '6+ (3)', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Žemės (4)', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Svarstomos kortos (3)', exact: true })).toBeVisible()
   const rows = page.getByRole('listitem').filter({ hasText: 'Expensive Spell' })

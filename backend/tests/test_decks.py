@@ -98,6 +98,8 @@ def test_only_owned_decks_with_main_card_quantities_and_colors(decks_data):
     assert "Private deck" not in response.text
 
 
+@pytest.mark.ta("TA-084")
+@pytest.mark.req("FR-12", "NFR-79", "MSG-13")
 def test_own_deck_opens_and_other_users_deck_is_indistinguishable_from_missing(decks_data):
     http, _, headers, other_headers, ids, catalog = decks_data
     response = http.get(f"/api/decks/{ids[0]}", headers=headers)
