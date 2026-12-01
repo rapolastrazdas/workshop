@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('guest searches Scryfall and expands the results', async ({ page }) => {
+test('TA-032 FR-18 L-01: guest searches Scryfall and expands the results', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/')
   const query = page.getByRole('searchbox')
@@ -21,7 +21,7 @@ test('guest searches Scryfall and expands the results', async ({ page }) => {
   await expect(hits).toHaveCount(0)
 })
 
-test('deck list can hide results and displays a syntax error instead of empty results', async ({ page }) => {
+test('TA-034 TA-062 FR-18 MSG-39 UI-38 UI-39: deck list can hide results and displays a syntax error instead of empty results', async ({ page }) => {
   const user = { id: 1, email: 'search@example.com' }
   await page.addInitScript(account => sessionStorage.setItem('workshop.session', JSON.stringify({
     access_token: 'test-token', expires_at: Date.now() / 1000 + 300, user: account,

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('guest opens a search result and closes it using Escape or the close button', async ({ page }) => {
+test('TA-051 TA-055 TA-056 FR-21 L-11 UI-14 UI-08: guest opens a search result and closes it using Escape or the close button', async ({ page }) => {
   await page.goto('/')
   const search = page.getByRole('searchbox')
   await search.fill('!"Lightning Bolt"')
@@ -22,7 +22,7 @@ test('guest opens a search result and closes it using Escape or the close button
   await expect(dialog).toHaveCount(0)
 })
 
-test('editor opens a deck card and saves additions to both lists', async ({ page, request }) => {
+test('TA-057 UI-16: editor opens a deck card and saves additions to both lists', async ({ page, request }) => {
   const password = randomUUID()
   const response = await request.post('/api/auth/register', { data: {
     email: `ni11-${randomUUID()}@example.com`, password, password_confirmation: password,

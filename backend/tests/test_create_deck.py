@@ -47,6 +47,8 @@ def test_named_deck_is_saved_owned_and_visible(account):
     }
 
 
+@pytest.mark.ta("TA-063")
+@pytest.mark.req("FR-07")
 def test_automatic_name_allows_duplicates(account):
     http, _, headers, _ = account
     first = http.post("/api/decks", headers=headers, json={}).json()["deck"]
@@ -56,6 +58,8 @@ def test_automatic_name_allows_duplicates(account):
     assert second["name"] == third["name"] == first["name"]
 
 
+@pytest.mark.ta("TA-064")
+@pytest.mark.req("FR-07")
 def test_name_limit_uses_unicode_characters_and_rejects_without_saving(account):
     http, factory, headers, _ = account
     assert http.post("/api/decks", headers=headers, json={"name": "ą" * 100}).status_code == 201
@@ -72,6 +76,8 @@ def test_creation_and_import_require_authentication(client):
     assert http.post("/api/decks/1/import", json={"card_list": "Lightning Bolt"}).status_code == 401
 
 
+@pytest.mark.ta("TA-068", "TA-069", "TA-070", "TA-072")
+@pytest.mark.req("FR-08", "FR-09")
 def test_list_formats_duplicates_maybeboard_and_double_faces(account):
     http, factory, headers, _ = account
     text = "4 Lightning Bolt\n2x LIGHTNING BOLT\nFable of the Mirror-Breaker\n1 Fable of the Mirror-Breaker // Reflection of Kiki\n\nSvarstomos\nLightning Bolt"
@@ -88,6 +94,8 @@ def test_list_formats_duplicates_maybeboard_and_double_faces(account):
         assert rows == {(BOLT, "main"): 6, (FABLE, "main"): 2, (BOLT, "maybeboard"): 1}
 
 
+@pytest.mark.ta("TA-070", "TA-071")
+@pytest.mark.req("FR-08")
 def test_unrecognized_lines_remain_separate_from_successful_import(account):
     http, _, headers, _ = account
     response = http.post("/api/decks", headers=headers, json={"card_list": "Deck\n0 Lightning Bolt\n-2 Lightning Bolt\nUnknown Card\nLightning Bolt\nMaybeboard\nUnknown Maybe"})
@@ -99,6 +107,8 @@ def test_unrecognized_lines_remain_separate_from_successful_import(account):
                        ("Unknown Card", "main"), ("Unknown Maybe", "maybeboard")}
 
 
+@pytest.mark.ta("TA-067")
+@pytest.mark.req("FR-07", "FR-09")
 def test_no_recognized_lines_still_creates_empty_deck(account):
     http, _, headers, _ = account
     response = http.post("/api/decks", headers=headers, json={"card_list": "abc"})
@@ -107,6 +117,8 @@ def test_no_recognized_lines_still_creates_empty_deck(account):
     assert response.json()["import_result"]["imported"] == 0
 
 
+@pytest.mark.ta("TA-074")
+@pytest.mark.req("FR-09", "NFR-43")
 def test_import_moves_overflow_to_maybeboard_and_rejects_an_overlong_quantity(account):
     http, factory, headers, _ = account
     response = http.post("/api/decks", headers=headers, json={"card_list": "499 Lightning Bolt\n3 Fable of the Mirror-Breaker\nMaybeboard\n600 Lightning Bolt"})
@@ -126,6 +138,8 @@ def test_import_moves_overflow_to_maybeboard_and_rejects_an_overlong_quantity(ac
         assert db.get(DeckCard, (data["deck"]["id"], FABLE, "maybeboard")).quantity == 2
 
 
+@pytest.mark.ta("TA-073")
+@pytest.mark.req("FR-08", "MSG-15")
 def test_overlong_import_is_rejected_without_writing_a_deck(account):
     http, factory, headers, _ = account
     response = http.post("/api/decks", headers=headers, json={"card_list": "Lightning Bolt\n" * 1001})
@@ -135,6 +149,8 @@ def test_overlong_import_is_rejected_without_writing_a_deck(account):
         assert db.scalar(select(Deck)) is None
 
 
+@pytest.mark.ta("TA-072")
+@pytest.mark.req("FR-08", "FR-09")
 def test_corrected_import_accumulates_in_existing_deck(account):
     http, _, headers, _ = account
     data = http.post("/api/decks", headers=headers, json={"card_list": "Lightning Bolt\nabc"}).json()
@@ -144,6 +160,8 @@ def test_corrected_import_accumulates_in_existing_deck(account):
     assert retry.json()["import_result"]["imported"] == 2
 
 
+@pytest.mark.ta("TA-175")
+@pytest.mark.req("NFR-63")
 def test_foreign_import_cannot_modify_deck(account):
     http, factory, headers, _ = account
     other = http.post("/api/auth/register", json={"email": "other@example.com", "password": "Password123!", "password_confirmation": "Password123!"}).json()
@@ -170,6 +188,8 @@ def test_catalog_failure_rolls_back_creation(account):
         assert db.scalars(select(DeckCard)).all() == []
 
 
+@pytest.mark.ta("TA-069")
+@pytest.mark.req("FR-08")
 def test_name_normalization_and_double_face_alias_contract():
     assert normalize_card_name("  Urza’s,   SAGA ") == "urzas saga"
     assert card_name_keys("Fable of the Mirror-Breaker // Reflection of Kiki") == [

@@ -12,7 +12,7 @@ async function register(page: Page, address: string) {
   await expect(page).toHaveURL(/\/mano-kalades$/)
 }
 
-test('deletion confirms password, handles errors, removes account and signs out', async ({ page }) => {
+test('TA-022 TA-023 FR-05 MSG-09 MSG-11: deletion confirms password, handles errors, removes account and signs out', async ({ page }) => {
   const address = email()
   await register(page, address)
   const oldToken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('workshop.session')!).access_token)
@@ -44,7 +44,7 @@ test('deletion confirms password, handles errors, removes account and signs out'
   await expect(page.getByText('Paskyra pašalinta.', { exact: true })).toHaveCount(0)
 })
 
-test('cancel, close button and Escape keep account and clear password', async ({ page }) => {
+test('TA-021 UI-36: cancel, close button and Escape keep account and clear password', async ({ page }) => {
   await register(page, email())
   const trigger = page.getByRole('button', { name: 'Šalinti paskyrą', exact: true })
   await trigger.click()
@@ -66,7 +66,7 @@ test('cancel, close button and Escape keep account and clear password', async ({
   await expect(page.getByRole('button', { name: 'Atsijungti', exact: true })).toBeVisible()
 })
 
-test('session expiring during confirmation closes the dialog', async ({ page }) => {
+test('TA-026 FR-05 MSG-07: session expiring during confirmation closes the dialog', async ({ page }) => {
   await register(page, email())
   await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem('workshop.session')!)

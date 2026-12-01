@@ -29,6 +29,8 @@ def expired_token(token):
 
 
 
+@pytest.mark.ta("TA-001", "TA-007")
+@pytest.mark.req("FR-01", "NFR-60")
 def test_registration_signs_in_and_stores_only_hashes(client):
     http, factory = client
     response = register(http, " Player@Example.com ")
@@ -52,6 +54,8 @@ def test_registration_signs_in_and_stores_only_hashes(client):
     assert claims["exp"] - claims["iat"] == 7 * 24 * 60 * 60
 
 
+@pytest.mark.ta("TA-002", "TA-004")
+@pytest.mark.req("FR-01")
 def test_all_field_errors_do_not_create_account(client):
     http, factory = client
     response = http.post("/api/auth/register", json={
@@ -64,6 +68,8 @@ def test_all_field_errors_do_not_create_account(client):
         assert db.scalar(select(AuthSession)) is None
 
 
+@pytest.mark.ta("TA-003")
+@pytest.mark.req("FR-01")
 def test_registration_password_length_is_9_to_128(client):
     http, _ = client
     assert register(http, password="12345678").status_code == 422
@@ -72,6 +78,8 @@ def test_registration_password_length_is_9_to_128(client):
     assert register(http, "over@example.com", password="ą" * 129).status_code == 422
 
 
+@pytest.mark.ta("TA-005")
+@pytest.mark.req("FR-01", "MSG-05")
 def test_duplicate_email_case_insensitive(client):
     http, factory = client
     assert register(http).status_code == 201
@@ -82,6 +90,8 @@ def test_duplicate_email_case_insensitive(client):
         assert len(db.scalars(select(User)).all()) == 1
 
 
+@pytest.mark.ta("TA-010", "TA-011", "TA-012")
+@pytest.mark.req("FR-02", "NFR-64")
 def test_login_uniform_failure(client):
     http, _ = client
     register(http)
@@ -96,6 +106,8 @@ def test_login_uniform_failure(client):
     assert http.get("/api/auth/me", headers=header(result.json()["access_token"])).status_code == 200
 
 
+@pytest.mark.ta("TA-019")
+@pytest.mark.req("NFR-62")
 @pytest.mark.parametrize("path", ["/api/auth/me", "/api/decks", "/api/decks/123"])
 def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
     http, _ = client
@@ -103,6 +115,8 @@ def test_private_endpoints_reject_guests_and_forged_tokens(client, path):
     assert http.get(path, headers=header("forged-token")).status_code == 401
 
 
+@pytest.mark.ta("TA-013", "TA-014")
+@pytest.mark.req("FR-02", "NFR-67", "MSG-36")
 def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch):
     http, _ = client
     register(http, "rate@example.com")
@@ -135,6 +149,8 @@ def test_legacy_logout_revokes_only_legacy_session(client):
     assert http.get("/api/decks", headers=header(account["access_token"])).status_code == 200
 
 
+@pytest.mark.ta("TA-015", "TA-018")
+@pytest.mark.req("NFR-62", "MSG-07")
 def test_expired_token_rejected(client):
     http, _ = client
     token = expired_token(register(http).json()["access_token"])
@@ -145,6 +161,8 @@ def test_expired_token_rejected(client):
     assert http.post("/api/auth/logout", headers=header(token)).status_code == 401
 
 
+@pytest.mark.ta("TA-022")
+@pytest.mark.req("FR-05", "MSG-09")
 @pytest.mark.parametrize("password", ["wrong-password", "", "x" * 1025])
 def test_account_wrong_password_preserves_all_data(client, password):
     http, factory = client
@@ -161,6 +179,8 @@ def test_account_wrong_password_preserves_all_data(client, password):
     assert http.get("/api/auth/me", headers=header(account["access_token"])).status_code == 200
 
 
+@pytest.mark.ta("TA-023", "TA-025")
+@pytest.mark.req("FR-05", "NFR-05", "NFR-74", "NFR-62")
 def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     http, factory = client
     account = register(http).json()
@@ -196,6 +216,8 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     assert register(http).status_code == 201
 
 
+@pytest.mark.ta("TA-024")
+@pytest.mark.req("NFR-65")
 @pytest.mark.parametrize("credential", ["missing", "forged", "expired"])
 def test_account_deletion_requires_valid_session(client, credential):
     http, factory = client
@@ -207,6 +229,8 @@ def test_account_deletion_requires_valid_session(client, credential):
         assert db.get(User, account["user"]["id"]) is not None
 
 
+@pytest.mark.ta("TA-092")
+@pytest.mark.req("NFR-31", "NFR-04")
 def test_account_deletion_rolls_back_when_transaction_fails(client):
     http, factory = client
     account = register(http).json()

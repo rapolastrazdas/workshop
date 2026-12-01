@@ -19,7 +19,7 @@ async function settings(page: Page) {
   return page.getByRole('dialog', { name: 'Kaladės nustatymai', exact: true })
 }
 
-test('current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
+test('TA-082 FR-10: current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await expect(dialog.getByLabel('Pavadinimas', { exact: true })).toHaveValue('Original')
@@ -36,7 +36,7 @@ test('current name is shown and a saved rename immediately updates editor and li
   await expect(page.getByRole('link', { name: 'Atnaujinta kaladė. Kortų: 0.', exact: true })).toBeVisible()
 })
 
-test('cancel, close and Escape discard changed name and import text', async ({ page }) => {
+test('TA-082 FR-10: cancel, close and Escape discard changed name and import text', async ({ page }) => {
   await openDeck(page)
   for (const action of ['Atšaukti', 'Uždaryti', 'Escape']) {
     const dialog = await settings(page)
@@ -52,7 +52,7 @@ test('cancel, close and Escape discard changed name and import text', async ({ p
   await expect(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true })).toHaveValue('')
 })
 
-test('blank and overlong names cannot be saved', async ({ page }) => {
+test('TA-080 FR-10: blank and overlong names cannot be saved', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   for (const name of ['', 'ą'.repeat(101)]) {
@@ -65,7 +65,7 @@ test('blank and overlong names cannot be saved', async ({ page }) => {
   }
 })
 
-test('rename with unknown import opens the existing import result dialog', async ({ page }) => {
+test('TA-081 FR-10: rename with unknown import opens the existing import result dialog', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await dialog.getByLabel('Pavadinimas', { exact: true }).fill('Importo nustatymai')

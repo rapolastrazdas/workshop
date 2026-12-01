@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('result follows the mockup and corrected lines require an explicit button click', async ({ page }) => {
+test('TA-075 FR-09 L-07: result follows the mockup and corrected lines require an explicit button click', async ({ page }) => {
   const deck = { id: 501, name: 'Hues & Clues', card_count: 2, colors: ['R'], colors_known: true }
   let writes = 0
   await page.route('**/api/decks', (route) => {

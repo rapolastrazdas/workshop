@@ -18,6 +18,8 @@ def clear_search_state():
         state.clear()
 
 
+@pytest.mark.ta("TA-027", "TA-030", "TA-032")
+@pytest.mark.req("FR-18", "NFR-17")
 def test_search_loads_upstream_pages_on_demand_and_caches_for_a_day(client, monkeypatch):
     http, _ = client
     now = [0]
@@ -65,6 +67,8 @@ def test_search_loads_upstream_pages_on_demand_and_caches_for_a_day(client, monk
     (404, 200, {"cards": [], "total": 0, "more": False, "total_is_estimate": False}),
     (503, 503, "Kortų paieška laikinai neveikia. Bandykite vėliau."),
 ])
+@pytest.mark.ta("TA-033", "TA-034", "TA-035")
+@pytest.mark.req("FR-18", "MSG-39", "NFR-33", "MSG-26")
 def test_search_distinguishes_invalid_empty_and_unavailable(client, monkeypatch, upstream_status, api_status, expected):
     http, _ = client
 
@@ -79,6 +83,8 @@ def test_search_distinguishes_invalid_empty_and_unavailable(client, monkeypatch,
     assert (response.json() if api_status == 200 else response.json()["detail"]) == expected
 
 
+@pytest.mark.ta("TA-029", "TA-037")
+@pytest.mark.req("FR-18", "NFR-68", "MSG-40")
 def test_search_limit_is_per_ip_and_max_length_is_950(client, monkeypatch):
     http, _ = client
     now = [0]
