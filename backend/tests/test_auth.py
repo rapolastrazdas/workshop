@@ -1,5 +1,6 @@
 import time
 from collections import OrderedDict
+from datetime import datetime
 from types import SimpleNamespace
 
 import jwt
@@ -30,7 +31,7 @@ def expired_token(token):
 
 
 @pytest.mark.ta("TA-001", "TA-007")
-@pytest.mark.req("FR-01", "NFR-60")
+@pytest.mark.req("NI-01.4", "NI-01.5")
 def test_registration_signs_in_and_stores_only_hashes(client):
     http, factory = client
     response = register(http, " Player@Example.com ")
@@ -55,7 +56,7 @@ def test_registration_signs_in_and_stores_only_hashes(client):
 
 
 @pytest.mark.ta("TA-002", "TA-004")
-@pytest.mark.req("FR-01")
+@pytest.mark.req("NI-01.2")
 def test_all_field_errors_do_not_create_account(client):
     http, factory = client
     response = http.post("/api/auth/register", json={
@@ -69,7 +70,7 @@ def test_all_field_errors_do_not_create_account(client):
 
 
 @pytest.mark.ta("TA-003")
-@pytest.mark.req("FR-01")
+@pytest.mark.req("NI-01.2")
 def test_registration_password_length_is_9_to_128(client):
     http, _ = client
     assert register(http, password="12345678").status_code == 422
@@ -79,7 +80,7 @@ def test_registration_password_length_is_9_to_128(client):
 
 
 @pytest.mark.ta("TA-005")
-@pytest.mark.req("FR-01", "MSG-05")
+@pytest.mark.req("NI-01.3")
 def test_duplicate_email_case_insensitive(client):
     http, factory = client
     assert register(http).status_code == 201
@@ -90,8 +91,8 @@ def test_duplicate_email_case_insensitive(client):
         assert len(db.scalars(select(User)).all()) == 1
 
 
-@pytest.mark.ta("TA-010", "TA-011", "TA-012")
-@pytest.mark.req("FR-02", "NFR-64")
+@pytest.mark.ta("TA-010", "TA-012")
+@pytest.mark.req("NI-01.6", "NI-01.7")
 def test_login_uniform_failure(client):
     http, _ = client
     register(http)
@@ -104,6 +105,56 @@ def test_login_uniform_failure(client):
     result = http.post("/api/auth/login", json={"email": "PLAYER@example.com", "password": PASSWORD})
     assert result.status_code == 200
     assert http.get("/api/auth/me", headers=header(result.json()["access_token"])).status_code == 200
+
+
+@pytest.mark.ta("TA-008")
+@pytest.mark.req("FR-01")
+def test_password_whitespace_is_preserved(client):
+    http, _ = client
+    password = f" {PASSWORD} "
+    assert register(http, password=password).status_code == 201
+    assert http.post("/api/auth/login", json={"email": "player@example.com", "password": password}).status_code == 200
+    assert http.post("/api/auth/login", json={"email": "player@example.com", "password": PASSWORD}).status_code == 401
+
+
+@pytest.mark.ta("TA-011")
+@pytest.mark.req("FR-02")
+def test_login_normalizes_email_case_and_whitespace(client):
+    http, _ = client
+    assert register(http).status_code == 201
+    response = http.post("/api/auth/login", json={"email": " PLAYER@EXAMPLE.COM ", "password": PASSWORD})
+    assert response.status_code == 200
+    assert response.json()["user"]["email"] == "player@example.com"
+
+
+@pytest.mark.ta("TA-015")
+@pytest.mark.req("FR-02", "NFR-62")
+def test_login_token_at_seven_day_expiry_boundary(client, monkeypatch):
+    http, _ = client
+    assert register(http).status_code == 201
+    login = http.post("/api/auth/login", json={"email": "player@example.com", "password": PASSWORD})
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    claims = jwt.decode(token, signing_key, algorithms=["HS256"])
+    deadline = claims["iat"] + 7 * 24 * 60 * 60
+    assert claims["exp"] == deadline == login.json()["expires_at"]
+
+    for when, status in [(deadline - 60, 200), (deadline + 60, 401)]:
+        monkeypatch.setattr(jwt.api_jwt, "datetime", SimpleNamespace(
+            now=lambda tz: datetime.fromtimestamp(when, tz),
+        ))
+        assert http.get("/api/auth/me", headers=header(token)).status_code == status
+
+
+@pytest.mark.ta("TA-019")
+@pytest.mark.req("NFR-62")
+def test_session_rejects_token_signed_with_a_different_key(client):
+    http, _ = client
+    token = register(http).json()["access_token"]
+    claims = jwt.decode(token, signing_key, algorithms=["HS256"])
+    assert http.get("/api/auth/me", headers=header(token)).status_code == 200
+    other_signature = jwt.encode(claims, "test-only-different-signing-key".ljust(32), algorithm="HS256")
+    assert http.get("/api/auth/me", headers=header(other_signature)).status_code == 401
 
 
 @pytest.mark.ta("TA-019")
@@ -131,7 +182,7 @@ def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch
             assert result.status_code == 401
         blocked = http.post("/api/auth/login", json={"email": address, "password": password})
         assert blocked.status_code == 429
-        assert blocked.json()["detail"] == accounts.LOGIN_BLOCKED
+        assert blocked.json()["detail"] == "Per daug nesėkmingų bandymų. Bandykite po 1 minutės."
         now[0] += 60
         assert http.post("/api/auth/login", json={"email": address, "password": password}).status_code == unblocked
 
@@ -149,8 +200,8 @@ def test_legacy_logout_revokes_only_legacy_session(client):
     assert http.get("/api/decks", headers=header(account["access_token"])).status_code == 200
 
 
-@pytest.mark.ta("TA-015", "TA-018")
-@pytest.mark.req("NFR-62", "MSG-07")
+@pytest.mark.ta("TA-018")
+@pytest.mark.req("FR-04", "MSG-07")
 def test_expired_token_rejected(client):
     http, _ = client
     token = expired_token(register(http).json()["access_token"])
@@ -159,11 +210,16 @@ def test_expired_token_rejected(client):
         assert response.status_code == 401
         assert response.json()["detail"] == "Sesija baigėsi. Prisijunkite iš naujo."
     assert http.post("/api/auth/logout", headers=header(token)).status_code == 401
+    edit = http.post("/api/decks/1/cards", headers=header(token), json={
+        "oracle_id": "00000000-0000-0000-0000-000000000001", "list_name": "main", "action": "add",
+    })
+    assert edit.status_code == 401
+    assert edit.json()["detail"] == "Sesija baigėsi. Prisijunkite iš naujo."
 
 
-@pytest.mark.ta("TA-022")
-@pytest.mark.req("FR-05", "MSG-09")
 @pytest.mark.parametrize("password", ["wrong-password", "", "x" * 1025])
+@pytest.mark.ta("TA-022")
+@pytest.mark.req("NI-02.3")
 def test_account_wrong_password_preserves_all_data(client, password):
     http, factory = client
     account = register(http).json()
@@ -180,7 +236,7 @@ def test_account_wrong_password_preserves_all_data(client, password):
 
 
 @pytest.mark.ta("TA-023", "TA-025")
-@pytest.mark.req("FR-05", "NFR-05", "NFR-74", "NFR-62")
+@pytest.mark.req("NI-02.4", "NI-02.5", "NFR-62")
 def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     http, factory = client
     account = register(http).json()
@@ -216,17 +272,28 @@ def test_account_deletion_removes_decks_and_all_sessions_only_for_owner(client):
     assert register(http).status_code == 201
 
 
-@pytest.mark.ta("TA-024")
-@pytest.mark.req("NFR-65")
-@pytest.mark.parametrize("credential", ["missing", "forged", "expired"])
+@pytest.mark.parametrize("credential", [
+    pytest.param("missing", marks=[pytest.mark.ta("TA-024"), pytest.mark.req("NFR-65")]),
+    "forged",
+    pytest.param("expired", marks=[pytest.mark.ta("TA-026"), pytest.mark.req("FR-05", "MSG-07")]),
+])
 def test_account_deletion_requires_valid_session(client, credential):
     http, factory = client
     account = register(http).json()
+    with factory() as db:
+        deck = Deck(user_id=account["user"]["id"], name="Keep draft")
+        db.add(deck)
+        db.flush()
+        deck_id = deck.id
+        db.add(DeckCard(deck_id=deck_id, oracle_id="00000000-0000-0000-0000-000000000001", quantity=4))
+        db.commit()
     headers = {} if credential == "missing" else header(expired_token(account["access_token"]) if credential == "expired" else "fake")
     response = http.request("DELETE", "/api/auth/account", headers=headers, json={"password": PASSWORD})
     assert response.status_code == 401
     with factory() as db:
         assert db.get(User, account["user"]["id"]) is not None
+        assert db.get(Deck, deck_id).name == "Keep draft"
+        assert db.get(DeckCard, (deck_id, "00000000-0000-0000-0000-000000000001", "main")).quantity == 4
 
 
 @pytest.mark.ta("TA-092")

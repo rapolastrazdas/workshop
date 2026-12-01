@@ -76,7 +76,7 @@ def test_empty_account_gets_zero_decks(client):
 
 
 @pytest.mark.ta("TA-058", "TA-060")
-@pytest.mark.req("FR-06", "NFR-26", "NFR-63")
+@pytest.mark.req("NI-03.1", "NI-03.2", "NI-03.6")
 def test_only_owned_decks_with_main_card_quantities_and_colors(decks_data):
     http, _, headers, _, ids, catalog = decks_data
     response = http.get("/api/decks", headers=headers)
@@ -100,8 +100,8 @@ def test_only_owned_decks_with_main_card_quantities_and_colors(decks_data):
     assert "Private deck" not in response.text
 
 
-@pytest.mark.ta("TA-084", "TA-175")
-@pytest.mark.req("FR-12", "NFR-63", "MSG-13")
+@pytest.mark.ta("TA-084")
+@pytest.mark.req("FR-12", "NFR-63", "MSG-13", "NI-03.6")
 def test_own_deck_opens_and_other_users_deck_is_indistinguishable_from_missing(decks_data):
     http, _, headers, other_headers, ids, catalog = decks_data
     response = http.get(f"/api/decks/{ids[0]}", headers=headers)
