@@ -45,7 +45,7 @@ async function remove() {
   message.value = ''
   try {
     await api(`/decks/${props.deck.id}`, { method: 'DELETE', body: JSON.stringify({ name: name.value }) })
-    showNotice('Kaladė ištrinta.', '/mano-kalades')
+    showNotice(`Kaladė „${props.deck.name}“ ištrinta.`, '/mano-kalades')
     await router.replace({ name: 'decks' })
   } catch (error) {
     if (error instanceof ApiError && error.status === 422) {

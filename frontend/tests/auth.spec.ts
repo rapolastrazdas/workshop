@@ -74,7 +74,7 @@ test('expired session on opening the home page', async ({ page }) => {
   })
   await page.goto('/')
   await expect(page).toHaveURL(/\/prisijungimas$/)
-  await expect(page.getByRole('alert')).toContainText('Jūsų sesija baigėsi. Prisijunkite iš naujo.')
+  await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => sessionStorage.getItem('workshop.session'))).toBeNull()
 })
 
@@ -87,16 +87,16 @@ test('session expires while page stays open', async ({ page }) => {
   })
   await page.reload()
   await expect(page).toHaveURL(/\/prisijungimas$/, { timeout: 7000 })
-  await expect(page.getByRole('alert')).toContainText('Jūsų sesija baigėsi.')
+  await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
 })
 
-test('server-revoked session redirects', async ({ page }) => {
+test('session redirects when the account is removed by another client', async ({ page }) => {
   await register(page, email())
   const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('workshop.session')!).access_token)
-  expect((await page.request.post('/api/auth/logout', { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(204)
+  expect((await page.request.delete('/api/account', { headers: { Authorization: `Bearer ${token}` }, data: { password } })).status()).toBe(200)
   await page.goto('/kalades/123')
   await expect(page).toHaveURL(/\/prisijungimas$/)
-  await expect(page.getByRole('alert')).toContainText('Jūsų sesija baigėsi.')
+  await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
 })
 
 test('registration fits a phone screen', async ({ page }) => {

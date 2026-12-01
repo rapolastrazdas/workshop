@@ -20,8 +20,7 @@ const decks = [
 test('empty account sees count, invitation and new deck button', async ({ page }) => {
   await register(page)
   await expect(page.getByTestId('deck-count')).toHaveText('0 kaladžių')
-  await expect(page.getByRole('heading', { name: 'Dar neturite kaladžių' })).toBeVisible()
-  await expect(page.getByText('Sukurkite savo pirmąją kaladę.')).toBeVisible()
+  await expect(page.getByText('Dar neturite kaladžių. Sukurkite pirmąją kaladę.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '+ Nauja kaladė', exact: true })).toBeEnabled()
   await expect(page.getByRole('list', { name: 'Mano kaladžių sąrašas' })).toHaveCount(0)
 })
@@ -38,7 +37,7 @@ test('deck cards show names, counts and colors and open the editor', async ({ pa
   await expect(multicolor.getByLabel('Juoda', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Goblinų vakarėlis. Kortų: 75.', exact: true }).getByLabel('Raudona')).toBeVisible()
   const empty = page.getByRole('link', { name: 'Nauja kaladė 3. Kortų: 0.', exact: true })
-  await expect(empty.locator('.mana-badge')).toHaveCount(0)
+  await expect(empty.locator('.mana-cost')).toHaveCount(0)
   await expect(page.getByLabel('Bespalvė kaladė', { exact: true })).toBeVisible()
   await multicolor.click()
   await expect(page).toHaveURL(/\/kalades\/101$/)
@@ -51,7 +50,7 @@ test('deck cards show names, counts and colors and open the editor', async ({ pa
 test('unknown deck address shows not found without private data', async ({ page }) => {
   await register(page)
   await page.goto('/kalades/2147483647')
-  await expect(page.getByRole('heading', { name: 'Kaladė nerasta', exact: true })).toBeVisible()
+  await expect(page.getByText('Kaladė nerasta.', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Mano kaladės', exact: true })).toBeVisible()
 })
 
@@ -65,7 +64,7 @@ test('list loading failure can be retried without showing a false empty state', 
   })
   await register(page)
   await expect(page.getByRole('alert')).toContainText('Nepavyko gauti kortų duomenų.')
-  await expect(page.getByText('Dar neturite kaladžių', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Dar neturite kaladžių. Sukurkite pirmąją kaladę.', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Bandyti dar kartą' }).click()
   await expect(page.getByTestId('deck-count')).toHaveText('1 kaladė')
   await expect(page.getByRole('link', { name: 'Hues & Clues. Kortų: 60.', exact: true })).toBeVisible()

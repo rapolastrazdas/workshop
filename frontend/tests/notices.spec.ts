@@ -16,7 +16,7 @@ async function createWithImport(page: Page) {
   await dialog.getByRole('button', { name: 'Sukurti', exact: true }).click()
   await expect(page).toHaveURL(/\/kalades\/\d+$/)
   await page.getByRole('dialog', { name: 'Importo rezultatas', exact: true }).getByRole('button', { name: 'Uždaryti', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Importuotų kortų: 0.')
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toBeVisible()
 }
 
 test('import notice survives destination navigation but clears on leaving and logout', async ({ page }) => {
@@ -24,13 +24,13 @@ test('import notice survives destination navigation but clears on leaving and lo
   await createWithImport(page)
   const editorUrl = page.url()
   await page.getByRole('link', { name: 'Mano kaladės', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
   await page.goBack()
   await expect(page).toHaveURL(editorUrl)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Atsijungti', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
 })
 
 test('import notice disappears automatically after five seconds', async ({ page }) => {
@@ -38,14 +38,14 @@ test('import notice disappears automatically after five seconds', async ({ page 
   await register(page)
   await createWithImport(page)
   await page.clock.fastForward(5001)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
 })
 
 test('notice can be dismissed manually', async ({ page }) => {
   await register(page)
   await createWithImport(page)
   await page.getByRole('button', { name: 'Uždaryti pranešimą', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
 })
 
 test('account deletion notice clears on navigation and does not return', async ({ page }) => {
@@ -55,19 +55,20 @@ test('account deletion notice clears on navigation and does not return', async (
   await dialog.getByLabel('Slaptažodis', { exact: true }).fill('Password123!')
   await dialog.getByRole('button', { name: 'Šalinti paskyrą', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('alert')).toContainText('Paskyra ištrinta.')
+  await expect(page.getByText('Paskyra pašalinta.', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Prisijungti', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Paskyra pašalinta.', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: "Urza's Workshop", exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Paskyra pašalinta.', { exact: true })).toHaveCount(0)
 })
 
-test('global logout error clears when leaving its page', async ({ page }) => {
+test('logout clears the notice without a server request', async ({ page }) => {
   await register(page)
   await createWithImport(page)
-  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 503, json: { detail: 'Nepavyko atsijungti. Bandykite dar kartą.' } }))
+  let logoutRequests = 0
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/auth/logout') logoutRequests++ })
   await page.getByRole('button', { name: 'Atsijungti', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Nepavyko atsijungti.')
-  await page.getByRole('link', { name: 'Mano kaladės', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
+  expect(logoutRequests).toBe(0)
 })

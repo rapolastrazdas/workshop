@@ -7,11 +7,18 @@ test('result follows the mockup and corrected lines require an explicit button c
     if (route.request().method() !== 'POST') return route.continue()
     writes++
     return route.fulfill({ status: 201, json: { deck, import_result: {
-      imported: 2, skipped_main: 0,
+      imported: 2, moved_to_maybeboard: 0, main_card_limit: 500,
       unrecognized_lines: [{ text: '1 Sol Rign (C21) 263', list_name: 'main' }],
     } } })
   })
   await page.route('**/api/decks/501', (route) => {
+    if (route.request().method() === 'PATCH') {
+      writes++
+      expect(route.request().postDataJSON()).toEqual({ card_list: '1 Sol Ring (C21) 263' })
+      return route.fulfill({ json: { deck: { ...deck, card_count: 3 }, import_result: {
+        imported: 1, unrecognized_lines: [], moved_to_maybeboard: 0, main_card_limit: 500,
+      } } })
+    }
     const cards = [
       { oracle_id: 'bolt', list_name: 'main', quantity: 2, name: 'Lightning Bolt', mana_cost: '{R}', mana_value: 1, is_land: false },
     ]
@@ -19,13 +26,6 @@ test('result follows the mockup and corrected lines require an explicit button c
       cards.push({ oracle_id: 'ring', list_name: 'main', quantity: 1, name: 'Sol Ring', mana_cost: '{1}', mana_value: 1, is_land: false })
     }
     return route.fulfill({ json: { ...deck, card_count: writes === 2 ? 3 : 2, cards } })
-  })
-  await page.route('**/api/decks/501/import', (route) => {
-    writes++
-    expect(route.request().postDataJSON()).toEqual({ card_list: '1 Sol Ring (C21) 263' })
-    return route.fulfill({ json: { deck: { ...deck, card_count: 3 }, import_result: {
-      imported: 1, unrecognized_lines: [], skipped_main: 0,
-    } } })
   })
   await page.goto('/registracija')
   await page.getByLabel('El. paštas', { exact: true }).fill(`ni05-${Date.now()}@example.com`)
