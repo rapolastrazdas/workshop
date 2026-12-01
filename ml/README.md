@@ -93,9 +93,19 @@ Actions → training-data → Run workflow):
    GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
 4. išsaugo rezultatus šakoje `ml-data`, o santrauką – paleidimo „Summary“.
 
-LLM žingsniai baigia darbą tarp užklausų paketų, kai nuo paleidimo pradžios praeina
-`LLM_MINUTES` (230 min.; aplinkos kintamasis `TRAINING_DATA_DEADLINE`), kad likę žingsniai
-ir išsaugojimas spėtų iki darbo laiko limito; kitas paleidimas tęsia nuo ten, kur baigta.
+LLM žingsniai baigia darbą tarp užklausų paketų: `label` – po `LABEL_MINUTES` (150 min.,
+`LABEL_DEADLINE`), `confirm` – po `LLM_MINUTES` (230 min., `TRAINING_DATA_DEADLINE`) nuo
+paleidimo pradžios. Taip kiekviename paleidime atsiranda tripletų, o likę žingsniai ir
+išsaugojimas spėja iki darbo laiko limito; kitas paleidimas tęsia nuo ten, kur baigta.
+
+Teikėjų klaidos: 401/403/404 (raktas, prieiga, modelis) sustabdo paleidimą su aiškiu pranešimu;
+400/413/422 (pvz., „Groq“ `json_validate_failed`) – paketas kartojamas kaip netinkamas atsakymas;
+429, 5xx ir tinklo klaidos – teikėjas išjungiamas iki paleidimo pabaigos ir naudojamas kitas.
+
+Žurnale – kiekviena LLM užklausa (teikėjas, trukmė, žetonai, dienos sunaudojimas) ir kiekvieno
+paketo eiga. Paleidimo „Summary“ (`python -m training_data report`) – apdorotos poros, tripletai,
+tempas ir likęs laikas (istorija `work/progress.jsonl`), LLM sunaudojimas, ryšių rūšys,
+dažniausios atmetimo priežastys, peržiūros ir modelio būsena.
 Kiekvieno treniravimo modelis ir vertinimas 14 dienų saugomi paleidimo artefakte
 `modelis-N`, net jei modelis nepralenkė bazinio ir į Releases neįkeltas.
 
