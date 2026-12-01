@@ -44,7 +44,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Slaptažodis saugomas tik maišos reikšme (argon2 priešdėlis `$argon2`), atviro teksto
 #   niekur nėra (ir žurnaluose)
 # @pytest.mark.ta("TA-007")
-# @pytest.mark.req("FR-01", "NFR-76")
+# @pytest.mark.req("FR-01", "NFR-60")
 
 # TA-008 · TS-01 · I · planuojamas
 # Įvestis: Slaptažodis su tarpais pradžioje ir pabaigoje

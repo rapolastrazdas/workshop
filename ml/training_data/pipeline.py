@@ -354,7 +354,7 @@ def status() -> dict:
     return result
 
 
-# --- 7. Duomenų patikra (NI-24 6–7, NFR-13, NFR-41) ------------------------------------------
+# --- 7. Duomenų patikra (NI-24 6–7, NFR-13) ------------------------------------------
 
 STATE_KEYS = {"card_id", "state_id", "text"}
 

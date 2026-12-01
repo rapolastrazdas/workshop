@@ -8,7 +8,7 @@
 // Įvestis: Naudotojas su 3 kaladėmis (viena su svarstomomis kitų spalvų kortomis)
 // Laukiama: Kaladžių skaičius 3; kiekvienoje kortelėje pavadinimas, spalvos (tik pagal pagrindines
 //   kortas, manos simboliais), pagrindinių kortų skaičius
-// test('TA-058 FR-06 NFR-28: …')
+// test('TA-058 FR-06 NFR-26: …')
 
 // TA-059 · TS-09 · E · planuojamas
 // Įvestis: Naudotojas be kaladžių

@@ -1,7 +1,7 @@
 """Import the Scryfall Oracle Cards dump into a versioned Qdrant collection (FR-31, FR-32).
 
 When MODEL_VERSION is set, every card state is also stored with its vector in a separate
-collection (FR-33, FR-34, NI-25.5); a new model version rebuilds all state vectors (NFR-69).
+collection (FR-33, FR-34, NI-25.5); a new model version rebuilds all state vectors (NFR-54).
 """
 
 import argparse
@@ -276,7 +276,7 @@ def sync_states(db: httpx.Client, cards_alias: str, states_alias: str, encoder: 
 
     With the same model version only new or changed cards are encoded (NI-23.4); a new
     version encodes every state into a new collection and then switches the alias, so the
-    old vectors stay searchable until the rebuild has finished (NFR-69).
+    old vectors stay searchable until the rebuild has finished (NFR-54).
     """
     names = vector.aliases(db)
     cards = names.get(cards_alias)

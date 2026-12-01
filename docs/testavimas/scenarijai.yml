@@ -415,7 +415,7 @@ atvejai:
   reikalavimai:
   - NI-01.4
   - FR-01
-  - NFR-76
+  - NFR-60
   budas:
   - I
   failai:
@@ -439,7 +439,7 @@ atvejai:
   ivestis: Lentelių schemos patikra
   laukiama: Naudotojo duomenys – tik el. paštas ir maišos reikšmė; jokioje lentelėje nėra IP adreso stulpelio
   reikalavimai:
-  - NFR-75
+  - NFR-59
   budas:
   - I
   failai:
@@ -481,7 +481,7 @@ atvejai:
   reikalavimai:
   - NI-01.7
   - FR-02
-  - NFR-80
+  - NFR-64
   - MSG-06
   - UI-32
   budas:
@@ -499,7 +499,7 @@ atvejai:
   laukiama: 6-as atmetamas su MSG-36; po minutės prisijungiama
   reikalavimai:
   - FR-02
-  - NFR-83
+  - NFR-67
   - MSG-36
   budas:
   - I
@@ -512,7 +512,7 @@ atvejai:
   ivestis: 5 nesėkmingi bandymai su neužregistruotu adresu
   laukiama: Atsakymas toks pat kaip TA-013 (neatskleidžiama, ar adresas užregistruotas)
   reikalavimai:
-  - NFR-83
+  - NFR-67
   budas:
   - I
   failai:
@@ -525,7 +525,7 @@ atvejai:
   laukiama: Pirmu atveju galioja, antru – 401
   reikalavimai:
   - FR-02
-  - NFR-78
+  - NFR-62
   budas:
   - I
   failai:
@@ -582,7 +582,7 @@ atvejai:
   ivestis: Žetonas su pakeistu parašu
   laukiama: '401'
   reikalavimai:
-  - NFR-78
+  - NFR-62
   budas:
   - I
   failai:
@@ -644,7 +644,7 @@ atvejai:
   - NI-02.5
   - FR-05
   - NFR-05
-  - NFR-91
+  - NFR-74
   - MSG-11
   budas:
   - I
@@ -660,7 +660,7 @@ atvejai:
   ivestis: Šalinimas be žetono
   laukiama: 401, nieko nepašalinta
   reikalavimai:
-  - NFR-81
+  - NFR-65
   budas:
   - I
   failai:
@@ -672,7 +672,7 @@ atvejai:
   ivestis: Paskyra pašalinta viename įrenginyje, kitame naudojamas senas žetonas
   laukiama: '401'
   reikalavimai:
-  - NFR-78
+  - NFR-62
   budas:
   - I
   failai:
@@ -819,7 +819,7 @@ atvejai:
   laukiama: Grąžinamas talpyklos rezultatas / MSG-26
   reikalavimai:
   - NI-13.6
-  - NFR-43
+  - NFR-33
   - MSG-26
   budas:
   - I
@@ -832,7 +832,7 @@ atvejai:
   ivestis: „Scryfall“ nepasiekiamas, naudotojas keičia kaladę ir ieško semantiškai
   laukiama: Abu veiksmai pavyksta
   reikalavimai:
-  - NFR-43
+  - NFR-33
   budas:
   - I
   failai:
@@ -844,7 +844,7 @@ atvejai:
   ivestis: 31 paieška per minutę iš vieno IP visais režimais kartu
   laukiama: 31-a gauna 429 ir MSG-40; riba imama iš konfigūracijos
   reikalavimai:
-  - NFR-85
+  - NFR-68
   - MSG-40
   budas:
   - I
@@ -857,7 +857,9 @@ atvejai:
   ivestis: Svečias (be žetono) ieško visais trimis režimais
   laukiama: Visi režimai veikia
   reikalavimai:
-  - NFR-65
+  - FR-18
+  - FR-19
+  - FR-20
   budas:
   - E
   failai:
@@ -870,7 +872,7 @@ atvejai:
   laukiama: Koduotuvas iškviečiamas lygiai vieną kartą (tik užklausai), kortų vektoriai neperskaičiuojami
   reikalavimai:
   - FR-19
-  - NFR-49
+  - NFR-39
   budas:
   - I
   failai:
@@ -893,7 +895,7 @@ atvejai:
   laukiama: Grąžinamos tik būsenos virš slenksčio; pakeitus slenkstį keičiasi rezultatų skaičius
   reikalavimai:
   - FR-19
-  - NFR-71
+  - NFR-56
   budas:
   - V
   failai:
@@ -1046,7 +1048,7 @@ atvejai:
   - NI-11.6
   - NFR-17
   - NFR-20
-  - NFR-87
+  - NFR-70
   - NI-23.6
   budas:
   - I
@@ -1091,7 +1093,7 @@ atvejai:
   laukiama: Kaladės veiksmų nėra, „Rasti panašias“ yra
   reikalavimai:
   - UI-08
-  - NFR-65
+  - FR-21
   budas:
   - E
   failai:
@@ -1119,7 +1121,7 @@ atvejai:
   - NI-03.1
   - NI-03.2
   - FR-06
-  - NFR-28
+  - NFR-26
   budas:
   - I
   - E
@@ -1152,7 +1154,7 @@ atvejai:
   reikalavimai:
   - NI-03.6
   - FR-06
-  - NFR-79
+  - NFR-63
   budas:
   - I
   failai:
@@ -1355,7 +1357,7 @@ atvejai:
   reikalavimai:
   - NI-05.8
   - FR-09
-  - NFR-53
+  - NFR-43
   - MSG-17
   budas:
   - I
@@ -1398,7 +1400,7 @@ atvejai:
   ivestis: „Moxfield“ ir „Archidekt“ eksporto tekstai
   laukiama: Atpažintos visos kortos
   reikalavimai:
-  - NFR-66
+  - FR-08
   budas:
   - I
   failai:
@@ -1486,7 +1488,7 @@ atvejai:
   - NI-08.3
   - NI-08.4
   - FR-12
-  - NFR-29
+  - NFR-27
   - UI-01
   budas:
   - I
@@ -1503,7 +1505,7 @@ atvejai:
   reikalavimai:
   - NI-03.6
   - FR-12
-  - NFR-79
+  - NFR-63
   - MSG-13
   budas:
   - I
@@ -1549,7 +1551,7 @@ atvejai:
   reikalavimai:
   - NI-09.5
   - FR-13
-  - NFR-53
+  - NFR-43
   - MSG-20
   budas:
   - I
@@ -1607,7 +1609,7 @@ atvejai:
   reikalavimai:
   - NI-09.6
   - FR-16
-  - NFR-39
+  - NFR-31
   - MSG-21
   budas:
   - E
@@ -1620,7 +1622,7 @@ atvejai:
   ivestis: Įrašymo metu įvyksta DB klaida (sukelta testu)
   laukiama: DB nėra dalinio pakeitimo (transakcija atšaukta)
   reikalavimai:
-  - NFR-39
+  - NFR-31
   - NFR-04
   budas:
   - I
@@ -1636,7 +1638,7 @@ atvejai:
   - NI-08.3
   - FR-12
   - FR-29
-  - NFR-27
+  - NFR-25
   budas:
   - I
   - E
@@ -1650,7 +1652,7 @@ atvejai:
   laukiama: Vaizduojamos „Scryfall“ manos simbolių paveikslėliais
   reikalavimai:
   - NI-08.3
-  - NFR-28
+  - NFR-26
   - UI-02
   - UI-17
   budas:
@@ -1841,7 +1843,7 @@ atvejai:
   ivestis: Visi paaiškinimų tekstai
   laukiama: 'Nėra statistinių terminų (draudžiamų žodžių sąrašas: „tikimybė“, „panašumas“, „koreliacija“, „%“, dešimtainiai skaičiai)'
   reikalavimai:
-  - NFR-64
+  - NFR-52
   - UI-03
   budas:
   - V
@@ -1867,7 +1869,7 @@ atvejai:
   reikalavimai:
   - FR-21
   - FR-22
-  - NFR-51
+  - NFR-41
   budas:
   - I
   failai:
@@ -1948,7 +1950,7 @@ atvejai:
   laukiama: Kaladė nepakito (palyginamas `GET` prieš ir po); paspaudus pridėta 1 kopija, išsaugota, likusios rekomendacijos perskaičiuotos; atmetimo mygtuko nėra
   reikalavimai:
   - FR-27
-  - NFR-92
+  - NFR-75
   budas:
   - I
   - E
@@ -2071,7 +2073,7 @@ atvejai:
   ivestis: Paieška atlikta
   laukiama: Atmintyje laikomas kaladės grafas nepakito
   reikalavimai:
-  - NFR-51
+  - NFR-41
   budas:
   - I
   failai:
@@ -2095,8 +2097,7 @@ atvejai:
   laukiama: Paverčiamas nekryptiniu be manos ir savęs briaunų; k imamas iš konfigūracijos (numatytasis 3)
   reikalavimai:
   - FR-28
-  - NFR-33
-  - NFR-71
+  - NFR-56
   budas:
   - V
   failai:
@@ -2140,7 +2141,7 @@ atvejai:
   ivestis: Korta, nepriklausanti jokiai 3 klikai
   laukiama: Siūloma išimti su pagrindimu „Nepriklauso jokiam sinergijų potinkliui.“
   reikalavimai:
-  - NFR-38
+  - FR-28
   budas:
   - V
   failai:
@@ -2181,7 +2182,7 @@ atvejai:
   laukiama: Ryšys A → B sudaromas tik antru atveju
   reikalavimai:
   - FR-22
-  - NFR-32
+  - NFR-30
   budas:
   - V
   failai:
@@ -2227,7 +2228,7 @@ atvejai:
   ivestis: Ta pati kaladė, kortų tvarka sumaišyta, skaičiuojama 2 kartus
   laukiama: Grafai identiški
   reikalavimai:
-  - NFR-30
+  - NFR-28
   budas:
   - V
   failai:
@@ -2238,7 +2239,7 @@ atvejai:
   ivestis: Kortai reikia 2 būsenų, kaladėje patenkinama tik viena
   laukiama: Korta laikoma įgalinama
   reikalavimai:
-  - NFR-37
+  - FR-22
   budas:
   - V
   failai:
@@ -2249,7 +2250,7 @@ atvejai:
   ivestis: „Mulch“
   laukiama: Laikoma savarankiška, kaladės sudėtis nevertinama
   reikalavimai:
-  - NFR-34
+  - FR-34
   budas:
   - V
   failai:
@@ -2260,7 +2261,7 @@ atvejai:
   ivestis: Du `GET /synergy` iš eilės; po to kortos pridėjimas ir `GET`
   laukiama: Antras kartas grafo nesudaro iš naujo (skaitiklis); po pakeitimo – sudaro
   reikalavimai:
-  - NFR-51
+  - NFR-41
   budas:
   - I
   failai:
@@ -2311,7 +2312,7 @@ atvejai:
   ivestis: Tuščia kolekcija, pirmas paleidimas
   laukiama: Įkeltos visos fiktūros kortos su vektoriais
   reikalavimai:
-  - NFR-61
+  - NFR-51
   - NI-23.1
   budas:
   - V
@@ -2325,7 +2326,7 @@ atvejai:
   laukiama: Atsisiunčiama / praleidžiama
   reikalavimai:
   - FR-32
-  - NFR-40
+  - NFR-32
   - NI-23.2
   budas:
   - I
@@ -2349,7 +2350,7 @@ atvejai:
   laukiama: Atnaujinimas paleidžiamas nelaukiant
   reikalavimai:
   - FR-32
-  - NFR-68
+  - NFR-53
   - NI-23.2
   budas:
   - I
@@ -2390,7 +2391,7 @@ atvejai:
   reikalavimai:
   - NI-23.2
   - NI-23.5
-  - NFR-44
+  - NFR-34
   - NFR-14
   budas:
   - I
@@ -2416,7 +2417,7 @@ atvejai:
   reikalavimai:
   - FR-34
   - NFR-06
-  - NFR-49
+  - NFR-39
   budas:
   - I
   failai:
@@ -2438,7 +2439,7 @@ atvejai:
   ivestis: Pakeičiama modelio versija; nepakitusios kortos
   laukiama: Naujai versijai perskaičiuojami visų kortų vektoriai; tos pačios versijos nepakitusioms kortoms vektoriai panaudojami pakartotinai
   reikalavimai:
-  - NFR-69
+  - NFR-54
   - NI-23.4
   budas:
   - I
@@ -2474,7 +2475,7 @@ atvejai:
   laukiama: Poraštėje „Wizards of the Coast“ gerbėjų turinio pranešimas ir „Scryfall“ šaltinis
   reikalavimai:
   - UI-13
-  - NFR-86
+  - NFR-69
   budas:
   - E
   failai:
@@ -2684,7 +2685,7 @@ atvejai:
   ivestis: Visi `app.routes` maršrutai be žetono
   laukiama: Visi, išskyrus `/api/auth/register`, `/api/auth/login`, `/api/cards/*`, `/api/health`, grąžina 401
   reikalavimai:
-  - NFR-78
+  - NFR-62
   - NFR-08
   budas:
   - I
@@ -2696,7 +2697,7 @@ atvejai:
   ivestis: Visi kaladės maršrutai su kito naudotojo žetonu
   laukiama: 404 ir MSG-13, toks pat kaip neegzistuojančiai kaladei; DB nepakito
   reikalavimai:
-  - NFR-79
+  - NFR-63
   - MSG-13
   budas:
   - I
@@ -2709,7 +2710,7 @@ atvejai:
   laukiama: '422; DB būsena nepakito (palyginama prieš ir po). E2E: serveriui grąžinus nenumatytą 500 klaidą, rodomas MSG-35'
   reikalavimai:
   - NFR-16
-  - NFR-45
+  - NFR-35
   - MSG-35
   budas:
   - I
@@ -2722,31 +2723,20 @@ atvejai:
   ivestis: Registracija, prisijungimas ir paieška su žurnalų gaudymu (`caplog`)
   laukiama: Žurnaluose ir DB nėra kliento IP adreso ir slaptažodžio
   reikalavimai:
-  - NFR-75
-  - NFR-76
+  - NFR-59
+  - NFR-60
   budas:
   - I
   failai:
   - backend/tests/integration/test_security_matrix.py
-  busena: planuojamas
-- id: TA-178
-  ts: TS-24
-  ivestis: Prisijungimo puslapis
-  laukiama: Nėra nuorodų „Pamiršote slaptažodį?“ ir slaptažodžio keitimo
-  reikalavimai:
-  - NFR-84
-  budas:
-  - E
-  failai:
-  - frontend/tests/ui/privacy.spec.ts
   busena: planuojamas
 - id: TA-179
   ts: TS-24
   ivestis: Visų E2E testų tinklo užklausos
   laukiama: Kreipiamasi tik į sistemos serverį ir „Scryfall“ paveikslėlių serverį; jokių analitikos ar sekimo skriptų
   reikalavimai:
-  - NFR-93
-  - NFR-75
+  - NFR-76
+  - NFR-59
   budas:
   - E
   failai:
@@ -2758,8 +2748,8 @@ atvejai:
   laukiama: HTTP nukreipia į HTTPS; sertifikatas galioja ir išduotas „Let's Encrypt“; domenas atsako
   reikalavimai:
   - NFR-15
-  - NFR-58
-  - NFR-77
+  - NFR-48
+  - NFR-61
   budas:
   - D
   failai:
@@ -2783,7 +2773,7 @@ atvejai:
   ivestis: 20 semantinių ir 20 panašių kortų paieškų su tikru modeliu procesoriumi
   laukiama: p95 ≤ 3 s
   reikalavimai:
-  - NFR-48
+  - NFR-38
   budas:
   - P
   failai:
@@ -2795,8 +2785,8 @@ atvejai:
   ivestis: '500 kortų kaladė: `GET /synergy`, pridėjimo ir šalinimo rekomendacijos, potinkliai (talpykla tuščia)'
   laukiama: Kiekviena ≤ 5 s
   reikalavimai:
-  - NFR-52
-  - NFR-53
+  - NFR-42
+  - NFR-43
   budas:
   - P
   failai:
@@ -2808,7 +2798,7 @@ atvejai:
   ivestis: Kol skaičiuojamas 500 kortų grafas, siunčiamos `/api/health` užklausos
   laukiama: Atsakymas < 200 ms (grafas neblokuoja)
   reikalavimai:
-  - NFR-50
+  - NFR-40
   budas:
   - P
   failai:
@@ -2820,7 +2810,7 @@ atvejai:
   ivestis: TA-182–TA-184 kartojami konteineryje su `--cpus=2 --memory=12g`
   laukiama: Ribos išlaikomos
   reikalavimai:
-  - NFR-54
+  - NFR-44
   budas:
   - P
   failai:
@@ -2833,8 +2823,8 @@ atvejai:
   laukiama: 'Atskiri „Caddy“ / naudotojo sąsajos, serverio, kortų atnaujinimo, „PostgreSQL“ ir „Qdrant“ konteineriai; visiems `restart: unless-stopped` arba `always`; atnaujinimas – atskiras konteineris'
   reikalavimai:
   - NFR-01
-  - NFR-47
-  - NFR-55
+  - NFR-37
+  - NFR-45
   budas:
   - K
   failai:
@@ -2858,7 +2848,7 @@ atvejai:
   laukiama: Abu atvaizdai sukuriami
   reikalavimai:
   - NFR-02
-  - NFR-72
+  - NFR-57
   budas:
   - K
   failai:
@@ -2891,11 +2881,11 @@ atvejai:
   busena: planuojamas
 - id: TA-191
   ts: TS-26
-  ivestis: Kiekvienas NFR-71 parametras pakeičiamas aplinkos kintamuoju
+  ivestis: Kiekvienas NFR-56 parametras pakeičiamas aplinkos kintamuoju
   laukiama: Pasikeičia elgsena (pvz., `MAIN_CARD_LIMIT=10` → 11-a korta atmetama)
   reikalavimai:
-  - NFR-71
-  - NFR-53
+  - NFR-56
+  - NFR-43
   budas:
   - K
   failai:
@@ -2906,8 +2896,8 @@ atvejai:
   ivestis: Modelio atsisiuntimas pagal išleidimo žymą (adresas pakeistas fiktyviu)
   laukiama: Atsisiunčiamas žymos failas; įrašyta versija lygi žymai
   reikalavimai:
-  - NFR-56
-  - NFR-69
+  - NFR-46
+  - NFR-54
   budas:
   - K
   failai:
@@ -2918,7 +2908,7 @@ atvejai:
   ivestis: Atsarginių kopijų skriptas laikiname kataloge, 9 paleidimai
   laukiama: Lieka 7 naujausios kopijos
   reikalavimai:
-  - NFR-46
+  - NFR-36
   budas:
   - V
   failai:
@@ -2929,25 +2919,12 @@ atvejai:
   ivestis: 'Švari repozitorijos kopija: `docker compose up --wait`'
   laukiama: Visi konteineriai sveiki; migracijos sukuria tuščias reliacines lenteles
   reikalavimai:
-  - NFR-56
-  - NFR-62
+  - NFR-46
   budas:
   - E
   failai:
   - .github/workflows/e2e.yml
   busena: planuojamas
-- id: TA-195
-  ts: TS-26
-  ivestis: Kas valandą `GET https://<domenas>/api/health`
-  laukiama: 200; nepavykus – nepavykęs Actions paleidimas ir el. laiškas komandai
-  reikalavimai:
-  - NFR-42
-  budas:
-  - D
-  failai:
-  - .github/workflows/uptime.yml
-  busena: kitur
-  pastaba: 'po diegimo: deploy.yml smoke / uptime.yml'
 - id: TA-196
   ts: TS-27
   ivestis: „Commander Spellbook“ eksporto fiktūra su begalinėmis ir kitomis kombinacijomis; nutrauktas atsisiuntimas
@@ -3002,7 +2979,7 @@ atvejai:
   reikalavimai:
   - NI-24.3
   - NFR-18
-  - NFR-90
+  - NFR-73
   budas:
   - V
   failai:
@@ -3025,7 +3002,6 @@ atvejai:
   laukiama: Be įrodymų rinkinys nepažymimas `administrator_reviewed`; imtis proporcinga sąveikų rūšims
   reikalavimai:
   - NI-24.5
-  - NFR-41
   budas:
   - V
   pastaba: peržiūros turinys tikrinamas rankiniu būdu
@@ -3082,7 +3058,7 @@ atvejai:
   ivestis: Užklausos į LLM turinys
   laukiama: Siunčiami tik vieši kortų tekstai, jokių naudotojų duomenų
   reikalavimai:
-  - NFR-82
+  - NFR-66
   budas:
   - V
   failai:
@@ -3093,7 +3069,7 @@ atvejai:
   ivestis: Naujas LLM teikėjas pridedamas per konfigūraciją
   laukiama: Kodas nekeičiamas; teikėjas naudojamas
   reikalavimai:
-  - NFR-73
+  - NFR-58
   budas:
   - V
   failai:
@@ -3139,7 +3115,7 @@ atvejai:
   laukiama: recall@k skaičiuojamas teisingai; suderintas laikomas geresniu tik jei griežtai geresnis ir kombinacijose, ir rankinėse porose
   reikalavimai:
   - NI-25.2
-  - NFR-31
+  - NFR-29
   budas:
   - V
   failai:
@@ -3162,7 +3138,7 @@ atvejai:
   laukiama: Teigiamos poros prieš sunkius ir tiek pat atsitiktinių nepanašių; slenkstis maksimizuoja F1
   reikalavimai:
   - NI-25.3
-  - NFR-32
+  - NFR-30
   budas:
   - V
   failai:
@@ -3174,7 +3150,7 @@ atvejai:
   laukiama: Yra recall@10 kombinacijoms, rankinėms poroms, pagal sąveikų rūšis ir slenkstis
   reikalavimai:
   - NI-25.4
-  - NFR-70
+  - NFR-55
   budas:
   - V
   failai:
@@ -3186,8 +3162,8 @@ atvejai:
   laukiama: Versija įrašoma modelyje ir archyve
   reikalavimai:
   - NI-25.7
-  - NFR-56
-  - NFR-69
+  - NFR-46
+  - NFR-54
   budas:
   - V
   failai:
@@ -3196,11 +3172,11 @@ atvejai:
 - id: TA-218
   ts: TS-28
   ivestis: Būsenų vektoriai „Qdrant“ su kortos ID ir spalvomis; paieškoje koduojama tik užklausa
-  laukiama: '**Neįgyvendinta** (laukia serverio `CardEncoder`); atsekamumo lentelėje „neįgyvendinta“'
+  laukiama: 'Kiekvienos būsenos vektorius įrašomas į „Qdrant“ su kortos ID ir spalvomis; paieškoje koduojama tik užklausa; be modelio versijos koduotuvas nekuriamas'
   reikalavimai:
   - NI-25.5
   - NI-25.6
-  - NFR-49
+  - NFR-39
   budas:
   - I
   failai:
