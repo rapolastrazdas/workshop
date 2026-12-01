@@ -23,7 +23,7 @@ async function openDelete(page: Page) {
   return page.getByRole('dialog', { name: 'Ištrinti kaladę?', exact: true })
 }
 
-test('exact name is required and successful deletion returns to the updated list', async ({ page }) => {
+test('TA-101 FR-11 MSG-24: exact name is required and successful deletion returns to the updated list', async ({ page }) => {
   await openDeck(page)
   const oldUrl = page.url()
   let writes = 0
@@ -53,7 +53,7 @@ test('exact name is required and successful deletion returns to the updated list
   await expect(page.getByText('Kaladė nerasta.', { exact: true })).toBeVisible()
 })
 
-test('cancel, close and Escape preserve the deck and unsaved settings', async ({ page }) => {
+test('TA-103 L-09: cancel, close and Escape preserve the deck and unsaved settings', async ({ page }) => {
   await openDeck(page)
   await page.getByRole('button', { name: 'Nustatymai', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Kaladės nustatymai', exact: true })

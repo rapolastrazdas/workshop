@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('imports real catalog cards and shows the saved groups after reloading', async ({ page, request }) => {
+test('TA-083 FR-12 NFR-27: imports real catalog cards and shows the saved groups after reloading', async ({ page, request }) => {
   const password = randomUUID()
   const registration = await request.post('/api/auth/register', { data: {
     email: `ni08-${randomUUID()}@example.com`, password, password_confirmation: password,

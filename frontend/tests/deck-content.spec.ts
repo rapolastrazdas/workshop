@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
 })
 
-test('shows the empty invitation and refreshes the grouped lists after importing', async ({ page }) => {
+test('TA-083 TA-085 FR-12 MSG-19: shows the empty invitation and refreshes the grouped lists after importing', async ({ page }) => {
   let imported = false
   const updated = { ...summary, card_count: 7, colors: ['W', 'R'] }
   await page.route('**/api/decks/8', route => {

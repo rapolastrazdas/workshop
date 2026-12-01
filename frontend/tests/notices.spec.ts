@@ -19,7 +19,7 @@ async function createWithImport(page: Page) {
   await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toBeVisible()
 }
 
-test('import notice survives destination navigation but clears on leaving and logout', async ({ page }) => {
+test('TA-076 MSG-18: import notice survives destination navigation but clears on leaving and logout', async ({ page }) => {
   await register(page)
   await createWithImport(page)
   const editorUrl = page.url()
@@ -33,7 +33,7 @@ test('import notice survives destination navigation but clears on leaving and lo
   await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
 })
 
-test('import notice disappears automatically after five seconds', async ({ page }) => {
+test('TA-166 UI-33: import notice disappears automatically after five seconds', async ({ page }) => {
   await page.clock.install()
   await register(page)
   await createWithImport(page)
@@ -41,14 +41,14 @@ test('import notice disappears automatically after five seconds', async ({ page 
   await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
 })
 
-test('notice can be dismissed manually', async ({ page }) => {
+test('TA-166 UI-33: notice can be dismissed manually', async ({ page }) => {
   await register(page)
   await createWithImport(page)
   await page.getByRole('button', { name: 'Uždaryti pranešimą', exact: true }).click()
   await expect(page.getByText('Importuotų kortų: 0.', { exact: true })).toHaveCount(0)
 })
 
-test('account deletion notice clears on navigation and does not return', async ({ page }) => {
+test('TA-023 MSG-11: account deletion notice clears on navigation and does not return', async ({ page }) => {
   await register(page)
   await page.getByRole('button', { name: 'Šalinti paskyrą', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Šalinti paskyrą?' })
