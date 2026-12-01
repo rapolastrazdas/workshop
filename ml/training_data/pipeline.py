@@ -14,6 +14,7 @@ LINKS, REJECTED = W / "links.jsonl", W / "rejected.jsonl"
 CANDIDATES, TRIPLETS = W / "candidates.jsonl", W / "triplets.jsonl"
 REVIEW, DECISIONS = W / "review.csv", W / "review_decisions.json"
 MANUAL_RESOLVED = W / "manual_pairs.jsonl"
+COMBOS = W / "combos.jsonl"   # kombinacijų aprašymai (Spellbook) LLM užklausai
 
 
 def short_id(*parts: str) -> str:
@@ -135,9 +136,41 @@ def _batches(rows: list, size: int = config.PAIRS_PER_REQUEST):
         yield rows[start:start + size]
 
 
+def combo_notes() -> dict:
+    """Išsaugo porų kombinacijų aprašymus (ką sukuria, prielaidos, žingsniai) „label“ užklausoms.
+    Papildo tik trūkstamus; Spellbook faile nerastos kombinacijos pažymimos, kad nebūtų ieškoma vėl."""
+    known = {row["id"] for row in read_jsonl(COMBOS)}
+    wanted = {combo for row in read_jsonl(PAIRS) for combo in row.get("combos", [])} - known
+    if not wanted:
+        LOG.info("combo-notes: visi %d aprašymai jau yra", len(known))
+        return {"known": len(known), "added": 0, "missing": 0}
+    LOG.info("combo-notes: ieškoma %d kombinacijų Spellbook faile", len(wanted))
+    found = sources.combo_notes(sources.download_spellbook(), wanted)
+    missing = sorted(wanted - set(found))
+    for note in found.values():
+        append_jsonl(COMBOS, note)
+    for combo in missing:
+        append_jsonl(COMBOS, {"id": combo, "missing": True})
+    with_steps = sum(1 for note in found.values() if note["steps"])
+    result = {"known": len(known), "added": len(found), "with_steps": with_steps, "missing": len(missing)}
+    LOG.info("combo-notes: %s", result)
+    if missing:
+        LOG.warning("combo-notes: Spellbook faile nerasta %d kombinacijų, pvz., %s", len(missing), missing[:3])
+    return result
+
+
+def _pair_note(row: dict, notes: dict[str, dict]) -> dict | None:
+    """Mažiausios (mažiausiai kortų) kombinacijos aprašymas – joje poros sąveika aiškiausia."""
+    usable = [notes[c] for c in row.get("combos", []) if c in notes and not notes[c].get("missing")]
+    return min(usable, key=lambda note: len(note["id"].split("-")), default=None)
+
+
 def label(pool: llm.ProviderPool | None = None) -> None:
     pool = pool or llm.ProviderPool()
     cards = _cards()
+    notes = {row["id"]: row for row in read_jsonl(COMBOS)}
+    if not notes:
+        LOG.warning("label: nėra kombinacijų aprašymų (paleiskite „combo-notes“) – LLM matys tik būsenas")
     done = {row["id"] for row in read_jsonl(LINKS)} | {row["id"] for row in read_jsonl(REJECTED)}
     pending = [row for row in read_jsonl(PAIRS) if row["id"] not in done]
     prompt = llm.link_prompt()
@@ -148,7 +181,7 @@ def label(pool: llm.ProviderPool | None = None) -> None:
             LOG.info("label: pasiekta laiko riba – tęsiama kitą kartą (pažymėta %d, atmesta %d, liko %d porų)",
                      labelled, rejected, len(pending) - labelled - rejected)
             return
-        pairs = [tuple(cards[card_id] for card_id in row["pair"]) for row in batch]
+        pairs = [(*(cards[card_id] for card_id in row["pair"]), _pair_note(row, notes)) for row in batch]
         try:
             results, errors = llm.ask_batch(pool, prompt, pairs, llm.link_batch,
                                             llm.validate_link_entry, "pairs")

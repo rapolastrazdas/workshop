@@ -30,6 +30,7 @@ STEPS = {
     "export": (pipeline.export, "rinkiniai JSONL formatu į data/processed/"),
     "status": (pipeline.status, "kiek kas padaryta"),
     "report": (pipeline.report, "markdown ataskaita GitHub Actions santraukai ir eigos istorija"),
+    "combo-notes": (pipeline.combo_notes, "kombinacijų aprašymai (Spellbook žingsniai) LLM užklausai"),
     "refresh-states": (pipeline.refresh_states, "perskaičiuoja kortų būsenas (tos pačios kortos ir poros)"),
     "reset-labels": (pipeline.reset_labels, "išvalo LLM žymėjimus, kad poros būtų žymimos iš naujo"),
 }
