@@ -316,6 +316,21 @@ def test_real_scryfall_fixture_keeps_only_game_cards_and_image_links():
     assert links and all(link.startswith("https://cards.scryfall.io/") for link in links)
 
 
+def test_bulk_download_reservation_survives_reopening_state(tmp_path, monkeypatch):
+    from app.tasks import catalog_update as updater
+
+    state = tmp_path / "catalog-update.lock"
+    monkeypatch.setattr(updater.time, "time", lambda: 100.0)
+    with state.open("a+", encoding="ascii") as marker:
+        assert updater.reserve_bulk_download(marker)
+    monkeypatch.setattr(updater.time, "time", lambda: 99.0 + updater.DAILY_SECONDS)
+    with state.open("a+", encoding="ascii") as marker:
+        assert not updater.reserve_bulk_download(marker)
+    monkeypatch.setattr(updater.time, "time", lambda: 100.0 + updater.DAILY_SECONDS)
+    with state.open("a+", encoding="ascii") as marker:
+        assert updater.reserve_bulk_download(marker)
+
+
 @pytest.mark.ta("TA-150")
 @pytest.mark.req("FR-32", "NFR-68", "NI-23.2")
 def test_manual_command_runs_one_update(monkeypatch):
