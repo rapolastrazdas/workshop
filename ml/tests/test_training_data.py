@@ -112,9 +112,12 @@ def test_validate_links():
     with pytest.raises(llm.InvalidAnswer, match="sumaišytos"):
         llm.validate_link_entry({"links": [link]}, context)
     link["creates"] = "P1A4"
-    assert llm.validate_link_entry({"links": [link]}, context) == [{
-        "requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
-        "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
+    expected = [{"requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
+                 "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
+    assert llm.validate_link_entry({"links": [link]}, context) == expected
+    # Tos pačios kortos ryšys praleidžiamas, bet kiti poros ryšiai išlieka.
+    same_card = {**link, "requires": "P1B2", "creates": "P1B3"}
+    assert llm.validate_link_entry({"links": [same_card, link]}, context) == expected
     for bad in [{}, {"links": [{"requires": "Z9"}]}, {"links": [{**link, "kind": "explosions"}]},
                 {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B2"}]}]:
         with pytest.raises(llm.InvalidAnswer):

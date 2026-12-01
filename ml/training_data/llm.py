@@ -17,6 +17,8 @@ LINK_PROMPT = """You label Magic: The Gathering card synergies for training a te
 You get numbered pairs of cards that form combos. Each card is split into states: "Requires"
 (a condition or cost) and "Creates" (an effect). For every pair, find each case where a Creates
 state of one card satisfies a Requires state of the other card. Use only that pair's state ids.
+A link always connects card A with card B: never link two states of the same card (ids with the
+same letter, e.g. P1A2 and P1A4).
 For each link give:
 - kind: one of {kinds}
 - sentence: one short plain-English sentence a beginner would use to describe what the
@@ -160,7 +162,8 @@ def validate_links(entry: dict, card_a: dict, card_b: dict, aliases: dict[str, s
         if req[1]["kind"] != "requires" or cre[1]["kind"] != "creates":
             raise InvalidAnswer("sumaišytos būsenų rūšys")
         if req[0] == cre[0]:
-            raise InvalidAnswer("abi būsenos iš tos pačios kortos")
+            # Kortos sinergija pačiai sau – ne kombinacijos ryšys; ją vertina serveris (FR-34).
+            continue
         if link.get("kind") not in config.INTERACTION_KINDS:
             raise InvalidAnswer(f"nežinoma sąveikos rūšis {link.get('kind')!r}")
         sentence = str(link.get("sentence") or "").strip()
