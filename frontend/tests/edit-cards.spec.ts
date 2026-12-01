@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('TA-091 FR-16 MSG-21: restores the previous count on save failure', async ({ page }) => {
+test('TA-091 FR-16 MSG-21 NI-09.6: restores the previous count on save failure', async ({ page }) => {
   const user = { id: 1, email: 'ni09@example.com' }
   const deck = {
     id: 9, name: 'Kaladė', card_count: 1, colors: [], colors_known: true,
@@ -37,7 +37,7 @@ test('TA-091 FR-16 MSG-21: restores the previous count on save failure', async (
   await expect(card).toBeVisible()
 })
 
-test('TA-090 FR-16: saves deck edits automatically and restores them after reload', async ({ page, request }) => {
+test('TA-086 TA-088 TA-089 TA-090 TA-095 TA-226 FR-16 NI-09.1 NI-09.2 NI-09.3 NI-09.4 NI-10.1 NI-10.2 NI-10.3 NI-10.4: saves deck edits automatically and restores them after reload', async ({ page, request }) => {
   const password = randomUUID()
   const registration = await request.post('/api/auth/register', { data: {
     email: `ni09-${randomUUID()}@example.com`, password, password_confirmation: password,

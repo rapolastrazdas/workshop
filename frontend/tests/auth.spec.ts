@@ -12,12 +12,13 @@ async function register(page: Page, address: string) {
   await expect(page).toHaveURL(/\/mano-kalades$/)
 }
 
-test('registration, reload, logout and login', async ({ page }) => {
+test('TA-001 TA-010 TA-012 TA-016 TA-219 NI-01.1 NI-01.5 NI-01.6 NI-01.7 NI-01.9: registration, reload, logout and login', async ({ page }) => {
   const address = email()
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Registruotis', exact: true })).toBeVisible()
   await register(page, address)
   await expect(page.getByRole('heading', { name: 'Mano kaladės' })).toBeVisible()
+  await expect(page.getByText('Dar neturite kaladžių.', { exact: false })).toBeVisible()
   await expect(page.getByText(address, { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Šalinti paskyrą' })).toBeEnabled()
   await page.reload()
@@ -36,7 +37,7 @@ test('registration, reload, logout and login', async ({ page }) => {
   await expect(page).toHaveURL(/\/mano-kalades$/)
 })
 
-test('field validation and duplicate email', async ({ page }) => {
+test('TA-002 TA-004 TA-005 NI-01.2 NI-01.3: field validation and duplicate email', async ({ page }) => {
   const address = email()
   await page.goto('/registracija')
   await page.getByLabel('El. paštas', { exact: true }).fill('invalid')
@@ -57,15 +58,21 @@ test('field validation and duplicate email', async ({ page }) => {
   await expect(page.locator('#email-error')).toHaveText('Šis el. paštas jau užregistruotas.')
 })
 
-test('guest deck URLs require sign-in', async ({ page }) => {
+test('TA-017 NI-01.8: guest deck URLs require sign-in', async ({ page }) => {
+  const deckRequests: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/decks')) deckRequests.push(request.url())
+  })
   for (const url of ['/mano-kalades', '/kalades/123', '/decks', '/decks/123']) {
     await page.goto(url)
     await expect(page).toHaveURL(/\/prisijungimas$/)
     await expect(page.getByRole('heading', { name: 'Prisijungimas' })).toBeVisible()
+    await expect(page.getByText('Norėdami peržiūrėti kalades, prisijunkite.', { exact: true })).toBeVisible()
   }
+  expect(deckRequests).toEqual([])
 })
 
-test('expired session on opening the home page', async ({ page }) => {
+test('TA-220 NI-01.10: expired session on opening the home page', async ({ page }) => {
   await register(page, email())
   await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem('workshop.session')!)
@@ -78,7 +85,7 @@ test('expired session on opening the home page', async ({ page }) => {
   expect(await page.evaluate(() => sessionStorage.getItem('workshop.session'))).toBeNull()
 })
 
-test('session expires while page stays open', async ({ page }) => {
+test('TA-220 NI-01.10: session expires while page stays open', async ({ page }) => {
   await register(page, email())
   await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem('workshop.session')!)
