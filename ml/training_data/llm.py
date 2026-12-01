@@ -4,6 +4,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -37,14 +38,20 @@ For each link give:
 - kind: one of {kinds}
 - sentence: one short plain-English sentence a beginner would use to describe what the
   Requires state needs (no card names).
-Answer with JSON only, one entry per pair: {{"pairs": [{{"n": <pair number>, "links":
+Answer with JSON only, one entry per pair: {{"pairs": [{{"n": <pair number>, "how": "<sentence>", "links":
 [{{"requires": "<id>", "creates": "<id>", "kind": "<kind>", "sentence": "<text>"}}]}}]}}.
+First write "how": one sentence on how card A and card B interact in the steps (or "only through
+another card"). Then list the links that sentence describes: in every link one id is from card A
+(P<n>A...) and the other from card B (P<n>B...).
 Use "links": [] if no state of that pair satisfies another."""
 
 CONFIRM_PROMPT = """You check negative examples for a Magic: The Gathering embedding model.
 You get numbered tasks. Each has an anchor "Requires" state and candidate "Creates" states.
 For every task, list the candidates that do NOT satisfy the anchor. Answer with JSON only,
 one entry per task: {"tasks": [{"n": <task number>, "not_satisfying": ["<candidate id>", ...]}]}."""
+
+
+STATS: Counter = Counter()  # praleisti ryšiai (žurnalui): same_card – abi būsenos iš tos pačios kortos
 
 
 class QuotaExhausted(Exception):
@@ -95,6 +102,7 @@ class ProviderPool:
         self.failures: dict[str, int] = {}
         self.disabled: dict[str, str] = {}
         self.requests = 0
+        self.logged = 0
         for p in self.providers:
             LOG.info("LLM teikėjas %s: modelis %s, %s užkl./min, šiandien %s", p["name"], p["model"],
                      p["requests_per_minute"], self.describe_usage(p))
@@ -110,6 +118,17 @@ class ProviderPool:
         used = self._day(provider["name"])
         return (f"{used['requests']}/{provider['requests_per_day'] or '∞'} užkl., "
                 f"{used['tokens']}/{provider['tokens_per_day'] or '∞'} žet.")
+
+    def share_used(self) -> float:
+        """Kiek šiandienos bendro limito (žetonų ar užklausų, didesnė dalis) jau panaudota veikiančių teikėjų."""
+        working = [p for p in self.providers if p["name"] not in self.disabled]
+        shares = []
+        for key in ("tokens", "requests"):
+            limited = [p for p in working if p[f"{key}_per_day"]]
+            if limited:
+                total = sum(p[f"{key}_per_day"] for p in limited)
+                shares.append(sum(min(self._day(p["name"])[key], p[f"{key}_per_day"]) for p in limited) / total)
+        return max(shares, default=0.0)
 
     def _available(self, provider: dict, estimate: int) -> bool:
         if provider["name"] in self.disabled:
@@ -143,7 +162,7 @@ class ProviderPool:
 
     def chat(self, system: str, user: str, estimate: int = 1000) -> str:
         body = {
-            "temperature": 0, "reasoning_effort": "low",
+            "temperature": 0, "reasoning_effort": config.LLM_REASONING,
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
@@ -176,12 +195,16 @@ class ProviderPool:
             used["requests"] += 1
             used["tokens"] += tokens
             write_json(self.usage_file, self.usage)
-            LOG.info("LLM %s: %.1f s, %d žet.; šiandien %s", provider["name"], time.monotonic() - started,
-                     tokens, self.describe_usage(provider))
+            answer_tokens = (response.get("usage") or {}).get("completion_tokens")
+            LOG.info("LLM %s: %.1f s, %d žet. (atsakymas %s); šiandien %s", provider["name"],
+                     time.monotonic() - started, tokens, answer_tokens, self.describe_usage(provider))
             try:
                 content = response["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError) as error:
                 raise InvalidAnswer(f"netikėtas atsakymo formatas: {error}") from error
+            if self.logged < config.LLM_LOG_ANSWERS:
+                self.logged += 1
+                LOG.info("LLM užklausa %d:\n%s\nLLM atsakymas %d:\n%s", self.logged, user, self.logged, content)
             if not content:
                 raise InvalidAnswer("tuščias atsakymas")
             return content
@@ -242,6 +265,7 @@ def validate_links(entry: dict, card_a: dict, card_b: dict, aliases: dict[str, s
             raise InvalidAnswer("sumaišytos būsenų rūšys")
         if req[0] == cre[0]:
             # Kortos sinergija pačiai sau – ne kombinacijos ryšys; ją vertina serveris (FR-34).
+            STATS["same_card"] += 1
             continue
         if link.get("kind") not in config.INTERACTION_KINDS:
             raise InvalidAnswer(f"nežinoma sąveikos rūšis {link.get('kind')!r}")
