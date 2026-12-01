@@ -43,6 +43,15 @@ class ProviderError(RuntimeError):
     """Teikėjas nepasiekiamas arba ilgai grąžina 429 – bandoma kitą kartą."""
 
 
+class ProviderRejected(RuntimeError):
+    """Teikėjas atmeta užklausą dėl konfigūracijos (HTTP 401, 403, 404): neteisingas raktas, nėra
+    prieigos arba modelio. Kartoti neverta – darbas sustabdomas su aiškiu pranešimu."""
+
+
+REJECTED_CODES = {401, 403, 404}
+USER_AGENT = "urzas-workshop-training-data/1.0"   # be jos „Cloudflare“ gali blokuoti „Python-urllib“
+
+
 def _today() -> str:
     return datetime.now(UTC).date().isoformat()
 
@@ -91,6 +100,13 @@ class ProviderPool:
         }
         try:
             response = self.transport(provider, body)
+        except urllib.error.HTTPError as error:
+            if error.code in REJECTED_CODES:
+                detail = error.read().decode("utf-8", "replace")[:300] if error.fp else ""
+                raise ProviderRejected(
+                    f"{provider['name']} ({provider['key_env']}, modelis {provider['model']}): "
+                    f"HTTP {error.code} {error.reason}. {detail}".strip()) from error
+            raise ProviderError(f"{provider['name']}: {error}") from error
         except (OSError, ValueError) as error:  # urllib klaidos, neteisingas JSON
             raise ProviderError(f"{provider['name']}: {error}") from error
         used = self._day(provider["name"])
@@ -103,8 +119,8 @@ class ProviderPool:
     def _http(provider: dict, body: dict) -> dict:
         request = urllib.request.Request(
             provider["url"], data=json.dumps(body).encode(), method="POST",
-            headers={"Authorization": f"Bearer {os.environ[provider['key_env']]}",
-                     "Content-Type": "application/json"},
+            headers={"Authorization": f"Bearer {os.environ[provider['key_env']].strip()}",
+                     "Content-Type": "application/json", "User-Agent": USER_AGENT},
         )
         for attempt in range(10):
             try:

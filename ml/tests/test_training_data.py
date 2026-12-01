@@ -276,6 +276,24 @@ def test_label_stops_at_the_workflow_deadline_and_resumes_later(work, monkeypatc
     assert not config.time_is_up()
 
 
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+@pytest.mark.parametrize("code", [401, 403, 404])
+def test_rejected_key_or_model_stops_label_with_a_clear_error(work, code):
+    import io
+    import urllib.error
+
+    setup_work(records())
+
+    def transport(provider, body):
+        raise urllib.error.HTTPError(provider["url"], code, "Forbidden", {}, io.BytesIO(b"error code: 1010"))
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    with pytest.raises(llm.ProviderRejected, match=f"HTTP {code}.*1010"):
+        pipeline.label(pool)
+    assert list(read_jsonl(pipeline.LINKS)) == []
+
+
 @pytest.mark.ta("TA-205")
 @pytest.mark.req("NI-24.7")
 def test_manual_pairs_are_resolved_by_name_and_excerpt():
