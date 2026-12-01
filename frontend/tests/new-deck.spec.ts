@@ -16,11 +16,13 @@ async function openNew(page: Page) {
   return dialog
 }
 
-test('named deck is created, opens and remains in the list after reload', async ({ page }) => {
+test('TA-221 TA-222 TA-078 NI-04.1 NI-04.4 NFR-10: named deck is created, opens and remains in the list after reload', async ({ page }) => {
   await register(page)
   const dialog = await openNew(page)
   await expect(dialog.getByLabel('Pavadinimas (nebūtinas)', { exact: true })).toBeFocused()
   await expect(dialog.getByLabel(/Formatas|Bracket/)).toHaveCount(0)
+  await expect(dialog.locator('textarea').and(dialog.getByLabel('Kortų sąrašas (nebūtinas)', { exact: true }))).toBeVisible()
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
   await dialog.getByLabel('Pavadinimas (nebūtinas)', { exact: true }).fill('Hues & Clues')
   await dialog.getByRole('button', { name: 'Sukurti', exact: true }).click()
   await expect(page).toHaveURL(/\/kalades\/\d+$/)
@@ -32,7 +34,7 @@ test('named deck is created, opens and remains in the list after reload', async 
   await expect(page.getByRole('link', { name: 'Hues & Clues. Kortų: 0.', exact: true })).toBeVisible()
 })
 
-test('TA-063 FR-07: blank names use the same default name', async ({ page }) => {
+test('TA-063 NI-04.2: blank names use the same default name', async ({ page }) => {
   await register(page)
   for (let count = 0; count < 2; count++) {
     const dialog = await openNew(page)
@@ -43,7 +45,7 @@ test('TA-063 FR-07: blank names use the same default name', async ({ page }) => 
   await expect(page.getByTestId('deck-count')).toHaveText('2 kaladės')
 })
 
-test('TA-066 L-06 UI-14: cancel, close and Escape do not create a deck', async ({ page }) => {
+test('TA-066 NI-04.5: cancel, close and Escape do not create a deck', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await register(page)
   for (const action of ['Atšaukti', 'Uždaryti', 'Escape']) {
@@ -59,7 +61,7 @@ test('TA-066 L-06 UI-14: cancel, close and Escape do not create a deck', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('TA-064 FR-07 MSG-14: long name is rejected at the name field', async ({ page }) => {
+test('TA-064 NI-04.2: long name is rejected at the name field', async ({ page }) => {
   await register(page)
   const dialog = await openNew(page)
   await dialog.getByLabel('Pavadinimas (nebūtinas)', { exact: true }).fill('ą'.repeat(101))
@@ -69,7 +71,7 @@ test('TA-064 FR-07 MSG-14: long name is rejected at the name field', async ({ pa
   await expect(page.getByTestId('deck-count')).toHaveText('0 kaladžių')
 })
 
-test('TA-071 TA-075 FR-09 MSG-16 L-07: unknown lines can be corrected or skipped without losing the new deck', async ({ page }) => {
+test('TA-067 NI-05.7: unknown lines can be corrected or skipped without losing the new deck', async ({ page }) => {
   await register(page)
   const dialog = await openNew(page)
   const unknown = `UnknownNI04-${Date.now()}`

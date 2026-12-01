@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('TA-075 FR-09 L-07: result follows the mockup and corrected lines require an explicit button click', async ({ page }) => {
+test('TA-075 NI-05.5 NI-05.7: result follows the mockup and corrected lines require an explicit button click', async ({ page }) => {
   const deck = { id: 501, name: 'Hues & Clues', card_count: 2, colors: ['R'], colors_known: true }
   let writes = 0
   await page.route('**/api/decks', (route) => {
@@ -54,4 +54,25 @@ test('TA-075 FR-09 L-07: result follows the mockup and corrected lines require a
   expect(writes).toBe(2)
   await expect(page.getByText('Kortų: 3', { exact: true })).toBeVisible()
   await expect(page.getByText('Sol Ring', { exact: true })).toBeVisible()
+})
+
+test('TA-223 NI-05.8: reports how many cards were moved to maybeboard', async ({ page }) => {
+  const user = { id: 1, email: 'overflow@example.com' }
+  const deck = { id: 502, name: 'Importo riba', card_count: 500, colors: [], colors_known: true }
+  await page.addInitScript(account => sessionStorage.setItem('workshop.session', JSON.stringify({
+    access_token: 'test-token', expires_at: Date.now() / 1000 + 300, user: account,
+  })), user)
+  await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
+  await page.route('**/api/decks', route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 201, json: { deck, import_result: {
+        imported: 502, moved_to_maybeboard: 2, main_card_limit: 500, unrecognized_lines: [],
+      } } })
+    : route.fulfill({ json: { count: 0, decks: [] } }))
+  await page.route('**/api/decks/502', route => route.fulfill({ json: { ...deck, cards: [] } }))
+  await page.goto('/mano-kalades')
+  await page.getByRole('button', { name: '+ Nauja kaladė', exact: true }).click()
+  await page.getByLabel('Kortų sąrašas (nebūtinas)', { exact: true }).fill('498 Plains\n4 Sol Ring')
+  await page.getByRole('button', { name: 'Sukurti', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Importo rezultatas' })
+  await expect(dialog.getByRole('status')).toHaveText('Viršyta 500 pagrindinių kortų riba. Į svarstomas perkelta kortų: 2.')
 })

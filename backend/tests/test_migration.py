@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
@@ -9,13 +10,20 @@ from sqlalchemy import inspect, text
 from app.data import database
 
 
+@pytest.mark.ta("TA-009")
+@pytest.mark.req("NFR-59")
 def test_migration_creates_model_schema_and_can_run_again(tmp_path, monkeypatch):
     engine = database.make_engine(f"sqlite:///{(tmp_path / 'migration.db').as_posix()}")
     monkeypatch.setattr(database, "engine", engine)
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     command.upgrade(config, "head")
     command.upgrade(config, "head")
-    assert set(inspect(engine).get_table_names()) == {"users", "auth_sessions", "decks", "deck_cards", "alembic_version"}
+    schema = inspect(engine)
+    tables = schema.get_table_names()
+    assert set(tables) == {"users", "auth_sessions", "decks", "deck_cards", "alembic_version"}
+    assert {column["name"] for column in schema.get_columns("users")} == {"id", "email", "password_hash", "created_at"}
+    for table in tables:
+        assert not any("ip" in column["name"].split("_") for column in schema.get_columns(table))
     with engine.connect() as connection:
         assert compare_metadata(MigrationContext.configure(connection), database.Base.metadata) == []
     engine.dispose()

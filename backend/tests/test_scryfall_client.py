@@ -11,7 +11,7 @@ def response(url: str, status: int = 200, json=None) -> httpx.Response:
 
 
 @pytest.mark.ta("TA-027")
-@pytest.mark.req("NFR-17")
+@pytest.mark.req("NFR-17", "NI-13.7")
 def test_requests_send_user_agent_and_accept(monkeypatch):
     seen = []
 
@@ -44,7 +44,7 @@ def test_search_distinguishes_invalid_query_from_no_results(monkeypatch, status)
 
 
 @pytest.mark.ta("TA-031")
-@pytest.mark.req("NFR-17")
+@pytest.mark.req("NFR-17", "NI-13.7")
 def test_at_most_ten_requests_per_second(monkeypatch):
     clock, sent = [100.0], []
 
@@ -66,7 +66,7 @@ def test_at_most_ten_requests_per_second(monkeypatch):
 
 
 @pytest.mark.ta("TA-053")
-@pytest.mark.req("NFR-20", "NI-23.6")
+@pytest.mark.req("NFR-20", "NI-23.6", "NI-11.6")
 def test_server_has_no_image_endpoint():
     from app.main import app
 

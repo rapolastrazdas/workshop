@@ -62,7 +62,7 @@ test('TA-023 MSG-11: account deletion notice clears on navigation and does not r
   await expect(page.getByText('Paskyra pašalinta.', { exact: true })).toHaveCount(0)
 })
 
-test('logout clears the notice without a server request', async ({ page }) => {
+test('TA-016 NI-01.9: logout clears the notice without a server request', async ({ page }) => {
   await register(page)
   await createWithImport(page)
   let logoutRequests = 0
