@@ -1,6 +1,36 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
+test('TA-018 FR-04 MSG-07: expired session during card addition redirects to login', async ({ page }) => {
+  const user = { id: 1, email: 'expired-editor@example.com' }
+  const deck = { id: 9, name: 'Kaladė', card_count: 0, colors: [], colors_known: true, cards: [] }
+  await page.addInitScript(account => sessionStorage.setItem('workshop.session', JSON.stringify({
+    access_token: 'test-token', expires_at: Date.now() / 1000 + 300, user: account,
+  })), user)
+  await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
+  await page.route('**/api/decks/9', route => route.fulfill({ json: deck }))
+  await page.route('**/api/cards/search?*', route => route.fulfill({ json: {
+    cards: [{ id: 'sol-ring', name: 'Sol Ring', type: 'Artifact', image: null }],
+    total: 1, more: false,
+  } }))
+  await page.route('**/api/decks/9/cards', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ oracle_id: 'sol-ring', list_name: 'main', action: 'add' })
+    return route.fulfill({ status: 401, json: { detail: 'Sesija baigėsi. Prisijunkite iš naujo.' } })
+  })
+
+  await page.goto('/kalades/9')
+  const query = page.getByRole('searchbox')
+  await query.fill('Sol Ring')
+  await query.press('Enter')
+  const rejected = page.waitForResponse(response => response.url().endsWith('/api/decks/9/cards') && response.status() === 401)
+  await page.getByRole('button', { name: '+ Pagrindinis', exact: true }).click()
+  await rejected
+  await expect(page).toHaveURL(/\/prisijungimas$/)
+  await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('workshop.session'))).toBeNull()
+})
+
 test('TA-091 FR-16 MSG-21 NI-09.6: restores the previous count on save failure', async ({ page }) => {
   const user = { id: 1, email: 'ni09@example.com' }
   const deck = {

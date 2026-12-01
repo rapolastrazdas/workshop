@@ -58,6 +58,23 @@ test('TA-002 TA-004 TA-005 NI-01.2 NI-01.3: field validation and duplicate email
   await expect(page.locator('#email-error')).toHaveText('Šis el. paštas jau užregistruotas.')
 })
 
+test('TA-006 MSG-01 UI-31: empty registration shows all required field errors without sending a request', async ({ page }) => {
+  const submissions: string[] = []
+  await page.route('**/api/auth/register', route => {
+    submissions.push(route.request().method())
+    return route.fulfill({ status: 422 })
+  })
+  await page.goto('/registracija')
+  await page.getByRole('button', { name: 'Registruotis', exact: true }).click()
+  for (const field of ['email', 'password', 'confirmation']) {
+    const error = page.locator('#' + field + '-error')
+    await expect(error).toBeVisible()
+    await expect(error).toHaveText('Užpildykite šį lauką.')
+    await expect(page.locator('[aria-describedby="' + field + '-error"]')).toHaveAttribute('aria-invalid', 'true')
+  }
+  expect(submissions).toEqual([])
+})
+
 test('TA-017 NI-01.8: guest deck URLs require sign-in', async ({ page }) => {
   const deckRequests: string[] = []
   page.on('request', request => {
@@ -95,6 +112,15 @@ test('TA-220 NI-01.10: session expires while page stays open', async ({ page }) 
   await page.reload()
   await expect(page).toHaveURL(/\/prisijungimas$/, { timeout: 7000 })
   await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
+})
+
+test('TA-020 UI-08: signed-in users are redirected from login and registration', async ({ page }) => {
+  await register(page, email())
+  for (const path of ['/login', '/register', '/prisijungimas', '/registracija']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/mano-kalades$/)
+    await expect(page.getByRole('heading', { name: 'Mano kaladės', exact: true })).toBeVisible()
+  }
 })
 
 test('session redirects when the account is removed by another client', async ({ page }) => {
