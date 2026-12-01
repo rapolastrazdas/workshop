@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api, ApiError } from '../api'
 import type { SearchHit } from '../cards'
 import CardInfoDialog from './CardInfoDialog.vue'
+import { showNotice } from '../notices'
 const props = defineProps<{ collapsible?: boolean; editor?: boolean }>()
 const emit = defineEmits<{ select: [card: SearchHit] }>()
 const selected = ref<SearchHit | null>(null)
@@ -10,13 +11,18 @@ const query = ref('')
 const searchInput = ref<HTMLInputElement>()
 const cards = ref<SearchHit[]>([])
 const total = ref(0)
-const hidden = ref(false)
+const hidden = ref(Boolean(props.collapsible && sessionStorage.getItem('workshop.search.hidden') === 'true'))
+const more = ref(false)
+const estimated = ref(false)
 const busy = ref(false)
 const message = ref('')
 const submitted = ref('')
 let page = 0
 let activeRequest: AbortController | null = null
 const remaining = computed(() => Math.max(0, total.value - cards.value.length))
+watch(hidden, value => {
+  if (props.collapsible) sessionStorage.setItem('workshop.search.hidden', String(value))
+})
 function openCard(card: SearchHit) {
   if (props.editor) emit('select', card)
   else selected.value = card
@@ -30,7 +36,8 @@ function resetResults() {
   page = 0
   cards.value = []
   total.value = 0
-  hidden.value = false
+  more.value = false
+  estimated.value = false
   message.value = ''
 }
 
@@ -59,18 +66,20 @@ async function run(append: boolean) {
   activeRequest = controller
   busy.value = true
   try {
-    const result = await api<{ cards: SearchHit[]; total: number }>(
-      '/cards/search?q=' + encodeURIComponent(submitted.value) + '&page=' + (page + 1),
+    const result = await api<{ cards: SearchHit[]; total: number; more?: boolean; total_is_estimate?: boolean }>(
+      '/cards/search?mode=syntax&q=' + encodeURIComponent(submitted.value) + '&page=' + (page + 1),
       { signal: controller.signal }, false)
     if (controller.signal.aborted) return
     page++
     cards.value.push(...result.cards)
     total.value = result.total
-    if (!total.value) message.value = 'Kortų nerasta.'
+    more.value = result.more ?? remaining.value > 0
+    estimated.value = result.total_is_estimate ?? false
+    if (!total.value && !more.value) message.value = 'Kortų nerasta.'
   } catch (error) {
     if (!controller.signal.aborted) {
-      message.value = error instanceof ApiError && [400, 429].includes(error.status)
-        ? error.message : 'Kortų paieška laikinai neveikia. Bandykite vėliau.'
+      if (error instanceof ApiError && [400, 429].includes(error.status)) message.value = error.message
+      else showNotice('Kortų paieška laikinai neveikia. Bandykite vėliau.', undefined, 'error')
     }
   } finally {
     if (activeRequest === controller) {
@@ -100,13 +109,13 @@ async function run(append: boolean) {
         </div>
       </form>
       <button v-if="collapsible && total" type="button" class="button search-toggle" :aria-expanded="!hidden"
-        @click="hidden = !hidden">{{ hidden ? 'Rodyti' : 'Slėpti' }} rezultatus ({{ total }})</button>
+        @click="hidden = !hidden">{{ hidden ? 'Rodyti' : 'Slėpti' }} rezultatus ({{ estimated ? 'iki ' : '' }}{{ total }})</button>
     </div>
     <p v-if="message" class="search-message" role="status">{{ message }}</p>
     <p v-else-if="busy && !cards.length" class="search-message muted" role="status">Ieškoma kortų…</p>
-    <div v-if="!hidden && cards.length" class="search-result-panel">
-      <p class="search-count muted" role="status">Rodoma {{ cards.length }} iš {{ total }} kortų</p>
-      <ul class="search-results">
+    <div v-if="!hidden && (cards.length || more)" class="search-result-panel">
+      <p class="search-count muted" role="status">Rodoma {{ cards.length }} iš {{ estimated ? 'iki ' : '' }}{{ total }} kortų</p>
+      <ul v-if="cards.length" class="search-results">
         <li v-for="card in cards" :key="card.id">
           <button class="card-hit" type="button" @click="openCard(card)">
             <img v-if="card.image" :src="card.image" alt="" width="146" loading="lazy">
@@ -116,8 +125,8 @@ async function run(append: boolean) {
           <slot name="actions" :card="card" />
         </li>
       </ul>
-      <button v-if="remaining" type="button" class="button search-more" :disabled="busy" @click="run(true)">
-        Rodyti daugiau ({{ remaining }})
+      <button v-if="more" type="button" class="button search-more" :disabled="busy" @click="run(true)">
+        Rodyti daugiau ({{ estimated ? 'iki ' : '' }}{{ remaining }})
       </button>
     </div>
     <CardInfoDialog v-if="selected" :card-id="selected.id" :initial="selected.info" @close="selected = null" />

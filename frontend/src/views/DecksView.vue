@@ -47,8 +47,7 @@ onMounted(load)
     </div>
     <template v-else-if="data">
       <div v-if="!data.count" class="empty-decks">
-        <h2>Dar neturite kaladžių</h2>
-        <p class="muted">Sukurkite savo pirmąją kaladę.</p>
+        <p class="muted">Dar neturite kaladžių. Sukurkite pirmąją kaladę.</p>
       </div>
       <ul v-else class="deck-grid" aria-label="Mano kaladžių sąrašas">
         <li v-for="deck in data.decks" :key="deck.id">

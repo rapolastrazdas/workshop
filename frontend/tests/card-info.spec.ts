@@ -11,7 +11,7 @@ test('guest opens a search result and closes it using Escape or the close button
   const dialog = page.getByRole('dialog', { name: 'Kortos informacija' })
   await expect(dialog.getByRole('img', { name: 'Lightning Bolt' })).toHaveAttribute('src', /^https:\/\/cards\.scryfall\.io\//)
   await expect(dialog.getByText('Lightning Bolt deals 3 damage to any target.')).toBeVisible()
-  await expect(dialog.getByText('{R}', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('img', { name: 'Manos kaina: {R}' })).toBeVisible()
   await expect(dialog.getByText('Instant', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Rasti panašias' })).toBeDisabled()
   await expect(dialog.getByRole('button', { name: '+ Pagrindinis', exact: true })).toHaveCount(0)
