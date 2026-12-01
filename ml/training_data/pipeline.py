@@ -177,11 +177,17 @@ def label(pool: llm.ProviderPool | None = None) -> None:
     labelled = rejected = 0
     LOG.info("label: %d porų dar nepažymėta", len(pending))
     for batch in _batches(pending):
+        if (share := pool.share_used()) >= config.LABEL_BUDGET_SHARE:
+            LOG.info("label: panaudota %.0f %% šiandienos LLM limitų (riba %.0f %%) – likusi dalis paliekama "
+                     "confirm; tęsiama kitą kartą (pažymėta %d, liko %d porų)", share * 100,
+                     config.LABEL_BUDGET_SHARE * 100, labelled, len(pending) - labelled - rejected)
+            return
         if config.time_is_up() or config.time_is_up(config.LABEL_DEADLINE):
             LOG.info("label: pasiekta laiko riba – tęsiama kitą kartą (pažymėta %d, atmesta %d, liko %d porų)",
                      labelled, rejected, len(pending) - labelled - rejected)
             return
         pairs = [(*(cards[card_id] for card_id in row["pair"]), _pair_note(row, notes)) for row in batch]
+        same_card = llm.STATS["same_card"]
         try:
             results, errors = llm.ask_batch(pool, prompt, pairs, llm.link_batch,
                                             llm.validate_link_entry, "pairs")
@@ -199,8 +205,10 @@ def label(pool: llm.ProviderPool | None = None) -> None:
         labelled += len(results)
         rejected += len(errors)
         links = sum(len(r) for r in results.values())
-        LOG.info("label: paketas %d porų – %d ryšių, %d atmesta; iš viso pažymėta %d, atmesta %d, liko %d",
-                 len(batch), links, len(errors), labelled, rejected, len(pending) - labelled - rejected)
+        LOG.info("label: paketas %d porų (%d su kombinacijos žingsniais) – %d ryšių, %d tos pačios kortos "
+                 "praleista, %d atmesta; iš viso pažymėta %d, atmesta %d, liko %d",
+                 len(batch), sum(1 for p in pairs if p[2]), links, llm.STATS["same_card"] - same_card,
+                 len(errors), labelled, rejected, len(pending) - labelled - rejected)
     if pending:
         LOG.info("label: visos poros apdorotos (šįkart pažymėta %d, atmesta %d)", labelled, rejected)
 

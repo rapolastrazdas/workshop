@@ -126,6 +126,13 @@ Spellbook (ką sukuria, prielaidos, žingsniai, iki 900 simbolių). LLM gauna ko
 mažiausios kombinacijos žingsnius, todėl mato, kaip kortos sąveikauja; be jų dauguma porų likdavo
 be ryšių (net 2 kortų kombinacijose – tik ~7 %).
 
+`label` naudoja ne daugiau kaip `LABEL_BUDGET_SHARE` (numatytai 70 %) šiandienos LLM limitų – kitaip jis
+išnaudoja visą dieną ir `confirm` tripletų nesudaro. Limitai atsinaujina 00:00 UTC.
+
+LLM samprotavimo lygis – `LLM_REASONING` (numatytasis `medium`; workflow – repozitorijos kintamasis
+`LLM_REASONING`). Pirmos `LLM_LOG_ANSWERS` užklausos ir atsakymai rodomi žurnale; kiekvieno paketo
+eilutėje – kiek porų turėjo kombinacijos žingsnius ir kiek ryšių praleista dėl tos pačios kortos.
+
 Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
 Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
 sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite

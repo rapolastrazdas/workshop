@@ -123,7 +123,9 @@ def test_validate_links():
     assert llm.validate_link_entry({"links": [link]}, context) == expected
     # Tos pačios kortos ryšys praleidžiamas, bet kiti poros ryšiai išlieka.
     same_card = {**link, "requires": "P1B3", "creates": "P1B4"}
+    before = llm.STATS["same_card"]
     assert llm.validate_link_entry({"links": [same_card, link]}, context) == expected
+    assert llm.STATS["same_card"] == before + 1      # praleisti ryšiai skaičiuojami žurnalui
     for bad in [{}, {"links": [{"requires": "Z9"}]}, {"links": [{**link, "kind": "explosions"}]},
                 {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B3"}]}]:
         with pytest.raises(llm.InvalidAnswer):
@@ -181,7 +183,7 @@ def test_provider_pool_respects_limits(work):
 
     def transport(provider, body):
         calls.append(provider["name"])
-        assert body["reasoning_effort"] == "low"
+        assert body["reasoning_effort"] == config.LLM_REASONING == "medium"
         return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 700}}
 
     clock = FakeClock()
@@ -376,6 +378,22 @@ def test_label_has_its_own_earlier_deadline(work, monkeypatch):
     monkeypatch.setattr(config, "LABEL_DEADLINE", 1.0)
     pipeline.label(pool)
     assert list(read_jsonl(pipeline.LINKS)) == []
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_label_leaves_part_of_the_daily_llm_limit_for_confirm(work, monkeypatch):
+    setup_work(records())
+    write_json(llm.USAGE_FILE, {llm._today(): {"groq": {"requests": 10, "tokens": 200_000},
+                                               "cerebras": {"requests": 10, "tokens": 640_000}}})
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=lambda p, b: pytest.fail("užklausa"),
+                            sleep=lambda s: None)
+    assert pool.share_used() == pytest.approx(0.7)
+    pipeline.label(pool)                                   # 70 % panaudota – label neprašo
+    assert list(read_jsonl(pipeline.LINKS)) == []
+    monkeypatch.setattr(config, "LABEL_BUDGET_SHARE", 1.0)
+    pool.disabled["groq"] = "429"                          # išjungtas teikėjas neskaičiuojamas
+    assert pool.share_used() == pytest.approx(0.64)
 
 
 def test_report_shows_progress_usage_and_keeps_history(work, monkeypatch):
@@ -575,6 +593,23 @@ def test_llm_receives_only_public_card_texts(work):
                 assert line == "" or line.startswith("Pair ") or line in public, line
     assert "Steps: Sacrifice a creature. / Artist triggers." in user_prompts[0]
     assert not any("@" in p for p in prompts)
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_first_llm_answers_are_logged_for_diagnosis(work, monkeypatch, caplog):
+    setup_work(records())
+    monkeypatch.setattr(config, "LLM_LOG_ANSWERS", 1)
+
+    def transport(provider, body):
+        return {"choices": [{"message": {"content": '{"pairs": []}'}}],
+                "usage": {"total_tokens": 10, "completion_tokens": 4}}
+
+    caplog.set_level("INFO")
+    pipeline.label(llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None))
+    logged = [r.getMessage() for r in caplog.records if r.getMessage().startswith("LLM užklausa")]
+    assert len(logged) == 1 and "Pair 1" in logged[0] and '{"pairs": []}' in logged[0]
+    assert any("(atsakymas 4)" in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.ta("TA-203")
