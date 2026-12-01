@@ -19,10 +19,10 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Pašalinamas naudotojas, jo kaladės ir kaladžių sudėtis (įrašų skaičius 0); atidaromas
 #   L-01 su MSG-11
 # @pytest.mark.ta("TA-023")
-# @pytest.mark.req("FR-05", "NFR-05", "NFR-91", "MSG-11")
+# @pytest.mark.req("FR-05", "NFR-05", "NFR-74", "MSG-11")
 
 # TA-024 · TS-04 · I · planuojamas
 # Įvestis: Šalinimas be žetono
 # Laukiama: 401, nieko nepašalinta
 # @pytest.mark.ta("TA-024")
-# @pytest.mark.req("NFR-81")
+# @pytest.mark.req("NFR-65")

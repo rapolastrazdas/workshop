@@ -12,7 +12,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Būsenų poros su panašumu slenkstis − 0,01 ir + 0,01
 # Laukiama: Ryšys A → B sudaromas tik antru atveju
 # @pytest.mark.ta("TA-136")
-# @pytest.mark.req("FR-22", "NFR-32")
+# @pytest.mark.req("FR-22", "NFR-30")
 
 # TA-137 · TS-21 · V · neįgyvendinta
 # Įvestis: Korta, patenkinanti savo reikalaujamą būseną
@@ -36,16 +36,16 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Ta pati kaladė, kortų tvarka sumaišyta, skaičiuojama 2 kartus
 # Laukiama: Grafai identiški
 # @pytest.mark.ta("TA-140")
-# @pytest.mark.req("NFR-30")
+# @pytest.mark.req("NFR-28")
 
 # TA-141 · TS-21 · V · neįgyvendinta
 # Įvestis: Kortai reikia 2 būsenų, kaladėje patenkinama tik viena
 # Laukiama: Korta laikoma įgalinama
 # @pytest.mark.ta("TA-141")
-# @pytest.mark.req("NFR-37")
+# @pytest.mark.req("FR-22")
 
 # TA-142 · TS-21 · V · neįgyvendinta
 # Įvestis: „Mulch“
 # Laukiama: Laikoma savarankiška, kaladės sudėtis nevertinama
 # @pytest.mark.ta("TA-142")
-# @pytest.mark.req("NFR-34")
+# @pytest.mark.req("FR-34")
