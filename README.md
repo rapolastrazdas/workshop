@@ -1,9 +1,9 @@
 ﻿# Urza's Workshop
 
-MTG kortų kaladžių kūrimo sistema. Šiuo metu veikia registracija,
-prisijungimas, atsijungimas, paskyros ištrynimas ir savo kaladžių sąrašo peržiūra.
-Galima kurti ir ištrinti kalades, keisti jų pavadinimus ir importuoti papildomus tekstinius kortų sąrašus iš turimo kortų katalogo.
-Kaladės redaktoriuje pagrindinės ir svarstomos kortos rodomos atskirai.
+MTG kortų kaladžių kūrimo sistema. Kortų galima ieškoti pagal pavadinimą ar
+„Scryfall“ sintaksę ir peržiūrėti jų informaciją. Prisijungę naudotojai gali
+kurti, redaguoti ir ištrinti kalades, importuoti tekstinius kortų sąrašus,
+keisti kortų kiekius ir perkelti kortas tarp pagrindinio ir svarstomų sąrašų.
 
 ## Paleidimas su Docker
 
@@ -19,8 +19,8 @@ docker compose up --build -d --wait
 ```
 
 Duomenų bazė ir jos lentelės paruošiamos automatiškai.
-Kortų katalogas pirmą kartą atsisiunčiamas fone, todėl kortų importas
-pradeda veikti užbaigus pirmą atsisiuntimą. Eigą rodo
+Kortų katalogas pirmą kartą atsisiunčiamas fone. Kai katalogas įkeltas,
+veikia kortų importas ir paieška. Įkėlimo eigą rodo
 `docker compose logs card-updater`, rankinį patikrinimą paleidžia
 `docker compose exec -T card-updater python -m app.tasks.catalog_update`.
 
@@ -33,6 +33,19 @@ docker compose stop
 ```
 
 Sustabdžius programą, duomenys išlieka.
+
+### DI modelis (NI-25)
+
+Semantinei paieškai ir sinergijoms reikia suderinto modelio iš GitHub Releases
+(jį sukuria `training-data.yml`, žr. `ml/README.md`). `.env` faile nurodykite jo žymą,
+pvz., `MODEL_VERSION=model-20261205-1417-t1180`, ir paleiskite `docker compose up -d`.
+`card-updater` parsisiunčia modelį į tomą `models` ir apskaičiuoja visų kortų būsenų
+vektorius (kelios dešimtys minučių; eigą rodo `docker compose logs card-updater`).
+Kol `MODEL_VERSION` tuščias, sistema veikia be vektorių.
+
+Serveryje modelis keičiamas repozitorijos kintamuoju `MODEL_VERSION`
+(Settings → Secrets and variables → Actions → Variables) ir paleidžiant
+Actions → deploy → Run workflow. Kol perskaičiuojama, naudojami seni vektoriai.
 
 ## Testai
 

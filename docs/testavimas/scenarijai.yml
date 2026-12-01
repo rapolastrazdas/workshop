@@ -2223,7 +2223,7 @@ atvejai:
   - I
   failai:
   - backend/tests/tasks/test_vectors.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-156
   ts: TS-22
   ivestis: Korta, patenkinanti visas savo reikalaujamas būsenas, išskyrus manos
@@ -2234,7 +2234,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_self_sufficiency.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-157
   ts: TS-22
   ivestis: Pakeičiama modelio versija; nepakitusios kortos
@@ -2245,7 +2245,7 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/test_catalog_update.py
+  - backend/tests/tasks/test_vectors.py
   busena: planuojamas
 - id: TA-158
   ts: TS-23
@@ -2714,7 +2714,7 @@ atvejai:
   - K
   failai:
   - backend/tests/config/test_model_release.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-193
   ts: TS-26
   ivestis: Atsarginių kopijų skriptas laikiname kataloge, 9 paleidimai
@@ -3005,5 +3005,6 @@ atvejai:
   - NFR-49
   budas:
   - I
-  failai: []
-  busena: neįgyvendinta
+  failai:
+  - backend/tests/tasks/test_vectors.py
+  busena: planuojamas

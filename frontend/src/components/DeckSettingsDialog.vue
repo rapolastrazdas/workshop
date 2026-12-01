@@ -8,6 +8,7 @@ import DeleteDeckDialog from './DeleteDeckDialog.vue'
 const props = defineProps<{ deck: DeckSummary }>()
 const emit = defineEmits<{ close: []; saved: [result: DeckWrite] }>()
 const dialog = ref<HTMLDialogElement>()
+const deleteButton = ref<HTMLButtonElement>()
 const nameInput = ref<HTMLInputElement>()
 const name = ref(props.deck.name)
 const cardList = ref('')
@@ -29,6 +30,19 @@ watch(() => auth.session, (session) => { if (!session) emit('close') })
 function cancel(event?: Event) {
   event?.preventDefault()
   if (!busy.value) emit('close')
+}
+
+function openDeletion() {
+  dialog.value?.close()
+  deleting.value = true
+}
+
+async function returnToSettings() {
+  deleting.value = false
+  await nextTick()
+  if (!auth.session || !dialog.value || dialog.value.open) return
+  dialog.value.showModal()
+  deleteButton.value?.focus()
 }
 
 async function save() {
@@ -97,8 +111,8 @@ async function save() {
         <h3>Kaladės ištrynimas</h3>
         <p class="field-help">Ištrintos kaladės atkurti negalima.</p>
       </div>
-      <button class="button button-danger" type="button" :disabled="busy" @click="deleting = true">Ištrinti kaladę</button>
+      <button ref="deleteButton" class="button button-danger" type="button" :disabled="busy" @click="openDeletion">Ištrinti kaladę</button>
     </div>
-    <DeleteDeckDialog v-if="deleting" :deck="deck" @close="deleting = false" />
   </dialog>
+  <DeleteDeckDialog v-if="deleting" :deck="deck" @close="returnToSettings" />
 </template>
