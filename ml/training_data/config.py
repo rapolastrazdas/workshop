@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 
 SEED = 24
@@ -65,3 +67,11 @@ LLM_PROVIDERS = [
         "requests_per_minute": 5, "requests_per_day": 2400, "tokens_per_day": 1_000_000,
     },
 ]
+
+# Automatizavimas (training-data.yml): laikas (Unix sekundėmis), iki kurio „label“ ir „confirm“
+# baigia darbą tarp užklausų paketų, kad GitHub Actions nenutrauktų įrašymo per vidurį.
+DEADLINE = float(os.environ.get("TRAINING_DATA_DEADLINE") or 0)
+
+
+def time_is_up() -> bool:
+    return bool(DEADLINE) and time.time() >= DEADLINE

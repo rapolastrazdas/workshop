@@ -142,6 +142,9 @@ def label(pool: llm.ProviderPool | None = None) -> None:
     pending = [row for row in read_jsonl(PAIRS) if row["id"] not in done]
     prompt = llm.link_prompt()
     for batch in _batches(pending):
+        if config.time_is_up():
+            LOG.info("Pasiekta laiko riba – „label“ tęsis kitą kartą (liko porų: %d).", len(pending))
+            return
         pairs = [tuple(cards[card_id] for card_id in row["pair"]) for row in batch]
         try:
             results, errors = llm.ask_batch(pool, prompt, pairs, llm.link_batch,
@@ -224,6 +227,9 @@ def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> No
                      if assignment.get(card_id) == "train" for s in sources.states_of(card, "creates")]
     pending = [row for row in read_jsonl(CANDIDATES) if row["id"] not in done]
     for batch in _batches(pending):
+        if config.time_is_up():
+            LOG.info("Pasiekta laiko riba – „confirm“ tęsis kitą kartą.")
+            return
         anchors = [_state(cards, row["link"]["requires"]) for row in batch]
         asked = [i for i, row in enumerate(batch) if row["candidates"]]
         try:

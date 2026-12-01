@@ -30,6 +30,11 @@ def cards_collection() -> str:
     return os.getenv("QDRANT_CARDS_COLLECTION", "cards")
 
 
+def states_collection() -> str:
+    """Kortų būsenų vektorių kolekcijos (alias) pavadinimas (NI-25.5)."""
+    return os.getenv("QDRANT_STATES_COLLECTION", "card_states")
+
+
 def collection_path(name: str) -> str:
     return f"/collections/{quote(name, safe='')}"
 
@@ -160,3 +165,18 @@ def scroll_all(client: httpx.Client, name: str, with_vectors: bool) -> Iterator[
         offset = page["next_page_offset"]
         if offset is None:
             break
+
+
+def delete_points(client: httpx.Client, name: str, ids: list[str]) -> None:
+    if ids:
+        request(client, "POST", f"{collection_path(name)}/points/delete", params={"wait": "true"},
+                json={"points": ids})
+
+
+def search(client: httpx.Client, name: str, query: list[float], limit: int,
+           must: list[dict] | None = None) -> list[dict]:
+    """Artimiausi taškai pagal vektorių (kosinusinis panašumas), su naudingąja informacija."""
+    body = {"query": query, "limit": limit, "with_payload": True}
+    if must:
+        body["filter"] = {"must": must}
+    return request(client, "POST", f"{collection_path(name)}/points/query", json=body)["points"]
