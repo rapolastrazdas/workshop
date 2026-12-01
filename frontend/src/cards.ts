@@ -17,4 +17,5 @@ export type SearchHit = {
   type: string
   image: string | null
   info: CardInfo
+  mana_value: number | null
 }

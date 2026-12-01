@@ -1,4 +1,8 @@
-"""Import the Scryfall Oracle Cards dump into a versioned Qdrant collection."""
+"""Import the Scryfall Oracle Cards dump into a versioned Qdrant collection (FR-31, FR-32).
+
+When MODEL_VERSION is set, every card state is also stored with its vector in a separate
+collection (FR-33, FR-34, NI-25.5); a new model version rebuilds all state vectors (NFR-69).
+"""
 
 import argparse
 import gzip
@@ -8,6 +12,7 @@ import os
 import re
 import tempfile
 import time
+from collections import Counter, defaultdict
 from datetime import datetime
 from itertools import batched
 from uuid import UUID, uuid4
@@ -18,7 +23,7 @@ import ijson
 from ..data import scryfall, vector
 from ..domain.card_catalog import get_card_catalog
 from ..domain.card_list import card_name_keys
-from ..domain.vectorizer import CardEncoder
+from ..domain.vectorizer import StateEncoder, get_encoder, mark_self_sufficiency, state_records
 
 LOG = logging.getLogger(__name__)
 BATCH_SIZE = 256
@@ -152,18 +157,9 @@ def download_cards(source: httpx.Client, descriptor: dict) -> dict[str, dict]:
     return cards
 
 
-def make_point(card_id: str, payload: dict, encoder: CardEncoder | None,
-               old: dict | None = None) -> dict:
-    point = {"id": card_id, "payload": payload, "vector": {}}
-    if encoder is not None:
-        point["payload"] = {**payload, "model_version": encoder.version}
-        vectors = old.get("vector") if old else None
-        if not vectors:
-            vectors = encoder.encode(payload)
-        if not vectors or set(vectors) != set(encoder.vector_config) or not all(vectors.values()):
-            raise ValueError(f"Missing NI-25 vectors for {card_id}")
-        point["vector"] = vectors
-    return point
+def make_point(card_id: str, payload: dict) -> dict:
+    # Card points carry no vectors; state vectors live in the states collection (NI-25.5).
+    return {"id": card_id, "payload": payload, "vector": {}}
 
 
 def prune_old_versions(db: httpx.Client, alias: str, previous: str | None):
@@ -174,8 +170,7 @@ def prune_old_versions(db: httpx.Client, alias: str, previous: str | None):
             vector.delete_collection(db, name)
 
 
-def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
-                 encoder: CardEncoder | None = None, *, legacy: str | None = None):
+def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str, *, legacy: str | None = None):
     names = vector.aliases(db)
     active = names.get(alias)
     previous = active
@@ -191,18 +186,13 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
         if vector.collection_exists(db, alias):
             raise ValueError(f"{alias} is a physical collection; configure an unused catalog alias")
 
-    version = encoder.version if encoder is not None else None
-    old_version = metadata.get("model_version")
-    if old_version is not None and encoder is None:
-        raise ValueError("The active catalog has vectors; configure the NI-25 encoder before updating")
-
     dump = scryfall.oracle_cards_descriptor(source)
     updated_at = dump["updated_at"]
     saved_at = metadata.get("scryfall_updated_at")
     same_import = metadata.get("import_version") == IMPORT_VERSION
     if saved_at:
         current, saved = timestamp(updated_at), timestamp(saved_at)
-        if same_import and (current < saved or (current == saved and version == old_version)):
+        if same_import and current <= saved:
             if not active and previous:
                 vector.update_aliases(db, [
                     {"create_alias": {"collection_name": previous, "alias_name": alias}},
@@ -217,9 +207,9 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
     staging = f"{alias}__ni23_{uuid4().hex}"
     vector.create_collection(
         db, staging,
-        vectors=encoder.vector_config if encoder is not None else {},
+        vectors={},
         metadata={
-            "scryfall_updated_at": updated_at, "model_version": version,
+            "scryfall_updated_at": updated_at,
             "import_version": IMPORT_VERSION, "previous_collection": previous,
         },
     )
@@ -229,7 +219,7 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
     retained = 0
     removed = 0
     if previous:
-        for batch in vector.scroll_all(db, previous, with_vectors=encoder is not None and old_version == version):
+        for batch in vector.scroll_all(db, previous, with_vectors=False):
             points = []
             for old in batch:
                 card_id = str(old["id"])
@@ -242,16 +232,14 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
                         continue
                     payload = old_payload
                     retained += 1
-                differs = payload != old_payload
-                changed += differs
-                reuse = old if not differs and old_version == version else None
-                points.append(make_point(card_id, payload, encoder, reuse))
+                changed += payload != old_payload
+                points.append(make_point(card_id, payload))
             if points:
                 vector.upsert_points(db, staging, points)
 
     added = len(pending)
     for batch in batched(pending.items(), BATCH_SIZE):
-        points = [make_point(card_id, payload, encoder) for card_id, payload in batch]
+        points = [make_point(card_id, payload) for card_id, payload in batch]
         vector.upsert_points(db, staging, points)
 
     actions = []
@@ -267,6 +255,105 @@ def sync_catalog(source: httpx.Client, db: httpx.Client, alias: str,
         LOG.exception("Could not clean up older catalog collections")
 
 
+STATE_BATCH = 512  # states encoded per model call batch group
+
+
+def prune_state_versions(db: httpx.Client, alias: str):
+    active = vector.aliases(db).get(alias)
+    version_name = re.compile(re.escape(alias) + r"__[a-f0-9]{32}")
+    for name in vector.list_collections(db):
+        if version_name.fullmatch(name) and name != active:
+            vector.delete_collection(db, name)
+
+
+def sync_states(db: httpx.Client, cards_alias: str, states_alias: str, encoder: StateEncoder) -> dict:
+    """Store every card state with its vector (FR-34, NI-25.5).
+
+    With the same model version only new or changed cards are encoded (NI-23.4); a new
+    version encodes every state into a new collection and then switches the alias, so the
+    old vectors stay searchable until the rebuild has finished (NFR-69).
+    """
+    names = vector.aliases(db)
+    cards = names.get(cards_alias)
+    if not cards:
+        LOG.warning("Card catalog %s is empty; state vectors are not computed", cards_alias)
+        return {}
+    active = names.get(states_alias)
+    metadata = vector.collection_metadata(db, active) if active else {}
+    rebuild = metadata.get("model_version") != encoder.version
+    existing: dict[str, dict[str, str]] = defaultdict(dict)
+    if rebuild:
+        target = f"{states_alias}__{uuid4().hex}"
+        LOG.info("Model %s: encoding all card states into %s", encoder.version, target)
+        vector.create_collection(db, target, vectors=encoder.vector_config, metadata={
+            "model_version": encoder.version, "threshold": encoder.threshold,
+        })
+        vector.create_keyword_index(db, target, "card_id")
+        vector.create_keyword_index(db, target, "kind")
+    else:
+        target = active
+        for batch in vector.scroll_all(db, target, with_vectors=False):
+            for point in batch:
+                existing[point["payload"]["card_id"]][str(point["id"])] = point["payload"].get("fingerprint")
+
+    counts: Counter = Counter()
+    pending: list[list[dict]] = []
+
+    def flush():
+        texts = [record["text"] for records in pending for record in records]
+        vectors = iter(encoder.encode(texts))
+        points = []
+        for records in pending:
+            own = [next(vectors) for _ in records]
+            mark_self_sufficiency(records, own, encoder.threshold)
+            for record, vec in zip(records, own, strict=True):
+                payload = {key: value for key, value in record.items() if key != "id"}
+                points.append({"id": record["id"], "vector": vec,
+                               "payload": {**payload, "model_version": encoder.version}})
+        for chunk in batched(points, BATCH_SIZE):
+            vector.upsert_points(db, target, list(chunk))
+        pending.clear()
+
+    seen = set()
+    for batch in vector.scroll_all(db, cards, with_vectors=False):
+        for point in batch:
+            card_id = str(point["id"])
+            seen.add(card_id)
+            records = state_records(card_id, point["payload"])
+            wanted = {record["id"]: record["fingerprint"] for record in records}
+            old = existing.get(card_id, {})
+            stale = [state for state in old if state not in wanted]
+            vector.delete_points(db, target, stale)
+            counts["removed"] += len(stale)
+            if wanted == old:
+                counts["unchanged_cards"] += 1
+                continue
+            counts["encoded_cards"] += 1
+            counts["encoded_states"] += len(records)
+            if records:
+                pending.append(records)
+            if sum(map(len, pending)) >= STATE_BATCH:
+                flush()
+    if pending:
+        flush()
+    gone = [state for card_id, states in existing.items() if card_id not in seen for state in states]
+    vector.delete_points(db, target, gone)
+    counts["removed"] += len(gone)
+
+    if rebuild:
+        actions = [{"delete_alias": {"alias_name": states_alias}}] if active else []
+        actions.append({"create_alias": {"collection_name": target, "alias_name": states_alias}})
+        vector.update_aliases(db, actions)
+        try:
+            prune_state_versions(db, states_alias)
+        except (httpx.HTTPError, ValueError, KeyError):
+            LOG.exception("Could not clean up older state collections")
+    LOG.info("Card states (model %s): encoded %d states of %d cards, %d cards unchanged, %d removed",
+             encoder.version, counts["encoded_states"], counts["encoded_cards"],
+             counts["unchanged_cards"], counts["removed"])
+    return dict(counts)
+
+
 def run_once():
     import fcntl
 
@@ -277,6 +364,11 @@ def run_once():
         with scryfall.bulk_client() as source:
             with vector.connect(catalog.base_url, timeout=60, trust_env=False) as db:
                 sync_catalog(source, db, catalog.collection, legacy=catalog.fallback_collection)
+                encoder = get_encoder()
+                if encoder is None:
+                    LOG.info("MODEL_VERSION is not set; card state vectors are not computed")
+                else:
+                    sync_states(db, catalog.collection, vector.states_collection(), encoder)
 
 
 def main() -> int:
