@@ -170,6 +170,10 @@ def should_train(force: bool = False) -> bool:
         LOG.warning("Mokymo tripletų %d < %d – treniravimas praleidžiamas", count, config.MIN_TRIPLETS_TO_TRAIN)
         return False
     last = (read_json(STATE) or {}).get("train_triplets", 0)
+    if count < last:  # duomenys perkurti (reset-labels) – skaičiuojama nuo nulio
+        LOG.info("Tripletų %d < %d paskutinio treniravimo metu – duomenys perkurti, skaičiuojama iš naujo",
+                 count, last)
+        last = 0
     return force or count - last >= config.RETRAIN_EVERY_TRIPLETS
 
 
