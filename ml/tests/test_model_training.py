@@ -37,7 +37,7 @@ MANUAL = {"kind": "life", "requires": {"text": "Requires: Whenever you gain life
 
 
 @pytest.mark.ta("TA-213")
-@pytest.mark.req("NI-25.2", "NFR-31")
+@pytest.mark.req("NI-25.2", "NFR-29")
 def test_recall_at_k_counts_hits_in_top_k():
     encode = encoder(VECTORS)
     corpus = ["Creates: Draw a card", "Creates: Gain 1 life"]
@@ -49,7 +49,7 @@ def test_recall_at_k_counts_hits_in_top_k():
 
 
 @pytest.mark.ta("TA-213", "TA-216")
-@pytest.mark.req("NI-25.2", "NI-25.4", "NFR-31", "NFR-70")
+@pytest.mark.req("NI-25.2", "NI-25.4", "NFR-29", "NFR-55")
 def test_evaluate_reports_combos_manual_by_kind_and_threshold():
     result = evaluate(encoder(VECTORS), {"test": [TRIPLET], "test_manual": [MANUAL], "validation": [TRIPLET]},
                       CREATES, k=1)
@@ -60,7 +60,7 @@ def test_evaluate_reports_combos_manual_by_kind_and_threshold():
 
 
 @pytest.mark.ta("TA-213")
-@pytest.mark.req("NI-25.2", "NFR-31")
+@pytest.mark.req("NI-25.2", "NFR-29")
 @pytest.mark.parametrize(("base", "tuned", "expected"), [
     ({"recall@10_combos": 0.4, "recall@10_manual": 0.3}, {"recall@10_combos": 0.5, "recall@10_manual": 0.4}, True),
     ({"recall@10_combos": 0.4, "recall@10_manual": 0.3}, {"recall@10_combos": 0.5, "recall@10_manual": 0.3}, False),
@@ -74,7 +74,7 @@ def test_tuned_model_must_beat_base_on_combos_and_manual_pairs(base, tuned, expe
 
 
 @pytest.mark.ta("TA-215")
-@pytest.mark.req("NI-25.3", "NFR-32")
+@pytest.mark.req("NI-25.3", "NFR-30")
 def test_threshold_uses_hard_and_equal_number_of_random_negatives():
     validation = [TRIPLET, {**TRIPLET, "negative_source": "random"}]
     positives, negatives = threshold_pairs(validation, CREATES, seed=24)
@@ -86,7 +86,7 @@ def test_threshold_uses_hard_and_equal_number_of_random_negatives():
 
 
 @pytest.mark.ta("TA-215")
-@pytest.mark.req("NI-25.3", "NFR-32")
+@pytest.mark.req("NI-25.3", "NFR-30")
 def test_threshold_maximises_f1():
     best = choose_threshold(encoder(VECTORS),
                             [("Requires: Whenever a creature dies", "Creates: Sacrifice a creature")] * 2,
@@ -113,7 +113,7 @@ def test_best_epoch_is_chosen_by_validation_recall():
 
 
 @pytest.mark.ta("TA-217")
-@pytest.mark.req("NI-25.7", "NFR-56", "NFR-69")
+@pytest.mark.req("NI-25.7", "NFR-46", "NFR-54")
 def test_package_writes_version_into_model_and_archive(tmp_path, monkeypatch):
     import model_training.__main__ as cli
 

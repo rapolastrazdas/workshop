@@ -66,7 +66,7 @@ test('TA-021 NI-02.1 NI-02.2: cancel, close button and Escape keep account and c
   await expect(page.getByRole('button', { name: 'Atsijungti', exact: true })).toBeVisible()
 })
 
-test('session expiring during confirmation closes the dialog', async ({ page }) => {
+test('TA-026 FR-05 MSG-07: session expiring during confirmation closes the dialog', async ({ page }) => {
   await register(page, email())
   await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem('workshop.session')!)

@@ -67,7 +67,7 @@ test('TA-080 NI-06.2: blank and overlong names cannot be saved', async ({ page }
   }
 })
 
-test('rename with unknown import opens the existing import result dialog', async ({ page }) => {
+test('TA-081 FR-10: rename with unknown import opens the existing import result dialog', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await dialog.getByLabel('Pavadinimas', { exact: true }).fill('Importo nustatymai')

@@ -8,12 +8,12 @@
 // Įvestis: Kaladė su kortomis, kurių manos vertė 0–7, žemėmis ir svarstomomis
 // Laukiama: Grupės 0, 1, 2, 3, 4, 5, 6+ ir „Žemės“ su kortų skaičiumi; svarstomos atskirai ir
 //   neįskaičiuotos į kortų skaičių
-// test('TA-083 FR-12 NFR-29 UI-01: …')
+// test('TA-083 FR-12 NFR-27 UI-01: …')
 
 // TA-084 · TS-13 · I + E · planuojamas
 // Įvestis: Kito naudotojo kaladės ir neegzistuojančios kaladės ID
 // Laukiama: Abiem atvejais tas pats atsakymas ir MSG-13
-// test('TA-084 FR-12 NFR-79 MSG-13: …')
+// test('TA-084 FR-12 NFR-63 MSG-13: …')
 
 // TA-085 · TS-13 · E · planuojamas
 // Įvestis: Tuščia kaladė
@@ -28,18 +28,18 @@
 // TA-091 · TS-13 · E · planuojamas
 // Įvestis: Serveris grąžina 500 (Playwright `route`)
 // Laukiama: Pakeitimas atšaukiamas sąsajoje, rodomas MSG-21
-// test('TA-091 FR-16 NFR-39 MSG-21: …')
+// test('TA-091 FR-16 NFR-31 MSG-21: …')
 
 // TA-093 · TS-13 · I + E · neįgyvendinta
 // Įvestis: Kaladė su žinomu sinergijų grafu
 // Laukiama: Eilutėse ryšių skaičiai sveikaisiais skaičiais su ↙ ir ↗; manos ir savęs ryšiai
 //   neįskaičiuoti; atsietai kortai 0 ir 0
-// test('TA-093 FR-12 FR-29 NFR-27: …')
+// test('TA-093 FR-12 FR-29 NFR-25: …')
 
 // TA-094 · TS-13 · E · planuojamas
 // Įvestis: Manos kainos ir spalvos
 // Laukiama: Vaizduojamos „Scryfall“ manos simbolių paveikslėliais
-// test('TA-094 NFR-28 UI-02 UI-17: …')
+// test('TA-094 NFR-26 UI-02 UI-17: …')
 
 // TA-095 · TS-13 · E · planuojamas
 // Įvestis: Paieškos rezultatų ir redaktoriaus mygtukai

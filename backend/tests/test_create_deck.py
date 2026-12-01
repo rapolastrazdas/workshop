@@ -157,6 +157,8 @@ def test_overlong_import_is_rejected_without_writing_a_deck(account):
     assert boundary.json()["import_result"]["imported"] == 1000
 
 
+@pytest.mark.ta("TA-072")
+@pytest.mark.req("FR-08", "FR-09")
 def test_corrected_import_accumulates_in_existing_deck(account):
     http, _, headers, _ = account
     data = http.post("/api/decks", headers=headers, json={"card_list": "Lightning Bolt\nabc"}).json()
@@ -166,6 +168,8 @@ def test_corrected_import_accumulates_in_existing_deck(account):
     assert retry.json()["import_result"]["imported"] == 2
 
 
+@pytest.mark.ta("TA-175")
+@pytest.mark.req("NFR-63")
 def test_foreign_import_cannot_modify_deck(account):
     http, factory, headers, _ = account
     other = http.post("/api/auth/register", json={"email": "other@example.com", "password": "Password123!", "password_confirmation": "Password123!"}).json()
@@ -202,7 +206,7 @@ def test_name_normalization_and_double_face_alias_contract():
 
 
 @pytest.mark.ta("TA-077")
-@pytest.mark.req("NFR-66")
+@pytest.mark.req("FR-08")
 @pytest.mark.parametrize("card_list", [
     pytest.param("2 Lightning Bolt (M10) 146\n1 Fable of the Mirror-Breaker (NEO) 141", id="moxfield"),
     pytest.param("2x Lightning Bolt (m10) 146\n1x Fable of the Mirror-Breaker (neo)", id="archidekt"),

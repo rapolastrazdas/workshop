@@ -12,4 +12,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: 31 paieška per minutę iš vieno IP visais režimais kartu
 # Laukiama: 31-a gauna 429 ir MSG-40; riba imama iš konfigūracijos
 # @pytest.mark.ta("TA-037")
-# @pytest.mark.req("NFR-85", "MSG-40")
+# @pytest.mark.req("NFR-68", "MSG-40")

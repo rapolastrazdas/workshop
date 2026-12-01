@@ -12,7 +12,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Žetonas po 7 d. − 1 min ir po 7 d. + 1 min
 # Laukiama: Pirmu atveju galioja, antru – 401
 # @pytest.mark.ta("TA-015")
-# @pytest.mark.req("FR-02", "NFR-78")
+# @pytest.mark.req("FR-02", "NFR-62")
 
 # TA-018 · TS-03 · I + E · planuojamas
 # Įvestis: Žetonas pasibaigęs, naudotojas prideda kortą
@@ -24,10 +24,10 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Žetonas su pakeistu parašu
 # Laukiama: 401
 # @pytest.mark.ta("TA-019")
-# @pytest.mark.req("NFR-78")
+# @pytest.mark.req("NFR-62")
 
 # TA-025 · TS-04 · I · planuojamas
 # Įvestis: Paskyra pašalinta viename įrenginyje, kitame naudojamas senas žetonas
 # Laukiama: 401
 # @pytest.mark.ta("TA-025")
-# @pytest.mark.req("NFR-78")
+# @pytest.mark.req("NFR-62")

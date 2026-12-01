@@ -59,7 +59,7 @@ def test_add_and_decrease_card_quantity(decks_data):
 
 
 @pytest.mark.ta("TA-092")
-@pytest.mark.req("NFR-39", "NFR-04")
+@pytest.mark.req("NFR-31", "NFR-04")
 def test_card_move_rolls_back_both_lists_after_database_failure(decks_data):
     http, factory, headers, _, ids, _ = decks_data
     deck_id = ids[0]
