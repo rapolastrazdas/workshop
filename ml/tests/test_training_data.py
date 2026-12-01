@@ -297,6 +297,93 @@ def test_rejected_key_or_model_stops_label_with_a_clear_error(work, code):
     assert list(read_jsonl(pipeline.LINKS)) == []
 
 
+def http_error(provider, code: int, body: bytes = b""):
+    import io
+    import urllib.error
+
+    return urllib.error.HTTPError(provider.get("url", "x"), code, "error", {}, io.BytesIO(body))
+
+
+@pytest.mark.ta("TA-201")
+@pytest.mark.req("NI-24.4")
+def test_invalid_json_http_400_rejects_the_batch_instead_of_stopping_label(work):
+    setup_work(records())
+    calls = []
+
+    def transport(provider, body):
+        calls.append(body["messages"][1]["content"].count("Pair "))
+        raise http_error(provider, 400, b'{"error": {"code": "json_validate_failed"}}')
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    pipeline.label(pool)                                     # nesustoja ir neužstringa
+    assert len(calls) == config.LLM_RETRIES + 1
+    assert {r["id"] for r in read_jsonl(pipeline.REJECTED)} == {"p1", "p2"}
+    assert "json_validate_failed" in next(read_jsonl(pipeline.REJECTED))["error"]
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
+@pytest.mark.parametrize("failure", [429, 503, "timeout"])
+def test_failing_provider_is_switched_off_and_the_other_one_is_used(work, failure):
+    providers = [
+        {"name": "a", "model": "m", "requests_per_minute": 60, "requests_per_day": None, "tokens_per_day": None},
+        {"name": "b", "model": "m", "requests_per_minute": 1, "requests_per_day": None, "tokens_per_day": None},
+    ]
+    calls = []
+
+    def transport(provider, body):
+        calls.append(provider["name"])
+        if provider["name"] == "a":
+            if failure == "timeout":
+                raise TimeoutError("timed out")
+            raise http_error(provider, failure)
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    clock = FakeClock()
+    pool = llm.ProviderPool(providers, transport=transport, clock=clock, sleep=clock.sleep)
+    for _ in range(3):
+        assert pool.chat("s", "u") == "{}"
+    assert "a" in pool.disabled and calls.count("b") == 3
+    assert calls.count("a") == (1 if failure == 429 else llm.ProviderPool.MAX_FAILURES)
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+def test_label_stops_gracefully_when_no_provider_works(work):
+    setup_work(records())
+
+    def transport(provider, body):
+        raise http_error(provider, 503)
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    pipeline.label(pool)                                     # be klaidos: tęsiama kitą kartą
+    assert list(read_jsonl(pipeline.LINKS)) == [] and list(read_jsonl(pipeline.REJECTED)) == []
+    assert set(pool.disabled) == {p["name"] for p in config.LLM_PROVIDERS}
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+def test_label_has_its_own_earlier_deadline(work, monkeypatch):
+    setup_work(records())
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=lambda p, b: pytest.fail("užklausa"),
+                            sleep=lambda s: None)
+    monkeypatch.setattr(config, "LABEL_DEADLINE", 1.0)
+    pipeline.label(pool)
+    assert list(read_jsonl(pipeline.LINKS)) == []
+
+
+def test_report_shows_progress_usage_and_keeps_history(work, monkeypatch):
+    monkeypatch.setattr(config, "PROGRESS_FILE", work / "progress.jsonl")
+    setup_work(records())
+    write_jsonl(pipeline.LINKS, [{"id": "p1", "split": "train", "links": [{"kind": "life"}]}])
+    write_jsonl(pipeline.REJECTED, [{"id": "p2", "stage": "label", "error": "nėra atsakymo 1"}])
+    first = pipeline.report()
+    assert "| Poros apdorotos (label) | 2 / 2 (100 %) |" in first
+    assert "life: 1" in first and "label: nėra atsakymo 1 – 1" in first
+    assert "Tempas" in pipeline.report()                     # antras paleidimas – yra istorija
+    assert len(list(read_jsonl(config.PROGRESS_FILE))) == 2
+
+
 @pytest.mark.ta("TA-205")
 @pytest.mark.req("NI-24.7")
 def test_manual_pairs_are_resolved_by_name_and_excerpt():
