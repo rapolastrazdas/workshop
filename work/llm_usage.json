@@ -1,8 +1,8 @@
 {
   "2026-12-01": {
     "cerebras": {
-      "requests": 136,
-      "tokens": 298592
+      "requests": 354,
+      "tokens": 998004
     },
     "groq": {
       "requests": 110,
