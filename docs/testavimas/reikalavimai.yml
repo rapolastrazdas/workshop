@@ -9,42 +9,188 @@ reikalavimai:
 - id: NI-01
   pavadinimas: Registracija, prisijungimas ir atsijungimas
   busena: įgyvendinta
+- id: NI-01.1
+  pavadinimas: "Registracijos formoje yra laukai „El. paštas“, „Slaptažodis“, „Pakartokite slaptažodį“ ir mygtukas „Registruotis“."
+- id: NI-01.2
+  pavadinimas: "Pateikus formą tikrinama, ar el. pašto formatas teisingas, ar slaptažodį sudaro nuo 9 iki 128 simbolių ir ar abu slaptažodžiai sutampa. Klaida rodoma prie atitinkamo lauko."
+- id: NI-01.3
+  pavadinimas: "Jei el. paštas jau užregistruotas, rodomas pranešimas „Šis el. paštas jau užregistruotas.“ ir paskyra nesukuriama."
+- id: NI-01.4
+  pavadinimas: "Slaptažodis saugomas tik kaip maiša (hash)."
+- id: NI-01.5
+  pavadinimas: "Užsiregistravęs naudotojas automatiškai prisijungia ir nukreipiamas į puslapį „Mano kaladės“."
+- id: NI-01.6
+  pavadinimas: "Įvedus teisingą el. paštą ir slaptažodį išduodamas prieigos žetonas, o naudotojas nukreipiamas į puslapį „Mano kaladės“."
+- id: NI-01.7
+  pavadinimas: "Įvedus neteisingą el. paštą arba slaptažodį rodomas tas pats pranešimas, neatskleidžiant, kuris laukas klaidingas."
+- id: NI-01.8
+  pavadinimas: "Neprisijungęs lankytojas, atidaręs kaladžių sąrašo ar kaladės puslapį, nukreipiamas į prisijungimo puslapį."
+- id: NI-01.9
+  pavadinimas: "Paspaudus „Atsijungti“, prieigos žetonas pašalinamas ir naudotojas nukreipiamas į svečio pagrindinį puslapį."
+- id: NI-01.10
+  pavadinimas: "Pasibaigus sesijai naudotojui parodomas pranešimas ir jis nukreipiamas į prisijungimo puslapį."
 - id: NI-02
   pavadinimas: Paskyros šalinimas
   busena: įgyvendinta
+- id: NI-02.1
+  pavadinimas: "Puslapio antraštėje yra mygtukas „Šalinti paskyrą“."
+- id: NI-02.2
+  pavadinimas: "Šalinimą reikia patvirtinti įvedant slaptažodį."
+- id: NI-02.3
+  pavadinimas: "Įvedus neteisingą slaptažodį rodoma klaida ir niekas nepašalinama."
+- id: NI-02.4
+  pavadinimas: "Patvirtinus pašalinama paskyra ir visos jos kaladės."
+- id: NI-02.5
+  pavadinimas: "Naudotojas atjungiamas ir nukreipiamas į svečio pagrindinį puslapį."
 - id: NI-03
   pavadinimas: Kaladžių sąrašo peržiūra
   busena: įgyvendinta
+- id: NI-03.1
+  pavadinimas: "Prisijungus rodomas puslapis „Mano kaladės“ su kaladžių skaičiumi."
+- id: NI-03.2
+  pavadinimas: "Kiekviena kaladė rodoma kortele su pavadinimu, spalvomis (pagal pagrindinių kortų spalvas) ir pagrindinių kortų skaičiumi."
+- id: NI-03.3
+  pavadinimas: "Paspaudus kaladės kortelę atidaromas jos redaktorius."
+- id: NI-03.4
+  pavadinimas: "Jei kaladžių nėra, rodomas kvietimas sukurti pirmąją kaladę."
+- id: NI-03.5
+  pavadinimas: "Puslapyje yra mygtukas „+ Nauja kaladė“ (NI-04)."
+- id: NI-03.6
+  pavadinimas: "Naudotojas mato tik savo kalades. Atidarius kito naudotojo kaladės adresą rodomas pranešimas „Kaladė nerasta“."
 - id: NI-04
   pavadinimas: Naujos kaladės sukūrimas
   busena: įgyvendinta
+- id: NI-04.1
+  pavadinimas: "Paspaudus „+ Nauja kaladė“ atidaromas langas „Nauja kaladė“."
+- id: NI-04.2
+  pavadinimas: "Pavadinimas gali būti iki 100 simbolių. Palikus lauką tuščią, kaladei suteikiamas pavadinimas „Nauja kaladė“. Vienodi kaladžių pavadinimai leidžiami."
+- id: NI-04.3
+  pavadinimas: "Laukas „Kortų sąrašas“ nebūtinas. Jį užpildžius kortos importuojamos pagal NI-05 (nuo 2 sprinto)."
+- id: NI-04.4
+  pavadinimas: "Paspaudus „Sukurti“ kaladė išsaugoma, atsiranda sąraše „Mano kaladės“ ir atidaromas jos redaktorius."
+- id: NI-04.5
+  pavadinimas: "Paspaudus „Atšaukti“ arba „×“ kaladė nesukuriama."
 - id: NI-05
   pavadinimas: Kortų sąrašo importas
   busena: įgyvendinta
+- id: NI-05.1
+  pavadinimas: "Sąrašą galima importuoti kuriant kaladę (NI-04) ir kaladės nustatymuose (NI-06). Nustatymuose kortos pridedamos prie esamų. Importuojamame tekste gali būti ne daugiau kaip 1 000 eilučių; ilgesniam sąrašui rodoma klaida „Kortų sąraše gali būti ne daugiau kaip 1 000 eilučių.“"
+- id: NI-05.2
+  pavadinimas: "Atpažįstami eilučių formatai „4 Lightning Bolt“, „4x Lightning Bolt“ ir „Lightning Bolt“ (kiekis 1). Kiekis turi būti sveikasis skaičius nuo 1 iki 500."
+- id: NI-05.3
+  pavadinimas: "Pavadinimai atpažįstami nepaisant raidžių dydžio, kablelių ir apostrofų. Dvipusė korta atpažįstama ir pagal pirmosios pusės pavadinimą, ir pagal abiejų pusių pavadinimą, pvz., „Fable of the Mirror-Breaker // Reflection of Kiki“."
+- id: NI-05.4
+  pavadinimas: "Tuščios eilutės praleidžiamos. Po eilutės „Svarstomos“ arba „Maybeboard“ esančios kortos įtraukiamos į svarstomų kortų sąrašą."
+- id: NI-05.5
+  pavadinimas: "Neteisingo formato eilutės (pvz., „0 Sol Ring“, „-2 Sol Ring“, „501 Island“), kitos antraštės (pvz., „Deck“, „Sideboard“) ir eilutės su nerastu kortos pavadinimu (pvz., „abc“) laikomos neatpažintomis. Po importo neatpažintos eilutės parodomos naudotojui. Jas galima pataisyti ir importuoti dar kartą arba praleisti."
+- id: NI-05.6
+  pavadinimas: "Jei ta pati korta nurodyta keliose eilutėse arba jau yra kaladėje, kiekis pridedamas prie esamo kiekio."
+- id: NI-05.7
+  pavadinimas: "Atpažintos kortos įrašomos iš karto, be atskiro naudotojo patvirtinimo. Jei neatpažinta nė viena eilutė, kaladė lieka tuščia."
+- id: NI-05.8
+  pavadinimas: "Pagrindinių kortų skaičius ribojamas kaip NI-09 (iki 500). Jei importuojamas sąrašas ribą viršytų, perteklinės kortos (taip pat ir eilutės kiekio dalis, kuri netelpa) įrašomos į svarstomas, o naudotojui pranešama, kiek kortų perkelta."
 - id: NI-06
   pavadinimas: Kaladės nustatymų redagavimas
   busena: įgyvendinta
+- id: NI-06.1
+  pavadinimas: "Redaktoriuje paspaudus „Nustatymai“ atidaromas langas „Kaladės nustatymai“ su dabartinėmis reikšmėmis."
+- id: NI-06.2
+  pavadinimas: "Galima keisti pavadinimą (1–100 simbolių)."
+- id: NI-06.3
+  pavadinimas: "Lauke „Kortų importas“ įklijuotos kortos pridedamos prie kaladės pagal NI-05."
+- id: NI-06.4
+  pavadinimas: "„Išsaugoti“ įrašo pakeitimus, ir jie iš karto matomi redaktoriuje."
+- id: NI-06.5
+  pavadinimas: "„Atšaukti“ arba „×“ uždaro langą nieko nekeisdami."
+- id: NI-06.6
+  pavadinimas: "Lango apačioje yra mygtukai „Eksportuoti“ (nuo 3 sprinto, NI-12) ir „Ištrinti kaladę“ (NI-07)."
 - id: NI-07
   pavadinimas: Kaladės ištrynimas
   busena: įgyvendinta
+- id: NI-07.1
+  pavadinimas: "Mygtukas „Ištrinti kaladę“ yra kaladės nustatymų lange."
+- id: NI-07.2
+  pavadinimas: "Patvirtinimo lange rodomas įspėjimas, kad kaladė ir visos jos kortos bus ištrintos negrįžtamai."
+- id: NI-07.3
+  pavadinimas: "Ištrinti galima tik savo kaladę: jei kaladės nėra arba ji priklauso kitam naudotojui, rodomas pranešimas „Kaladė nerasta.“"
+- id: NI-07.4
+  pavadinimas: "Patvirtinus ištrinama kaladė su visomis jos kortomis, o naudotojas grąžinamas į puslapį „Mano kaladės“."
+- id: NI-07.5
+  pavadinimas: "„Atšaukti“ arba „×“ palieka kaladę nepakeistą."
 - id: NI-08
   pavadinimas: Kaladės turinio peržiūra
   busena: įgyvendinta
+- id: NI-08.1
+  pavadinimas: "Redaktoriaus viršuje rodomas kaladės pavadinimas, spalvos ir pagrindinių kortų skaičius."
+- id: NI-08.2
+  pavadinimas: "Pagrindinės kortos rodomos grupėmis pagal manos vertę (0, 1, 2, 3, 4, 5, 6+) ir atskira grupe „Žemės“. Prie kiekvienos grupės nurodomas kortų skaičius."
+- id: NI-08.3
+  pavadinimas: "Kiekvienoje kortos eilutėje rodomas kiekis, pavadinimas, manos kaina, ją įgalinančių ir jos įgalinamų kortų skaičiai (nuo 3 sprinto, NI-22)."
+- id: NI-08.4
+  pavadinimas: "Svarstomos kortos rodomos atskiroje skiltyje „Svarstomos kortos (N)“. Jos neįskaičiuojamos į kortų skaičių ir sinergijų analizę."
+- id: NI-08.5
+  pavadinimas: "Tuščioje kaladėje rodomas kvietimas ieškoti arba importuoti kortų."
 - id: NI-09
   pavadinimas: Kortų pridėjimas, kiekio keitimas ir šalinimas
   busena: įgyvendinta
+- id: NI-09.1
+  pavadinimas: "Redaktoriaus paieškos rezultatuose prie kiekvienos kortos yra mygtukai „+ Pagrindinis“ ir „+ Svarstomos“."
+- id: NI-09.2
+  pavadinimas: "Pridedant kortą, kurios sąraše dar nėra, jos kiekis yra 1. Jei korta jau yra, kiekis padidinamas vienetu."
+- id: NI-09.3
+  pavadinimas: "Redaktoriuje kortos kiekį galima padidinti arba sumažinti mygtukais „+“ ir „−“. Sumažinus kiekį iki 0, korta pašalinama."
+- id: NI-09.4
+  pavadinimas: "Kiekvienas pakeitimas išsaugomas automatiškai, o kortų skaičius atnaujinamas iš karto."
+- id: NI-09.5
+  pavadinimas: "Kaladėje gali būti ne daugiau kaip 500 pagrindinių kortų. Ribojimas techninis: kad sinergijų analizė, ypač bendruomenių aptikimas, truktų priimtiną laiką. Riba bus patikslinta išbandžius prototipą. Svarstomų kortų skaičius neribojamas. Viršijus ribą rodomas pranešimas, o korta nepridedama."
+- id: NI-09.6
+  pavadinimas: "Nepavykus išsaugoti, rodomas pranešimas „Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.“, o pakeitimas atšaukiamas."
 - id: NI-10
   pavadinimas: Kortų perkėlimas tarp pagrindinių ir svarstomų
   busena: įgyvendinta
+- id: NI-10.1
+  pavadinimas: "Prie kiekvienos kortos yra veiksmas „Perkelti į svarstomas“ arba „Perkelti į pagrindines“."
+- id: NI-10.2
+  pavadinimas: "Perkeliama korta pašalinama iš vieno sąrašo ir pridedama į kitą su tuo pačiu kiekiu. Jei ten ji jau yra, kiekiai sudedami."
+- id: NI-10.3
+  pavadinimas: "Kortų skaičius ir (nuo 3 sprinto) sinergijų analizė atnaujinami iš karto."
+- id: NI-10.4
+  pavadinimas: "Pakeitimas išsaugomas automatiškai, kaip aprašyta NI-09."
 - id: NI-11
   pavadinimas: Kortos informacijos peržiūra
   busena: įgyvendinta
+- id: NI-11.1
+  pavadinimas: "Paspaudus kortą paieškos rezultatuose arba redaktoriuje atidaromas kortos informacijos langas."
+- id: NI-11.2
+  pavadinimas: "Lange rodomas kortos paveikslėlis, pavadinimas, manos kaina, tipas, taisyklių tekstas, jėga ir ištvermė (jei yra) ir iliustratoriaus vardas. Dvipusės kortos rodomos abi pusės: abu paveikslėliai ir abiejų pusių duomenys."
+- id: NI-11.3
+  pavadinimas: "Nuo 3 sprinto lange visada yra mygtukas „Rasti panašias“ (NI-15), taip pat ir svečiui. Jį paspaudus langas uždaromas ir įjungiamas paieškos režimas „Panašios kortos“."
+- id: NI-11.4
+  pavadinimas: "Kaladės redaktoriuje lange taip pat rodomi skaitikliai „Pagrindinės“ ir „Svarstomos“ su kortos kiekiu kiekviename sąraše ir mygtukais „+“ bei „−“, o nuo 3 sprinto – ir kortos sąveikos (NI-22)."
+- id: NI-11.5
+  pavadinimas: "Langas uždaromas mygtuku „×“ arba klavišu Esc."
+- id: NI-11.6
+  pavadinimas: "Paveikslėliai rodomi pagal „Scryfall“ nuorodas ir sistemos serveryje nesaugomi."
 - id: NI-12
   pavadinimas: Kaladės eksportas į tekstą
   busena: neįgyvendinta
 - id: NI-13
   pavadinimas: Kortų paieška pagal pavadinimą ir „Scryfall“ sintaksę
   busena: įgyvendinta
+- id: NI-13.1
+  pavadinimas: "Paieška pasiekiama svečiui pagrindiniame puslapyje, o naudotojui puslapyje „Mano kaladės“ ir redaktoriuje."
+- id: NI-13.2
+  pavadinimas: "Režimu „Sintaksė“ užklausa per sistemos serverį siunčiama į „Scryfall“ API. Palaikomas ir dalinis pavadinimas, ir „Scryfall“ sintaksė, pvz., „t:instant c:u“. Serveris prie užklausos prideda filtrą „game:paper -st:token -st:memorabilia -st:minigame -st:alchemy“ ir praleidžia kortas, kurių nėra sistemos duomenų bazėje, todėl rodomos tik į sistemą įkeltos kortos (be žetonų, „Alchemy“ ir kitų tik skaitmeninių kortų)."
+- id: NI-13.3
+  pavadinimas: "Rezultatai rodomi paspaudus paieškos mygtuką arba Enter. Įvestas tekstas lieka lauke. Paieškos mygtukas neaktyvus, kol laukas tuščias, o užklausa gali būti ne ilgesnė nei 950 simbolių."
+- id: NI-13.4
+  pavadinimas: "Rezultatai rodomi kortų paveikslėlių tinkleliu su pavadinimais ir tipais. Iš pradžių rodomi pirmieji 8 rezultatai, užrašas „Rodoma X iš N kortų“ ir mygtukas „Rodyti daugiau (N)“, kuris prideda kitus 24 rezultatus (skliaustuose – kiek rezultatų dar liko). Režimu „Sintaksė“ rezultatai rikiuojami pagal pavadinimą, kaip juos grąžina „Scryfall“."
+- id: NI-13.5
+  pavadinimas: "Puslapyje „Mano kaladės“ rezultatus galima paslėpti ir vėl parodyti mygtuku „Slėpti rezultatus (N)“ / „Rodyti rezultatus (N)“."
+- id: NI-13.6
+  pavadinimas: "Jei nieko nerasta, rodomas pranešimas „Kortų nerasta“. Jei „Scryfall“ nepasiekiamas, rodomas pranešimas apie laikiną klaidą. Jei „Scryfall“ atmeta užklausą dėl neteisingos sintaksės, rodomas pranešimas „Užklausa neteisinga. Patikrinkite sintaksę.“ Iš vieno IP adreso viršijus 30 paieškų per minutę ribą, rodomas pranešimas „Per daug paieškų. Palaukite minutę.“"
+- id: NI-13.7
+  pavadinimas: "Laikomasi „Scryfall“ API taisyklių: siunčiamos antraštės „User-Agent“ ir „Accept“, ne daugiau kaip 10 užklausų per sekundę, atsakymai 24 valandas saugomi talpykloje."
 - id: NI-14
   pavadinimas: Semantinė kortų paieška pagal efektą (DI)
   busena: neįgyvendinta

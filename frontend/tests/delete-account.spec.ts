@@ -12,7 +12,7 @@ async function register(page: Page, address: string) {
   await expect(page).toHaveURL(/\/mano-kalades$/)
 }
 
-test('deletion confirms password, handles errors, removes account and signs out', async ({ page }) => {
+test('TA-021 TA-022 TA-023 NI-02.1 NI-02.2 NI-02.3 NI-02.4 NI-02.5: deletion confirms password, handles errors, removes account and signs out', async ({ page }) => {
   const address = email()
   await register(page, address)
   const oldToken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('workshop.session')!).access_token)
@@ -44,7 +44,7 @@ test('deletion confirms password, handles errors, removes account and signs out'
   await expect(page.getByText('Paskyra pašalinta.', { exact: true })).toHaveCount(0)
 })
 
-test('cancel, close button and Escape keep account and clear password', async ({ page }) => {
+test('TA-021 NI-02.1 NI-02.2: cancel, close button and Escape keep account and clear password', async ({ page }) => {
   await register(page, email())
   const trigger = page.getByRole('button', { name: 'Šalinti paskyrą', exact: true })
   await trigger.click()

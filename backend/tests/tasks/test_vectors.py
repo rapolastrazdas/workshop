@@ -74,8 +74,8 @@ def sync(qdrant: FakeQdrant, state_encoder) -> dict:
         return sync_states(db, CARDS_ALIAS, STATES_ALIAS, state_encoder)
 
 
-@pytest.mark.ta("TA-155")
-@pytest.mark.req("FR-34", "NFR-06", "NFR-49")
+@pytest.mark.ta("TA-147", "TA-155")
+@pytest.mark.req("FR-34", "NFR-06", "NFR-49", "NI-23.1")
 def test_every_state_is_stored_with_vector_kind_card_colors_and_model_version(tmp_path):
     qdrant = FakeQdrant()
     catalog(qdrant, {1: ARTIST, 2: DRAWER})
@@ -109,21 +109,27 @@ def test_same_model_encodes_only_changed_cards_and_new_model_rebuilds_everything
     altar_states = {i for i, p in qdrant.points(STATES_ALIAS).items() if p["payload"]["card_id"] == card_id(3)}
     assert altar_states
 
-    # Ta pati versija: pakeista viena korta, viena pašalinta – vektorizuojama tik pakeista.
-    catalog(qdrant, {1: ARTIST, 2: card(2, "Whenever you gain life, scry 1.", colors=("W",))}, "cards__ni23_b")
+    # Ta pati versija: vektorizuojamos tik nauja ir pakeista kortos.
+    catalog(qdrant, {
+        1: ARTIST,
+        2: card(2, "Whenever you gain life, scry 1.", colors=("W",)),
+        4: card(4, "When this creature enters, create a Treasure token."),
+    }, "cards__ni23_b")
     same, model = encoder(tmp_path / "reloaded", "model-v1")
     counts = sync(qdrant, same)
     encoded = [text for call in model.calls for text in call]
-    assert encoded and all(text in {p["payload"]["text"] for p in qdrant.points(STATES_ALIAS).values()
-                                    if p["payload"]["card_id"] == card_id(2)} for text in encoded)
-    assert counts["encoded_cards"] == 1 and counts["unchanged_cards"] == 1
+    states = [point["payload"] for point in qdrant.points(STATES_ALIAS).values()]
+    for changed_id in (card_id(2), card_id(4)):
+        texts = {state["text"] for state in states if state["card_id"] == changed_id}
+        assert texts and texts.issubset(encoded)
+    assert counts["encoded_cards"] == 2 and counts["unchanged_cards"] == 1
     assert not altar_states & qdrant.points(STATES_ALIAS).keys()
     assert qdrant.aliases[STATES_ALIAS] == v1_collection
 
     # Nauja versija: visos būsenos į naują kolekciją, alias perjungiamas, senoji pašalinama.
     second, model = encoder(tmp_path, "model-v2")
     counts = sync(qdrant, second)
-    assert counts["encoded_cards"] == 2 and counts.get("unchanged_cards", 0) == 0
+    assert counts["encoded_cards"] == 3 and counts.get("unchanged_cards", 0) == 0
     assert qdrant.aliases[STATES_ALIAS] != v1_collection and v1_collection not in qdrant.collections
     assert {p["payload"]["model_version"] for p in qdrant.points(STATES_ALIAS).values()} == {"model-v2"}
 
