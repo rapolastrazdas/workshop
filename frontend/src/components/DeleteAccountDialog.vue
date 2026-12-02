@@ -45,10 +45,10 @@ async function removeAccount() {
   }
   busy.value = true
   try {
-    await api('/auth/account', { method: 'DELETE', body: JSON.stringify({ password: password.value }) })
+    await api('/account', { method: 'DELETE', body: JSON.stringify({ password: password.value }) })
     password.value = ''
     clearSession()
-    showNotice('Paskyra ištrinta.', '/')
+    showNotice('Paskyra pašalinta.', '/')
     emit('close')
     await router.replace({ name: 'home' })
   } catch (error) {
@@ -83,7 +83,7 @@ async function removeAccount() {
       <div v-if="message" class="error-banner" role="alert">{{ message }}</div>
       <div class="dialog-actions">
         <button class="button" type="button" :disabled="busy" @click="cancel()">Atšaukti</button>
-        <button class="button button-destructive" type="submit" :disabled="busy">{{ busy ? 'Šalinama…' : 'Šalinti paskyrą' }}</button>
+        <button class="button button-destructive" type="submit" :disabled="busy || !password">{{ busy ? 'Šalinama…' : 'Šalinti paskyrą' }}</button>
       </div>
     </form>
   </dialog>

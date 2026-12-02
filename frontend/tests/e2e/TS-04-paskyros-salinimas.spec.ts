@@ -20,7 +20,7 @@
 // Įvestis: Teisingas slaptažodis; naudotojas turi 2 kalades su kortomis
 // Laukiama: Pašalinamas naudotojas, jo kaladės ir kaladžių sudėtis (įrašų skaičius 0); atidaromas
 //   L-01 su MSG-11
-// test('TA-023 FR-05 NFR-05 NFR-91 MSG-11: …')
+// test('TA-023 FR-05 NFR-05 NFR-74 MSG-11: …')
 
 // TA-026 · TS-04 · E · planuojamas
 // Įvestis: Šalinama su pasibaigusiu žetonu

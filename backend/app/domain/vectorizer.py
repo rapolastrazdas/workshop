@@ -1,8 +1,8 @@
 """Vektorizavimo komponentas «DI» (NI-25): kortų būsenos ir paieškos užklausos paverčiamos vektoriais.
 
-Suderintas modelis parsisiunčiamas iš „GitHub Releases“ pagal žymą MODEL_VERSION (NFR-56) ir
+Suderintas modelis parsisiunčiamas iš „GitHub Releases“ pagal žymą MODEL_VERSION (NFR-46) ir
 laikomas bendrame tome MODEL_DIR/<versija>. Vektoriai skaičiuojami „sentence-transformers“
-biblioteka procesoriumi (NFR-24, NFR-54). Kol MODEL_VERSION nenustatytas, sistema veikia be
+biblioteka procesoriumi (NFR-24, NFR-44). Kol MODEL_VERSION nenustatytas, sistema veikia be
 vektorių: kortų būsenos neskaičiuojamos, semantinė paieška nepasiekiama.
 """
 
@@ -34,7 +34,7 @@ class ModelUnavailable(Exception):
     """Modelio nepavyko parsisiųsti arba jis neatitinka nurodytos versijos."""
 
 
-# --- Modelio parsisiuntimas (NFR-56, NFR-69) ---
+# --- Modelio parsisiuntimas (NFR-46, NFR-54) ---
 
 def model_version() -> str:
     return os.getenv("MODEL_VERSION", "").strip()
@@ -116,7 +116,7 @@ def default_loader(path: Path):
 
 
 class StateEncoder:
-    """Suderintas modelis: būsenų ir užklausų vektoriai, slenkstis (NFR-32) ir versija (NFR-69)."""
+    """Suderintas modelis: būsenų ir užklausų vektoriai, slenkstis (NFR-30) ir versija (NFR-54)."""
 
     def __init__(self, path: Path, version: str, loader: Callable = default_loader):
         self.path, self.version, self._loader, self._model = path, version, loader, None
@@ -146,7 +146,7 @@ class StateEncoder:
         return [[float(x) for x in row] for row in vectors]
 
     def encode_query(self, text: str) -> list[float]:
-        """Realiuoju laiku vektorizuojama tik užklausa (NI-25.6, NFR-49)."""
+        """Realiuoju laiku vektorizuojama tik užklausa (NI-25.6, NFR-39)."""
         return self.encode([text])[0]
 
 
@@ -200,7 +200,7 @@ def state_records(card_id: str, payload: dict) -> list[dict]:
 
 def mark_self_sufficiency(records: list[dict], vectors: list[list[float]], threshold: float) -> None:
     """FR-34: reikalaujama būsena patenkinama pačios kortos, jei ją atitinka taisyklė (FR-33) arba
-    kurios nors tos pačios kortos kuriamos būsenos panašumas viršija slenkstį (NFR-32). Korta
+    kurios nors tos pačios kortos kuriamos būsenos panašumas viršija slenkstį (NFR-30). Korta
     savarankiška, jei patenkina visas savo reikalaujamas būsenas, išskyrus vien manos."""
     creates = [vectors[i] for i, r in enumerate(records) if r["kind"] != REQUIRES]
     sufficient = True
@@ -222,7 +222,7 @@ def mark_self_sufficiency(records: list[dict], vectors: list[list[float]], thres
 def nearest_states(text: str, limit: int, kind: str | None = None, encoder: StateEncoder | None = None,
                    client: httpx.Client | None = None) -> list[dict]:
     """Artimiausios užklausai būsenos: vektorizuojama tik užklausa, būsenų vektoriai jau
-    apskaičiuoti „Qdrant“ duomenų bazėje (NI-25.6, NFR-49)."""
+    apskaičiuoti „Qdrant“ duomenų bazėje (NI-25.6, NFR-39)."""
     encoder = encoder or get_encoder()
     if encoder is None:
         raise ModelUnavailable("MODEL_VERSION nenustatytas")

@@ -12,4 +12,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Atsarginių kopijų skriptas laikiname kataloge, 9 paleidimai
 # Laukiama: Lieka 7 naujausios kopijos
 # @pytest.mark.ta("TA-193")
-# @pytest.mark.req("NFR-46")
+# @pytest.mark.req("NFR-36")

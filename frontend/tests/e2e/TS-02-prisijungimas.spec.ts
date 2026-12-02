@@ -13,6 +13,6 @@
 // Įvestis: Neteisingas slaptažodis; neegzistuojantis el. paštas
 // Laukiama: Abiem atvejais vienodas būsenos kodas ir tekstas MSG-06, rodomas virš mygtuko kaip
 //   formos klaida
-// test('TA-012 FR-02 NFR-80 MSG-06 UI-32: …')
+// test('TA-012 FR-02 NFR-64 MSG-06 UI-32: …')
 
 export {}

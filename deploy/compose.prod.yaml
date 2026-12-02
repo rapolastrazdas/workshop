@@ -1,8 +1,8 @@
 # Serverio papildymas prie compose.yaml (naudojamas tik VM, per deploy.yml):
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build
 # - vietoj build naudojami ghcr.io atvaizdai (REPO ir IMAGE_TAG perduoda deploy.yml)
-# - prieš frontend pridedamas Caddy: HTTPS ir Let's Encrypt (NFR-21, NFR-77)
-# - konteineriai paleidžiami iš naujo po sutrikimo ar VM perkrovimo (NFR-47)
+# - prieš frontend pridedamas Caddy: HTTPS ir Let's Encrypt (NFR-21, NFR-61)
+# - konteineriai paleidžiami iš naujo po sutrikimo ar VM perkrovimo (NFR-37)
 
 services:
   db:

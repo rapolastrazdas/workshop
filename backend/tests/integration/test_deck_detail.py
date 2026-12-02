@@ -13,10 +13,10 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Grupės 0, 1, 2, 3, 4, 5, 6+ ir „Žemės“ su kortų skaičiumi; svarstomos atskirai ir
 #   neįskaičiuotos į kortų skaičių
 # @pytest.mark.ta("TA-083")
-# @pytest.mark.req("FR-12", "NFR-29", "UI-01")
+# @pytest.mark.req("FR-12", "NFR-27", "UI-01")
 
 # TA-084 · TS-13 · I + E · planuojamas
 # Įvestis: Kito naudotojo kaladės ir neegzistuojančios kaladės ID
 # Laukiama: Abiem atvejais tas pats atsakymas ir MSG-13
 # @pytest.mark.ta("TA-084")
-# @pytest.mark.req("FR-12", "NFR-79", "MSG-13")
+# @pytest.mark.req("FR-12", "NFR-63", "MSG-13")

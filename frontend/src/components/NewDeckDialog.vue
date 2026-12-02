@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, ApiError, auth } from '../api'
-import { rememberImport, type DeckWrite } from '../decks'
+import { IMPORT_LINE_ERROR, rememberImport, tooManyImportLines, type DeckWrite } from '../decks'
 import { router } from '../router'
 import { showNotice } from '../notices'
 
@@ -42,8 +42,9 @@ async function create() {
   if (Array.from(name.value.trim()).length > 100) {
     nameError.value = 'Pavadinimas negali būti ilgesnis nei 100 simbolių.'
     nameInput.value?.focus()
-    return
   }
+  if (tooManyImportLines(cardList.value)) listError.value = IMPORT_LINE_ERROR
+  if (nameError.value || listError.value) return
   busy.value = true
   try {
     const result = await api<DeckWrite>('/decks', { method: 'POST', body: JSON.stringify({ name: name.value, card_list: cardList.value }) })

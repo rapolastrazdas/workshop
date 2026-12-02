@@ -1,21 +1,30 @@
 """Kaladžių komponentas: kaladžių kūrimas, keitimas, trynimas, importas ir kortų redagavimas."""
 
 import math
+import os
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..data.database import Db
 from ..data.models import Deck, DeckCard, User
 from .auth import EXPIRED_SESSION, CurrentSession
 from .card_catalog import MANA_COLORS, CardCatalog, CardCatalogUnavailable, get_card_catalog
-from .card_list import MAIN_CARD_LIMIT, ImportResult, apply_card_import, parse_card_list
+from .card_list import ImportResult, UnrecognizedLine, parse_card_list
 
 router = APIRouter()
+MAIN_CARD_LIMIT = int(os.getenv("MAIN_CARD_LIMIT", "500"))
+if MAIN_CARD_LIMIT < 1:
+    raise ValueError("MAIN_CARD_LIMIT must be positive")
+MAX_CARD_QUANTITY = 2_147_483_647
+LONG_NAME = "Pavadinimas negali būti ilgesnis nei 100 simbolių."
+REQUIRED_NAME = "Užpildykite šį lauką."
+TOO_MANY_LINES = "Kortų sąraše gali būti ne daugiau kaip 1 000 eilučių."
+MAIN_LIMIT_ERROR = f"Kaladėje gali būti ne daugiau kaip {MAIN_CARD_LIMIT} pagrindinių kortų. Korta nepridėta."
 
 
 class DeckOut(BaseModel):
@@ -41,8 +50,16 @@ class DeckCardOut(BaseModel):
     is_land: bool
 
 
+class DeckGroupOut(BaseModel):
+    label: str
+    count: int
+    cards: list[DeckCardOut]
+
+
 class DeckDetailOut(DeckOut):
     cards: list[DeckCardOut]
+    main_groups: list[DeckGroupOut]
+    main_card_limit: int = MAIN_CARD_LIMIT
 
 
 class DeckCreate(BaseModel):
@@ -51,7 +68,7 @@ class DeckCreate(BaseModel):
 
 
 class DeckSettings(BaseModel):
-    name: str
+    name: str | None = None
     card_list: str = ""
 
 
@@ -103,16 +120,45 @@ def deck_summaries(decks: list[Deck], main_cards: list[DeckCard], colors_by_card
 
 
 def import_cards(db: Session, deck_id: int, card_list: str, catalog: CardCatalog) -> ImportResult:
+    if len(card_list.splitlines()) > 1000:
+        raise HTTPException(422, {"errors": {"card_list": TOO_MANY_LINES}})
     if len(card_list) > 200_000:
         raise HTTPException(422, {"errors": {"card_list": "Kortų sąrašas per ilgas."}})
     lines, unrecognized = parse_card_list(card_list)
     try:
         oracle_ids = catalog.find_by_names({line.name for line in lines}) if lines else {}
-        return apply_card_import(db, deck_id, lines, oracle_ids, unrecognized)
     except CardCatalogUnavailable:
         raise HTTPException(503, "Nepavyko gauti kortų duomenų. Bandykite dar kartą.") from None
-    except ValueError as error:
-        raise HTTPException(422, {"errors": {"card_list": str(error)}}) from None
+    result = ImportResult(unrecognized_lines=unrecognized, main_card_limit=MAIN_CARD_LIMIT)
+    rows = db.scalars(select(DeckCard).where(DeckCard.deck_id == deck_id)).all()
+    existing = {(row.oracle_id, row.list_name): row for row in rows}
+    remaining = max(0, MAIN_CARD_LIMIT - sum(row.quantity for row in rows if row.list_name == "main"))
+    for line in lines:
+        oracle_id = oracle_ids.get(line.name)
+        if oracle_id is None:
+            result.unrecognized_lines.append(UnrecognizedLine(text=line.text, list_name=line.list_name))
+            continue
+        if line.list_name == "main":
+            main = min(remaining, line.quantity)
+            maybe = line.quantity - main
+            remaining -= main
+            result.moved_to_maybeboard += maybe
+        else:
+            main, maybe = 0, line.quantity
+        for list_name, quantity in (("main", main), ("maybeboard", maybe)):
+            if not quantity:
+                continue
+            key = (oracle_id, list_name)
+            row = existing.get(key)
+            if row is None:
+                row = DeckCard(deck_id=deck_id, oracle_id=oracle_id, list_name=list_name, quantity=0)
+                db.add(row)
+                existing[key] = row
+            if row.quantity + quantity > MAX_CARD_QUANTITY:
+                raise HTTPException(422, {"errors": {"card_list": "Per didelis vienos kortos kiekis svarstomų kortų sąraše."}})
+            row.quantity += quantity
+        result.imported += line.quantity
+    return result
 
 
 def parse_deck_id(value: str) -> int:
@@ -130,23 +176,16 @@ def decks(session: CurrentSession, db: Db, catalog: Catalog):
 
 @router.post("/api/decks", response_model=DeckWriteOut, status_code=201)
 def create_deck(data: DeckCreate, session: CurrentSession, db: Db, catalog: Catalog):
-    name = data.name.strip()
+    name = data.name.strip() or "Nauja kaladė"
     if len(name) > 100:
-        raise HTTPException(422, {"errors": {"name": "Pavadinimas negali būti ilgesnis nei 100 simbolių."}})
-    # Serialize creations for one owner, including automatic name assignment.
+        raise HTTPException(422, {"errors": {"name": LONG_NAME}})
     owner = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
     if owner is None:
         raise HTTPException(401, EXPIRED_SESSION)
-    if not name:
-        existing_names = list(db.scalars(select(Deck.name).where(Deck.user_id == owner.id)))
-        number = len(existing_names) + 1
-        while f"Nauja kaladė {number}" in existing_names:
-            number += 1
-        name = f"Nauja kaladė {number}"
     deck = Deck(user_id=owner.id, name=name)
     db.add(deck)
     db.flush()
-    result = import_cards(db, deck.id, data.card_list, catalog) if data.card_list.strip() else None
+    result = import_cards(db, deck.id, data.card_list, catalog) if data.card_list else None
     db.flush()
     response = DeckWriteOut(deck=summarize_decks(db, [deck], catalog)[0], import_result=result)
     db.commit()
@@ -155,33 +194,28 @@ def create_deck(data: DeckCreate, session: CurrentSession, db: Db, catalog: Cata
 
 @router.post("/api/decks/{deck_id}/import", response_model=DeckWriteOut)
 def import_into_deck(deck_id: str, data: CardListImport, session: CurrentSession, db: Db, catalog: Catalog):
-    owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id), Deck.user_id == session.user_id).with_for_update())
-    if owned is None:
-        raise HTTPException(404, "Kaladė nerasta.")
-    result = import_cards(db, owned.id, data.card_list, catalog)
-    db.flush()
-    response = DeckWriteOut(deck=summarize_decks(db, [owned], catalog)[0], import_result=result)
-    db.commit()
-    return response
+    return update_deck(deck_id, DeckSettings(card_list=data.card_list), session, db, catalog)
 
 
 @router.put("/api/decks/{deck_id}", response_model=DeckWriteOut)
+@router.patch("/api/decks/{deck_id}", response_model=DeckWriteOut)
 def update_deck(deck_id: str, data: DeckSettings, session: CurrentSession, db: Db, catalog: Catalog):
     owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id), Deck.user_id == session.user_id).with_for_update())
     if owned is None:
         raise HTTPException(404, "Kaladė nerasta.")
-    name = data.name.strip()
-    if not 1 <= len(name) <= 100:
-        raise HTTPException(422, {"errors": {"name": "Pavadinimą turi sudaryti nuo 1 iki 100 simbolių."}})
-    owned.name = name
-    result = import_cards(db, owned.id, data.card_list, catalog) if data.card_list.strip() else None
+    if "name" in data.model_fields_set:
+        name = (data.name or "").strip()
+        if not name or len(name) > 100:
+            raise HTTPException(422, {"errors": {"name": LONG_NAME if name else REQUIRED_NAME}})
+        owned.name = name
+    result = import_cards(db, owned.id, data.card_list, catalog) if data.card_list else None
     db.flush()
     response = DeckWriteOut(deck=summarize_decks(db, [owned], catalog)[0], import_result=result)
     db.commit()
     return response
 
 
-@router.delete("/api/decks/{deck_id}", status_code=204)
+@router.delete("/api/decks/{deck_id}")
 def delete_deck(deck_id: str, data: DeckDeletion, session: CurrentSession, db: Db):
     owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id), Deck.user_id == session.user_id).with_for_update())
     if owned is None:
@@ -191,7 +225,7 @@ def delete_deck(deck_id: str, data: DeckDeletion, session: CurrentSession, db: D
     # The existing foreign key removes main and maybeboard entries atomically.
     db.delete(owned)
     db.commit()
-    return Response(status_code=204)
+    return None
 
 
 @router.get("/api/decks/{deck_id}", response_model=DeckDetailOut)
@@ -235,13 +269,28 @@ def deck_detail(owned: Deck, db: Session, catalog: CardCatalog):
             mana_value=mana_value if type(mana_value) in (int, float) and math.isfinite(mana_value) and mana_value >= 0 else None,
             is_land="Land" in front_types,
         ))
-    return DeckDetailOut(**summary.model_dump(), cards=details)
+    labels = ["0", "1", "2", "3", "4", "5", "6+", "Žemės", "Nežinoma manos vertė"]
+    groups = [DeckGroupOut(label=label, count=0, cards=[]) for label in labels]
+    for card in details:
+        if card.list_name == "main":
+            index = 7 if card.is_land else 8 if card.mana_value is None else min(6, int(card.mana_value))
+            groups[index].cards.append(card)
+            groups[index].count += card.quantity
+    return DeckDetailOut(**summary.model_dump(), cards=details, main_groups=[group for group in groups if group.cards])
 
 
-class CardEdit(BaseModel):
-    oracle_id: UUID
+class CardChange(BaseModel):
     list_name: Literal["main", "maybeboard"]
     action: Literal["add", "decrease", "remove", "move"]
+
+
+class CardEdit(CardChange):
+    oracle_id: UUID
+
+
+@router.patch("/api/decks/{deck_id}/cards/{oracle_id}", response_model=DeckDetailOut)
+def change_card(deck_id: str, oracle_id: UUID, data: CardChange, session: CurrentSession, db: Db, catalog: Catalog):
+    return edit_card(deck_id, CardEdit(oracle_id=oracle_id, **data.model_dump()), session, db, catalog)
 
 
 @router.post("/api/decks/{deck_id}/cards", response_model=DeckDetailOut)
@@ -252,6 +301,17 @@ def edit_card(deck_id: str, data: CardEdit, session: CurrentSession, db: Db, cat
         raise HTTPException(404, "Kaladė nerasta.")
     oracle_id = str(data.oracle_id)
     card = db.get(DeckCard, (owned.id, oracle_id, data.list_name))
+    target = None
+    added_to_main = 0
+    if data.action == "add" and data.list_name == "main":
+        added_to_main = 1
+    elif data.action == "move" and data.list_name == "maybeboard" and card:
+        added_to_main = card.quantity
+    if added_to_main:
+        main_total = db.scalar(select(func.coalesce(func.sum(DeckCard.quantity), 0))
+                               .where(DeckCard.deck_id == owned.id, DeckCard.list_name == "main"))
+        if main_total + added_to_main > MAIN_CARD_LIMIT:
+            raise HTTPException(409, MAIN_LIMIT_ERROR)
     if data.action == "add":
         if card is None:
             try:
@@ -277,9 +337,9 @@ def edit_card(deck_id: str, data: CardEdit, session: CurrentSession, db: Db, cat
         db.delete(card)
     else:
         card.quantity -= 1
+    if any(row and row.quantity > MAX_CARD_QUANTITY for row in (card, target)):
+        raise HTTPException(409, "Per didelis vienos kortos kiekis svarstomų kortų sąraše.")
     db.flush()
     result = deck_detail(owned, db, catalog)
-    if result.card_count > MAIN_CARD_LIMIT:
-        raise HTTPException(422, "Kaladėje gali būti ne daugiau kaip 500 pagrindinių kortų.")
     db.commit()
     return result
