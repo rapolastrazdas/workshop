@@ -23,9 +23,18 @@ test('TA-021 TA-022 TA-023 NI-02.1 NI-02.2 NI-02.3 NI-02.4 NI-02.5: deletion con
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Slaptažodis', { exact: true })).toBeFocused()
   await expect(dialog.getByRole('button', { name: 'Šalinti paskyrą', exact: true })).toBeDisabled()
+  const deletions: string[] = []
+  page.on('request', request => {
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname === '/api/auth/account') deletions.push(request.url())
+  })
+  await dialog.getByLabel('Slaptažodis', { exact: true }).press('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await dialog.getByLabel('Slaptažodis', { exact: true }).fill('wrong-password')
   await dialog.getByRole('button', { name: 'Šalinti paskyrą', exact: true }).click()
   await expect(dialog.getByRole('alert')).toHaveText('Neteisingas slaptažodis.')
+  // Enter tuščiame lauke užklausos nesiuntė: iki šiol išsiųsta tik užklausa su neteisingu slaptažodžiu.
+  expect(deletions).toHaveLength(1)
   expect((await page.request.get('/api/auth/me', { headers: { Authorization: `Bearer ${oldToken}` } })).status()).toBe(200)
   await dialog.getByLabel('Slaptažodis', { exact: true }).fill(password)
   await dialog.getByRole('button', { name: 'Šalinti paskyrą', exact: true }).click()
