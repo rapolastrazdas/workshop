@@ -104,12 +104,14 @@ def test_list_formats_duplicates_maybeboard_and_double_faces(account, heading):
 def test_unrecognized_lines_remain_separate_from_successful_import(account):
     http, _, headers, _ = account
     invalid = ["Deck", "0 Lightning Bolt", "-2 Lightning Bolt", "501 Lightning Bolt", "Sideboard", "Unknown Card"]
-    response = http.post("/api/decks", headers=headers, json={"card_list": "\n".join([*invalid, "Lightning Bolt"])})
+    card_list = "\n".join([*invalid, "Lightning Bolt", "Maybeboard", "Unknown Maybe"])
+    response = http.post("/api/decks", headers=headers, json={"card_list": card_list})
     assert response.status_code == 201
     result = response.json()["import_result"]
     assert result["imported"] == 1
     unknown = {(line["text"], line["list_name"]) for line in result["unrecognized_lines"]}
-    assert unknown == {(line, "main") for line in invalid}
+    # Neatpažinta eilutė po „Maybeboard“ antraštės lieka svarstomų kortų sąraše, kad ją pataisius būtų importuota ten.
+    assert unknown == {(line, "main") for line in invalid} | {("Unknown Maybe", "maybeboard")}
 
 
 @pytest.mark.ta("TA-067")
