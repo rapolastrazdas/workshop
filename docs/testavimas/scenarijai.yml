@@ -318,6 +318,7 @@ atvejai:
   ivestis: „  Jonas@Test.LT “, slaptažodis „slaptazodis1“ du kartus
   laukiama: 201; DB įrašytas „jonas@test.lt“; išduotas žetonas; atidaromas „Mano kaladės“ su MSG-12
   reikalavimai:
+  - NI-01.5
   - FR-01
   - FR-06
   - MSG-12
@@ -325,6 +326,8 @@ atvejai:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/auth.spec.ts
   - backend/tests/integration/test_auth_register.py
   - frontend/tests/e2e/TS-01-registracija.spec.ts
   busena: planuojamas
@@ -333,12 +336,15 @@ atvejai:
   ivestis: El. paštas „jonas“, „@test.lt“, „jonas@test“, 255 simbolių adresas
   laukiama: MSG-02 po lauku, naudotojas nesukurtas
   reikalavimai:
+  - NI-01.2
   - FR-01
   - MSG-02
   budas:
   - V
   - I
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/auth.spec.ts
   - backend/tests/unit/test_email_normalize.py
   - backend/tests/integration/test_auth_register.py
   busena: planuojamas
@@ -347,11 +353,13 @@ atvejai:
   ivestis: Slaptažodis 8 ir 129 simbolių; ribinės reikšmės 9 ir 128
   laukiama: 8, 129 → MSG-03; 9, 128 → priimama
   reikalavimai:
+  - NI-01.2
   - FR-01
   - MSG-03
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_auth_register.py
   busena: planuojamas
 - id: TA-004
@@ -359,6 +367,7 @@ atvejai:
   ivestis: Nesutampantys slaptažodžiai
   laukiama: MSG-04 raudonu tekstu po lauku „Pakartokite slaptažodį“, laukas su raudonu rėmeliu, forma nepateikiama
   reikalavimai:
+  - NI-01.2
   - FR-01
   - MSG-04
   - UI-31
@@ -366,6 +375,8 @@ atvejai:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/auth.spec.ts
   - backend/tests/integration/test_auth_register.py
   - frontend/tests/e2e/TS-01-registracija.spec.ts
   busena: planuojamas
@@ -374,11 +385,14 @@ atvejai:
   ivestis: Jau užregistruotas adresas kitomis raidėmis („JONAS@test.lt“)
   laukiama: MSG-05, antras naudotojas nesukurtas
   reikalavimai:
+  - NI-01.3
   - FR-01
   - MSG-05
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/auth.spec.ts
   - backend/tests/integration/test_auth_register.py
   busena: planuojamas
 - id: TA-006
@@ -391,6 +405,7 @@ atvejai:
   budas:
   - E
   failai:
+  - frontend/tests/auth.spec.ts
   - frontend/tests/e2e/TS-01-registracija.spec.ts
   busena: planuojamas
 - id: TA-007
@@ -398,11 +413,13 @@ atvejai:
   ivestis: Užsiregistravus perskaitomas `users` įrašas
   laukiama: Slaptažodis saugomas tik maišos reikšme (argon2 priešdėlis `$argon2`), atviro teksto niekur nėra (ir žurnaluose)
   reikalavimai:
+  - NI-01.4
   - FR-01
-  - NFR-76
+  - NFR-60
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_auth_register.py
   busena: planuojamas
 - id: TA-008
@@ -414,6 +431,7 @@ atvejai:
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_auth_register.py
   busena: planuojamas
 - id: TA-009
@@ -421,10 +439,11 @@ atvejai:
   ivestis: Lentelių schemos patikra
   laukiama: Naudotojo duomenys – tik el. paštas ir maišos reikšmė; jokioje lentelėje nėra IP adreso stulpelio
   reikalavimai:
-  - NFR-75
+  - NFR-59
   budas:
   - I
   failai:
+  - backend/tests/test_migration.py
   - backend/tests/integration/test_db_schema.py
   busena: planuojamas
 - id: TA-010
@@ -432,11 +451,14 @@ atvejai:
   ivestis: Teisingas el. paštas ir slaptažodis
   laukiama: Išduodamas žetonas, atidaromas „Mano kaladės“
   reikalavimai:
+  - NI-01.6
   - FR-02
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/auth.spec.ts
   - backend/tests/integration/test_auth_login.py
   - frontend/tests/e2e/TS-02-prisijungimas.spec.ts
   busena: planuojamas
@@ -449,6 +471,7 @@ atvejai:
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_auth_login.py
   busena: planuojamas
 - id: TA-012
@@ -456,14 +479,17 @@ atvejai:
   ivestis: Neteisingas slaptažodis; neegzistuojantis el. paštas
   laukiama: Abiem atvejais vienodas būsenos kodas ir tekstas MSG-06, rodomas virš mygtuko kaip formos klaida
   reikalavimai:
+  - NI-01.7
   - FR-02
-  - NFR-80
+  - NFR-64
   - MSG-06
   - UI-32
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/auth.spec.ts
   - backend/tests/integration/test_auth_login.py
   - frontend/tests/e2e/TS-02-prisijungimas.spec.ts
   busena: planuojamas
@@ -473,11 +499,12 @@ atvejai:
   laukiama: 6-as atmetamas su MSG-36; po minutės prisijungiama
   reikalavimai:
   - FR-02
-  - NFR-83
+  - NFR-67
   - MSG-36
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_auth_login.py
   busena: planuojamas
 - id: TA-014
@@ -485,10 +512,11 @@ atvejai:
   ivestis: 5 nesėkmingi bandymai su neužregistruotu adresu
   laukiama: Atsakymas toks pat kaip TA-013 (neatskleidžiama, ar adresas užregistruotas)
   reikalavimai:
-  - NFR-83
+  - NFR-67
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_auth_login.py
   busena: planuojamas
 - id: TA-015
@@ -497,10 +525,11 @@ atvejai:
   laukiama: Pirmu atveju galioja, antru – 401
   reikalavimai:
   - FR-02
-  - NFR-78
+  - NFR-62
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_session.py
   busena: planuojamas
 - id: TA-016
@@ -508,11 +537,14 @@ atvejai:
   ivestis: Prisijungęs naudotojas spaudžia „Atsijungti“
   laukiama: Žetonas pašalinamas iš naršyklės, užklausa į serverį nesiunčiama (tikrinama tinklo įrašu), atidaromas L-01, antraštėje „Prisijungti“ ir „Registruotis“
   reikalavimai:
+  - NI-01.9
   - FR-03
   - UI-11
   budas:
   - E
   failai:
+  - frontend/tests/auth.spec.ts
+  - frontend/tests/notices.spec.ts
   - frontend/tests/e2e/TS-03-atsijungimas-ir-sesijos-pabaiga.spec.ts
   busena: planuojamas
 - id: TA-017
@@ -520,11 +552,13 @@ atvejai:
   ivestis: Svečias atidaro `/decks` ir `/decks/1`
   laukiama: Nukreipiama į L-03, rodomas MSG-08, į API nesikreipiama
   reikalavimai:
+  - NI-01.8
   - FR-04
   - MSG-08
   budas:
   - E
   failai:
+  - frontend/tests/auth.spec.ts
   - frontend/tests/e2e/TS-03-atsijungimas-ir-sesijos-pabaiga.spec.ts
   busena: planuojamas
 - id: TA-018
@@ -538,6 +572,8 @@ atvejai:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/edit-cards.spec.ts
   - backend/tests/integration/test_session.py
   - frontend/tests/e2e/TS-03-atsijungimas-ir-sesijos-pabaiga.spec.ts
   busena: planuojamas
@@ -546,10 +582,11 @@ atvejai:
   ivestis: Žetonas su pakeistu parašu
   laukiama: '401'
   reikalavimai:
-  - NFR-78
+  - NFR-62
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_session.py
   busena: planuojamas
 - id: TA-020
@@ -561,6 +598,7 @@ atvejai:
   budas:
   - E
   failai:
+  - frontend/tests/auth.spec.ts
   - frontend/tests/e2e/TS-03-atsijungimas-ir-sesijos-pabaiga.spec.ts
   busena: planuojamas
 - id: TA-021
@@ -568,6 +606,8 @@ atvejai:
   ivestis: Spaudžiama „Šalinti paskyrą“
   laukiama: 'Atsidaro L-10: pavadinimas, tekstas ir mygtukai pagal 29 lentelę; raudonas mygtukas neaktyvus, kol laukas tuščias; žymeklis lauke; Enter tuščiame lauke nieko nedaro; Esc, „Atšaukti“ ir „×“ uždaro langą'
   reikalavimai:
+  - NI-02.1
+  - NI-02.2
   - MSG-10
   - UI-09
   - UI-36
@@ -575,6 +615,7 @@ atvejai:
   budas:
   - E
   failai:
+  - frontend/tests/delete-account.spec.ts
   - frontend/tests/e2e/TS-04-paskyros-salinimas.spec.ts
   busena: planuojamas
 - id: TA-022
@@ -582,12 +623,15 @@ atvejai:
   ivestis: Neteisingas slaptažodis
   laukiama: MSG-09 po lauku; DB nieko nepašalinta
   reikalavimai:
+  - NI-02.3
   - FR-05
   - MSG-09
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/delete-account.spec.ts
   - backend/tests/integration/test_account_delete.py
   - frontend/tests/e2e/TS-04-paskyros-salinimas.spec.ts
   busena: planuojamas
@@ -596,14 +640,18 @@ atvejai:
   ivestis: Teisingas slaptažodis; naudotojas turi 2 kalades su kortomis
   laukiama: Pašalinamas naudotojas, jo kaladės ir kaladžių sudėtis (įrašų skaičius 0); atidaromas L-01 su MSG-11
   reikalavimai:
+  - NI-02.4
+  - NI-02.5
   - FR-05
   - NFR-05
-  - NFR-91
+  - NFR-74
   - MSG-11
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/delete-account.spec.ts
   - backend/tests/integration/test_account_delete.py
   - frontend/tests/e2e/TS-04-paskyros-salinimas.spec.ts
   busena: planuojamas
@@ -612,10 +660,11 @@ atvejai:
   ivestis: Šalinimas be žetono
   laukiama: 401, nieko nepašalinta
   reikalavimai:
-  - NFR-81
+  - NFR-65
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_account_delete.py
   busena: planuojamas
 - id: TA-025
@@ -623,10 +672,11 @@ atvejai:
   ivestis: Paskyra pašalinta viename įrenginyje, kitame naudojamas senas žetonas
   laukiama: '401'
   reikalavimai:
-  - NFR-78
+  - NFR-62
   budas:
   - I
   failai:
+  - backend/tests/test_auth.py
   - backend/tests/integration/test_session.py
   busena: planuojamas
 - id: TA-026
@@ -639,29 +689,37 @@ atvejai:
   budas:
   - E
   failai:
+  - backend/tests/test_auth.py
+  - frontend/tests/delete-account.spec.ts
   - frontend/tests/e2e/TS-04-paskyros-salinimas.spec.ts
   busena: planuojamas
 - id: TA-027
   ts: TS-05
   ivestis: Užklausa „t:instant c:u“ (antraštės jau tikrinamos `test_scryfall_client`)
-  laukiama: Į „Scryfall“ išsiųsta užklausa su priedu „game:paper -is:funny“ ir antraštėmis „User-Agent“, „Accept“; grąžinamos tik kataloge esančios kortos, surikiuotos pagal pavadinimą
+  laukiama: Į „Scryfall“ išsiųsta užklausa su filtru „game:paper -st:token -st:memorabilia -st:minigame -st:alchemy“ ir antraštėmis „User-Agent“, „Accept“; grąžinamos tik kataloge esančios kortos, surikiuotos pagal pavadinimą
   reikalavimai:
+  - NI-13.2
+  - NI-13.7
   - FR-18
   - NFR-17
   budas:
   - I
   failai:
+  - backend/tests/test_scryfall_client.py
+  - backend/tests/test_syntax_search.py
   - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-028
   ts: TS-05
-  ivestis: Dalinis pavadinimas „bolt“
+  ivestis: Dalinis pavadinimas „lightning bol“
   laukiama: Rasta „Lightning Bolt“
   reikalavimai:
+  - NI-13.2
   - FR-18
   budas:
   - I
   failai:
+  - frontend/tests/card-info.spec.ts
   - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-029
@@ -669,12 +727,15 @@ atvejai:
   ivestis: 950 ir 951 simbolio užklausa; tuščias laukas
   laukiama: 950 priimama; 951 – 422; tuščiam laukui paieškos mygtukas neaktyvus
   reikalavimai:
+  - NI-13.3
   - FR-18
   - UI-06
   budas:
   - I
   - V
   failai:
+  - backend/tests/test_syntax_search.py
+  - frontend/tests/card-search.spec.ts
   - backend/tests/integration/test_search_syntax.py
   - frontend/tests/unit/search-bar.test.ts
   busena: planuojamas
@@ -683,11 +744,13 @@ atvejai:
   ivestis: Ta pati užklausa du kartus per 24 val.; po 24 val. + 1 min
   laukiama: Pirmą kartą 1 kreipinys į „Scryfall“, antrą – 0; po 24 val. – vėl 1
   reikalavimai:
+  - NI-13.7
   - FR-18
   - NFR-17
   budas:
   - I
   failai:
+  - backend/tests/test_syntax_search.py
   - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-031
@@ -695,6 +758,7 @@ atvejai:
   ivestis: 25 užklausos į „Scryfall“ klientą iš eilės
   laukiama: Tarp užklausų ne mažiau kaip 100 ms (ne daugiau 10/s)
   reikalavimai:
+  - NI-13.7
   - NFR-17
   budas:
   - V
@@ -706,12 +770,15 @@ atvejai:
   ivestis: Užklausa su 200 rezultatų
   laukiama: Rodomi 8, užrašas „Rodoma 8 iš 200 kortų“, „Rodyti daugiau (192)“ prideda 24; pasiekus 175-ą rezultatą gaunamas kitas „Scryfall“ puslapis
   reikalavimai:
+  - NI-13.4
   - FR-18
   - L-01
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_syntax_search.py
+  - frontend/tests/card-search.spec.ts
   - backend/tests/integration/test_search_syntax.py
   - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
@@ -720,6 +787,7 @@ atvejai:
   ivestis: „Scryfall“ grąžina 404 (nieko nerasta)
   laukiama: MSG-25 rezultatų vietoje
   reikalavimai:
+  - NI-13.6
   - FR-18
   - MSG-25
   - UI-34
@@ -727,6 +795,7 @@ atvejai:
   - I
   - E
   failai:
+  - frontend/tests/card-search.spec.ts
   - backend/tests/integration/test_search_syntax.py
   - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
@@ -735,11 +804,13 @@ atvejai:
   ivestis: „Scryfall“ grąžina 400 (neteisinga sintaksė)
   laukiama: MSG-39
   reikalavimai:
+  - NI-13.6
   - FR-18
   - MSG-39
   budas:
   - I
   failai:
+  - frontend/tests/card-search.spec.ts
   - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-035
@@ -747,11 +818,13 @@ atvejai:
   ivestis: '„Scryfall“ nepasiekiamas: užklausa yra talpykloje / jos nėra'
   laukiama: Grąžinamas talpyklos rezultatas / MSG-26
   reikalavimai:
-  - NFR-43
+  - NI-13.6
+  - NFR-33
   - MSG-26
   budas:
   - I
   failai:
+  - backend/tests/test_syntax_search.py
   - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-036
@@ -759,42 +832,47 @@ atvejai:
   ivestis: „Scryfall“ nepasiekiamas, naudotojas keičia kaladę ir ieško semantiškai
   laukiama: Abu veiksmai pavyksta
   reikalavimai:
-  - NFR-43
+  - NFR-33
   budas:
   - I
   failai:
   - backend/tests/integration/test_search_syntax.py
-  busena: planuojamas
+  busena: neįgyvendinta
+  pastaba: Laukia NI-14 semantinės paieškos.
 - id: TA-037
   ts: TS-05
   ivestis: 31 paieška per minutę iš vieno IP visais režimais kartu
   laukiama: 31-a gauna 429 ir MSG-40; riba imama iš konfigūracijos
   reikalavimai:
-  - NFR-85
+  - NFR-68
   - MSG-40
   budas:
   - I
   failai:
   - backend/tests/integration/test_search_rate_limit.py
-  busena: planuojamas
+  busena: neįgyvendinta
+  pastaba: Visų režimų bendrai ribai reikia NI-14 ir NI-15. Sintaksės režimą tikrina TA-231.
 - id: TA-038
   ts: TS-05
   ivestis: Svečias (be žetono) ieško visais trimis režimais
   laukiama: Visi režimai veikia
   reikalavimai:
-  - NFR-65
+  - FR-18
+  - FR-19
+  - FR-20
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
-  busena: planuojamas
+  busena: neįgyvendinta
+  pastaba: Trims svečiui prieinamiems paieškos režimams reikia NI-14 ir NI-15.
 - id: TA-039
   ts: TS-06
   ivestis: Užklausa „draw a card when a creature dies“
   laukiama: Koduotuvas iškviečiamas lygiai vieną kartą (tik užklausai), kortų vektoriai neperskaičiuojami
   reikalavimai:
   - FR-19
-  - NFR-49
+  - NFR-39
   budas:
   - I
   failai:
@@ -817,7 +895,7 @@ atvejai:
   laukiama: Grąžinamos tik būsenos virš slenksčio; pakeitus slenkstį keičiasi rezultatų skaičius
   reikalavimai:
   - FR-19
-  - NFR-71
+  - NFR-56
   budas:
   - V
   failai:
@@ -916,6 +994,7 @@ atvejai:
   ivestis: L-11 spaudžiama „Rasti panašias“ (taip pat svečiui)
   laukiama: Langas uždaromas, įjungiamas režimas „Panašios kortos“, pavadinimas įrašomas į lauką, rodomi rezultatai
   reikalavimai:
+  - NI-11.3
   - FR-20
   - FR-21
   budas:
@@ -940,10 +1019,12 @@ atvejai:
   ivestis: '`GET /api/cards/{id}` būtybei'
   laukiama: Paveikslėlio nuoroda, pavadinimas, manos kaina, tipas, taisyklių tekstas, jėga ir ištvermė, iliustratorius
   reikalavimai:
+  - NI-11.2
   - FR-21
   budas:
   - I
   failai:
+  - backend/tests/test_syntax_search.py
   - backend/tests/integration/test_card_info.py
   busena: planuojamas
 - id: TA-052
@@ -951,10 +1032,12 @@ atvejai:
   ivestis: Dvipusė korta
   laukiama: Rodomos abi pusės su paveikslėliais
   reikalavimai:
+  - NI-11.2
   - FR-21
   budas:
   - E
   failai:
+  - frontend/tests/card-info.spec.ts
   - frontend/tests/e2e/TS-08-kortos-informacija.spec.ts
   busena: planuojamas
 - id: TA-053
@@ -962,27 +1045,32 @@ atvejai:
   ivestis: Atidarytas langas
   laukiama: '`img src` – „Scryfall“ paveikslėlių serverio adresas; serveryje nėra paveikslėlių galinio taško; paveikslėlis neapkarpytas (`object-fit` ne `cover`)'
   reikalavimai:
+  - NI-11.6
   - NFR-17
   - NFR-20
-  - NFR-87
+  - NFR-70
   - NI-23.6
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_scryfall_client.py
+  - frontend/tests/card-info.spec.ts
   - backend/tests/integration/test_card_info.py
   - frontend/tests/e2e/TS-08-kortos-informacija.spec.ts
   busena: planuojamas
 - id: TA-054
   ts: TS-08
   ivestis: Langas atidarytas iš redaktoriaus
-  laukiama: Yra skaitikliai „Pagrindinės“ ir „Svarstomos“ su „+“ ir „−“ bei skiltys „Įgalina“ ir „Įgalinama“
+  laukiama: Yra skaitikliai „Pagrindinės“ ir „Svarstomos“ su „+“ ir „−“
   reikalavimai:
+  - NI-11.4
   - FR-21
   - L-11
   budas:
   - E
   failai:
+  - frontend/tests/card-info.spec.ts
   - frontend/tests/e2e/TS-08-kortos-informacija.spec.ts
   busena: planuojamas
 - id: TA-055
@@ -990,11 +1078,13 @@ atvejai:
   ivestis: Langas uždaromas „×“ ir Esc
   laukiama: Langas uždaromas
   reikalavimai:
+  - NI-11.5
   - L-11
   - UI-14
   budas:
   - E
   failai:
+  - frontend/tests/card-info.spec.ts
   - frontend/tests/e2e/TS-08-kortos-informacija.spec.ts
   busena: planuojamas
 - id: TA-056
@@ -1003,10 +1093,11 @@ atvejai:
   laukiama: Kaladės veiksmų nėra, „Rasti panašias“ yra
   reikalavimai:
   - UI-08
-  - NFR-65
+  - FR-21
   budas:
   - E
   failai:
+  - frontend/tests/card-info.spec.ts
   - frontend/tests/e2e/TS-08-kortos-informacija.spec.ts
   busena: planuojamas
 - id: TA-057
@@ -1014,10 +1105,12 @@ atvejai:
   ivestis: Paspaudžiamas kortos pavadinimas redaktoriuje ir paveikslėlis paieškos rezultatuose
   laukiama: Abiem atvejais atsidaro L-11
   reikalavimai:
+  - NI-11.1
   - UI-16
   budas:
   - E
   failai:
+  - frontend/tests/card-info.spec.ts
   - frontend/tests/e2e/TS-08-kortos-informacija.spec.ts
   busena: planuojamas
 - id: TA-058
@@ -1025,25 +1118,33 @@ atvejai:
   ivestis: Naudotojas su 3 kaladėmis (viena su svarstomomis kitų spalvų kortomis)
   laukiama: Kaladžių skaičius 3; kiekvienoje kortelėje pavadinimas, spalvos (tik pagal pagrindines kortas, manos simboliais), pagrindinių kortų skaičius
   reikalavimai:
+  - NI-03.1
+  - NI-03.2
   - FR-06
-  - NFR-28
+  - NFR-26
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_decks.py
+  - frontend/tests/decks.spec.ts
   - backend/tests/integration/test_decks_list.py
   - frontend/tests/e2e/TS-09-kaladziu-sarasas.spec.ts
   busena: planuojamas
 - id: TA-059
   ts: TS-09
   ivestis: Naudotojas be kaladžių
-  laukiama: MSG-12 kaladžių sąrašo vietoje
+  laukiama: „Mano kaladėse“ rodomas nulinis kaladžių skaičius, kvietimas sukurti pirmą kaladę ir „+ Nauja kaladė“
   reikalavimai:
+  - NI-03.1
+  - NI-03.4
+  - NI-03.5
   - FR-06
   - MSG-12
   budas:
   - E
   failai:
+  - frontend/tests/decks.spec.ts
   - frontend/tests/e2e/TS-09-kaladziu-sarasas.spec.ts
   busena: planuojamas
 - id: TA-060
@@ -1051,11 +1152,13 @@ atvejai:
   ivestis: Du naudotojai su kaladėmis
   laukiama: Kiekvienas mato tik savo kalades
   reikalavimai:
+  - NI-03.6
   - FR-06
-  - NFR-79
+  - NFR-63
   budas:
   - I
   failai:
+  - backend/tests/test_decks.py
   - backend/tests/integration/test_decks_list.py
   busena: planuojamas
 - id: TA-061
@@ -1063,10 +1166,12 @@ atvejai:
   ivestis: Paspaudžiama kaladės kortelė
   laukiama: Atidaromas L-05
   reikalavimai:
+  - NI-03.3
   - L-04
   budas:
   - E
   failai:
+  - frontend/tests/decks.spec.ts
   - frontend/tests/e2e/TS-09-kaladziu-sarasas.spec.ts
   busena: planuojamas
 - id: TA-062
@@ -1074,11 +1179,13 @@ atvejai:
   ivestis: „Slėpti rezultatus (N)“ / „Rodyti rezultatus (N)“; puslapio perkrovimas tame pačiame skirtuke; naujas skirtukas
   laukiama: Rezultatai paslepiami ir parodomi; pasirinkimas išlieka tame skirtuke, naujame skirtuke – numatytasis; į serverį nesiunčiamas
   reikalavimai:
+  - NI-13.5
   - UI-38
   - UI-39
   budas:
   - E
   failai:
+  - frontend/tests/card-search.spec.ts
   - frontend/tests/e2e/TS-09-kaladziu-sarasas.spec.ts
   busena: planuojamas
 - id: TA-063
@@ -1086,10 +1193,13 @@ atvejai:
   ivestis: Tuščias pavadinimas; du kartus tas pats pavadinimas
   laukiama: Kaladė „Nauja kaladė“; vienodi pavadinimai leidžiami
   reikalavimai:
+  - NI-04.2
   - FR-07
   budas:
   - I
   failai:
+  - backend/tests/test_create_deck.py
+  - frontend/tests/new-deck.spec.ts
   - backend/tests/integration/test_deck_create.py
   busena: planuojamas
 - id: TA-064
@@ -1097,12 +1207,15 @@ atvejai:
   ivestis: 100 ir 101 simbolio pavadinimas
   laukiama: 100 priimama; 101 – MSG-14
   reikalavimai:
+  - NI-04.2
   - FR-07
   - MSG-14
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_create_deck.py
+  - frontend/tests/new-deck.spec.ts
   - backend/tests/integration/test_deck_create.py
   - frontend/tests/e2e/TS-10-kalades-sukurimas.spec.ts
   busena: planuojamas
@@ -1111,11 +1224,14 @@ atvejai:
   ivestis: Pavadinimas ir kortų sąrašas
   laukiama: Kortos importuotos, kaladė atsiranda „Mano kaladės“, atidaromas redaktorius
   reikalavimai:
+  - NI-04.3
+  - NI-05.1
   - FR-07
   - FR-09
   budas:
   - E
   failai:
+  - frontend/tests/deck-content-live.spec.ts
   - frontend/tests/e2e/TS-10-kalades-sukurimas.spec.ts
   busena: planuojamas
 - id: TA-066
@@ -1123,11 +1239,13 @@ atvejai:
   ivestis: „Atšaukti“, „×“, Esc
   laukiama: Kaladė nesukurta
   reikalavimai:
+  - NI-04.5
   - L-06
   - UI-14
   budas:
   - E
   failai:
+  - frontend/tests/new-deck.spec.ts
   - frontend/tests/e2e/TS-10-kalades-sukurimas.spec.ts
   busena: planuojamas
 - id: TA-067
@@ -1135,11 +1253,14 @@ atvejai:
   ivestis: Sąrašas, kuriame neatpažinta nė viena eilutė
   laukiama: Kaladė sukuriama tuščia
   reikalavimai:
+  - NI-05.7
   - FR-07
   - FR-09
   budas:
   - I
   failai:
+  - backend/tests/test_create_deck.py
+  - frontend/tests/new-deck.spec.ts
   - backend/tests/integration/test_deck_create.py
   busena: planuojamas
 - id: TA-068
@@ -1147,10 +1268,12 @@ atvejai:
   ivestis: „4 Lightning Bolt“, „4x Lightning Bolt“, „Lightning Bolt“
   laukiama: Kiekiai 4, 4, 1 (sudėjus – 9)
   reikalavimai:
+  - NI-05.2
   - FR-08
   budas:
   - V
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/unit/test_card_list_parse.py
   busena: planuojamas
 - id: TA-069
@@ -1158,11 +1281,13 @@ atvejai:
   ivestis: „ashnods altar“, „ASHNOD'S ALTAR“, „Fable of the Mirror-Breaker“, „Fable of the Mirror-Breaker // Reflection of Kiki“
   laukiama: Visos atpažintos
   reikalavimai:
+  - NI-05.3
   - FR-08
   budas:
   - V
   - I
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/unit/test_card_list_parse.py
   - backend/tests/integration/test_deck_import.py
   busena: planuojamas
@@ -1171,10 +1296,12 @@ atvejai:
   ivestis: Tuščios eilutės; eilutė „Svarstomos“ ir „Maybeboard“
   laukiama: Tuščios praleidžiamos; po antraštės – į svarstomas
   reikalavimai:
+  - NI-05.4
   - FR-08
   budas:
   - V
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/unit/test_card_list_parse.py
   busena: planuojamas
 - id: TA-071
@@ -1182,11 +1309,14 @@ atvejai:
   ivestis: „0 Sol Ring“, „-2 Sol Ring“, „501 Island“, „Deck“, „Sideboard“, „abc“
   laukiama: Visos neatpažintos; MSG-16 su N = 6
   reikalavimai:
+  - NI-05.2
+  - NI-05.5
   - FR-08
   - MSG-16
   budas:
   - V
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/unit/test_card_list_parse.py
   busena: planuojamas
 - id: TA-072
@@ -1194,12 +1324,15 @@ atvejai:
   ivestis: Ta pati korta 3 eilutėse; korta, jau esanti kaladėje (importas nustatymuose)
   laukiama: Kiekiai sudedami
   reikalavimai:
+  - NI-05.6
   - FR-08
   - FR-09
   budas:
   - V
   - I
   failai:
+  - backend/tests/test_create_deck.py
+  - backend/tests/test_deck_settings.py
   - backend/tests/unit/test_card_list_parse.py
   - backend/tests/integration/test_deck_import.py
   busena: planuojamas
@@ -1208,11 +1341,13 @@ atvejai:
   ivestis: 1 000 ir 1 001 eilutės
   laukiama: 1 000 priimama; 1 001 – MSG-15
   reikalavimai:
+  - NI-05.1
   - FR-08
   - MSG-15
   budas:
   - I
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/integration/test_deck_import.py
   busena: planuojamas
 - id: TA-074
@@ -1220,12 +1355,14 @@ atvejai:
   ivestis: Kaladėje 498 pagrindinės kortos, importuojama „4 Sol Ring“
   laukiama: 2 į pagrindines, 2 į svarstomas (eilutė padalijama); MSG-17 su N = 2
   reikalavimai:
+  - NI-05.8
   - FR-09
-  - NFR-53
+  - NFR-43
   - MSG-17
   budas:
   - I
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/integration/test_deck_import.py
   busena: planuojamas
 - id: TA-075
@@ -1233,11 +1370,14 @@ atvejai:
   ivestis: Importas su neatpažintomis eilutėmis
   laukiama: 'Atidaromas L-07: atpažintos kortos jau įrašytos, neatpažintos – redaguojamame lauke; „Importuoti pataisytas“ jas importuoja; „Uždaryti“ ir „×“ praleidžia'
   reikalavimai:
+  - NI-05.5
+  - NI-05.7
   - FR-09
   - L-07
   budas:
   - E
   failai:
+  - frontend/tests/import-result.spec.ts
   - frontend/tests/e2e/TS-11-kortu-saraso-importas.spec.ts
   busena: planuojamas
 - id: TA-076
@@ -1251,6 +1391,7 @@ atvejai:
   - I
   - E
   failai:
+  - frontend/tests/deck-content-live.spec.ts
   - backend/tests/integration/test_deck_import.py
   - frontend/tests/e2e/TS-11-kortu-saraso-importas.spec.ts
   busena: planuojamas
@@ -1259,10 +1400,11 @@ atvejai:
   ivestis: „Moxfield“ ir „Archidekt“ eksporto tekstai
   laukiama: Atpažintos visos kortos
   reikalavimai:
-  - NFR-66
+  - FR-08
   budas:
   - I
   failai:
+  - backend/tests/test_create_deck.py
   - backend/tests/integration/test_deck_import.py
   busena: planuojamas
 - id: TA-078
@@ -1274,31 +1416,38 @@ atvejai:
   budas:
   - E
   failai:
+  - frontend/tests/new-deck.spec.ts
+  - frontend/tests/deck-settings.spec.ts
   - frontend/tests/e2e/TS-11-kortu-saraso-importas.spec.ts
   busena: planuojamas
 - id: TA-079
   ts: TS-12
   ivestis: Atidaromas L-08
-  laukiama: Užpildytas dabartiniu pavadinimu; yra „Eksportuoti“ ir „Ištrinti kaladę“
+  laukiama: Užpildytas dabartiniu pavadinimu; yra „Ištrinti kaladę“
   reikalavimai:
+  - NI-06.1
+  - NI-06.6
   - FR-10
   - L-08
   budas:
   - E
   failai:
+  - frontend/tests/deck-settings.spec.ts
   - frontend/tests/e2e/TS-12-kalades-nustatymai.spec.ts
   busena: planuojamas
 - id: TA-080
   ts: TS-12
-  ivestis: Pavadinimas tuščias / 101 simbolis / 1 simbolis
-  laukiama: MSG-01 / MSG-14 / priimama
+  ivestis: Pavadinimas tuščias / 101 simbolis / 1 ir 100 simbolių
+  laukiama: MSG-01 / MSG-14 / ribiniai pavadinimai priimami
   reikalavimai:
+  - NI-06.2
   - FR-10
   - MSG-01
   - MSG-14
   budas:
   - I
   failai:
+  - frontend/tests/deck-settings.spec.ts
   - backend/tests/test_deck_settings.py
   busena: planuojamas
 - id: TA-081
@@ -1306,10 +1455,13 @@ atvejai:
   ivestis: Laukas „Kortų importas“
   laukiama: Kortos pridedamos prie esamų pagal FR-09
   reikalavimai:
+  - NI-05.1
+  - NI-06.3
   - FR-10
   budas:
   - I
   failai:
+  - frontend/tests/deck-content-live.spec.ts
   - backend/tests/test_deck_settings.py
   busena: planuojamas
 - id: TA-082
@@ -1317,24 +1469,32 @@ atvejai:
   ivestis: „Išsaugoti“; „Atšaukti“ ir „×“
   laukiama: Pakeitimai iš karto matomi redaktoriuje; atšaukus niekas nepakeista
   reikalavimai:
+  - NI-06.4
+  - NI-06.5
   - FR-10
   budas:
   - E
   failai:
+  - frontend/tests/deck-settings.spec.ts
   - frontend/tests/e2e/TS-12-kalades-nustatymai.spec.ts
   busena: planuojamas
 - id: TA-083
   ts: TS-13
   ivestis: Kaladė su kortomis, kurių manos vertė 0–7, žemėmis ir svarstomomis
-  laukiama: Grupės 0, 1, 2, 3, 4, 5, 6+ ir „Žemės“ su kortų skaičiumi; svarstomos atskirai ir neįskaičiuotos į kortų skaičių
+  laukiama: Antraštėje pavadinimas, spalvos ir pagrindinių kortų skaičius; grupės 0, 1, 2, 3, 4, 5, 6+ ir „Žemės“ su kortų skaičiumi, eilutėse kiekis, pavadinimas, manos kaina; svarstomos atskirai ir neįskaičiuotos į pagrindinių kortų skaičių
   reikalavimai:
+  - NI-08.1
+  - NI-08.2
+  - NI-08.3
+  - NI-08.4
   - FR-12
-  - NFR-29
+  - NFR-27
   - UI-01
   budas:
   - I
   - E
   failai:
+  - frontend/tests/deck-content.spec.ts
   - backend/tests/integration/test_deck_detail.py
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
@@ -1343,13 +1503,16 @@ atvejai:
   ivestis: Kito naudotojo kaladės ir neegzistuojančios kaladės ID
   laukiama: Abiem atvejais tas pats atsakymas ir MSG-13
   reikalavimai:
+  - NI-03.6
   - FR-12
-  - NFR-79
+  - NFR-63
   - MSG-13
   budas:
   - I
   - E
   failai:
+  - backend/tests/test_decks.py
+  - frontend/tests/decks.spec.ts
   - backend/tests/integration/test_deck_detail.py
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
@@ -1358,11 +1521,13 @@ atvejai:
   ivestis: Tuščia kaladė
   laukiama: MSG-19
   reikalavimai:
+  - NI-08.5
   - FR-12
   - MSG-19
   budas:
   - E
   failai:
+  - frontend/tests/deck-content.spec.ts
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
 - id: TA-086
@@ -1370,10 +1535,13 @@ atvejai:
   ivestis: Pridedama nauja korta; ta pati dar kartą
   laukiama: Kiekis 1, po to 2
   reikalavimai:
+  - NI-09.2
   - FR-13
   budas:
   - I
   failai:
+  - backend/tests/test_edit_cards.py
+  - frontend/tests/edit-cards.spec.ts
   - backend/tests/integration/test_deck_cards.py
   busena: planuojamas
 - id: TA-087
@@ -1381,12 +1549,14 @@ atvejai:
   ivestis: Kaladėje 500 pagrindinių; pridedama dar viena; į svarstomas pridedama 600 kortų
   laukiama: Pagrindinė nepridėta, MSG-20; svarstomų 600 leidžiama
   reikalavimai:
+  - NI-09.5
   - FR-13
-  - NFR-53
+  - NFR-43
   - MSG-20
   budas:
   - I
   failai:
+  - backend/tests/test_edit_cards.py
   - backend/tests/integration/test_deck_cards.py
   busena: planuojamas
 - id: TA-088
@@ -1394,10 +1564,13 @@ atvejai:
   ivestis: „+“ ir „−“; „−“, kai kiekis 1; „+“, kai pagrindinių 500
   laukiama: Kiekis keičiasi vienetu; esant 1 korta pašalinama; virš 500 – atmetama
   reikalavimai:
+  - NI-09.3
   - FR-14
   budas:
   - I
   failai:
+  - backend/tests/test_edit_cards.py
+  - frontend/tests/edit-cards.spec.ts
   - backend/tests/integration/test_deck_cards.py
   busena: planuojamas
 - id: TA-089
@@ -1405,11 +1578,14 @@ atvejai:
   ivestis: Perkėlimas į svarstomas; perkėlimas, kai korta jau yra kitame sąraše; perkėlimas į pagrindines, kai jų 500
   laukiama: Perkeliama su tuo pačiu kiekiu; kiekiai sudedami; MSG-20
   reikalavimai:
+  - NI-10.2
   - FR-15
   - MSG-20
   budas:
   - I
   failai:
+  - backend/tests/test_edit_cards.py
+  - frontend/tests/edit-cards.spec.ts
   - backend/tests/integration/test_deck_cards.py
   busena: planuojamas
 - id: TA-090
@@ -1417,10 +1593,13 @@ atvejai:
   ivestis: Pakeitimas ir puslapio perkrovimas
   laukiama: Išsaugojimo mygtuko nėra; po perkrovimo pakeitimas išlikęs
   reikalavimai:
+  - NI-10.4
+  - NI-09.4
   - FR-16
   budas:
   - E
   failai:
+  - frontend/tests/edit-cards.spec.ts
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
 - id: TA-091
@@ -1428,12 +1607,14 @@ atvejai:
   ivestis: Serveris grąžina 500 (Playwright `route`)
   laukiama: Pakeitimas atšaukiamas sąsajoje, rodomas MSG-21
   reikalavimai:
+  - NI-09.6
   - FR-16
-  - NFR-39
+  - NFR-31
   - MSG-21
   budas:
   - E
   failai:
+  - frontend/tests/edit-cards.spec.ts
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
 - id: TA-092
@@ -1441,11 +1622,12 @@ atvejai:
   ivestis: Įrašymo metu įvyksta DB klaida (sukelta testu)
   laukiama: DB nėra dalinio pakeitimo (transakcija atšaukta)
   reikalavimai:
-  - NFR-39
+  - NFR-31
   - NFR-04
   budas:
   - I
   failai:
+  - backend/tests/test_edit_cards.py
   - backend/tests/integration/test_deck_cards.py
   busena: planuojamas
 - id: TA-093
@@ -1453,9 +1635,10 @@ atvejai:
   ivestis: Kaladė su žinomu sinergijų grafu
   laukiama: Eilutėse ryšių skaičiai sveikaisiais skaičiais su ↙ ir ↗; manos ir savęs ryšiai neįskaičiuoti; atsietai kortai 0 ir 0
   reikalavimai:
+  - NI-08.3
   - FR-12
   - FR-29
-  - NFR-27
+  - NFR-25
   budas:
   - I
   - E
@@ -1468,12 +1651,14 @@ atvejai:
   ivestis: Manos kainos ir spalvos
   laukiama: Vaizduojamos „Scryfall“ manos simbolių paveikslėliais
   reikalavimai:
-  - NFR-28
+  - NI-08.3
+  - NFR-26
   - UI-02
   - UI-17
   budas:
   - E
   failai:
+  - frontend/tests/deck-content.spec.ts
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
 - id: TA-095
@@ -1481,10 +1666,12 @@ atvejai:
   ivestis: Paieškos rezultatų ir redaktoriaus mygtukai
   laukiama: Visur „+ Pagrindinis“, „+ Svarstomos“, „+“, „−“
   reikalavimai:
+  - NI-09.1
   - UI-20
   budas:
   - E
   failai:
+  - frontend/tests/edit-cards.spec.ts
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
 - id: TA-096
@@ -1542,12 +1729,15 @@ atvejai:
   ivestis: Spaudžiama „Ištrinti kaladę“
   laukiama: L-09 pagal 29 lentelę (pavadinimas, tekstas su kaladės pavadinimu, raudonas „Ištrinti“)
   reikalavimai:
+  - NI-07.1
+  - NI-07.2
   - MSG-23
   - UI-36
   - UI-37
   budas:
   - E
   failai:
+  - frontend/tests/delete-deck.spec.ts
   - frontend/tests/e2e/TS-15-kalades-istrynimas.spec.ts
   busena: planuojamas
 - id: TA-101
@@ -1555,6 +1745,7 @@ atvejai:
   ivestis: Patvirtinama
   laukiama: Kaladė ir jos sudėtis pašalintos; atidaromas L-04 su MSG-24
   reikalavimai:
+  - NI-07.4
   - FR-11
   - NFR-05
   - MSG-24
@@ -1562,6 +1753,8 @@ atvejai:
   - I
   - E
   failai:
+  - backend/tests/test_delete_deck.py
+  - frontend/tests/delete-deck.spec.ts
   - backend/tests/integration/test_deck_delete.py
   - frontend/tests/e2e/TS-15-kalades-istrynimas.spec.ts
   busena: planuojamas
@@ -1570,11 +1763,13 @@ atvejai:
   ivestis: Kito naudotojo ir neegzistuojanti kaladė
   laukiama: MSG-13, niekas neištrinta
   reikalavimai:
+  - NI-07.3
   - FR-11
   - MSG-13
   budas:
   - I
   failai:
+  - backend/tests/test_delete_deck.py
   - backend/tests/integration/test_deck_delete.py
   busena: planuojamas
 - id: TA-103
@@ -1582,10 +1777,12 @@ atvejai:
   ivestis: „Atšaukti“, „×“, Esc
   laukiama: Kaladė lieka
   reikalavimai:
+  - NI-07.5
   - L-09
   budas:
   - E
   failai:
+  - frontend/tests/delete-deck.spec.ts
   - frontend/tests/e2e/TS-15-kalades-istrynimas.spec.ts
   busena: planuojamas
 - id: TA-104
@@ -1646,7 +1843,7 @@ atvejai:
   ivestis: Visi paaiškinimų tekstai
   laukiama: 'Nėra statistinių terminų (draudžiamų žodžių sąrašas: „tikimybė“, „panašumas“, „koreliacija“, „%“, dešimtainiai skaičiai)'
   reikalavimai:
-  - NFR-64
+  - NFR-52
   - UI-03
   budas:
   - V
@@ -1672,7 +1869,7 @@ atvejai:
   reikalavimai:
   - FR-21
   - FR-22
-  - NFR-51
+  - NFR-41
   budas:
   - I
   failai:
@@ -1753,7 +1950,7 @@ atvejai:
   laukiama: Kaladė nepakito (palyginamas `GET` prieš ir po); paspaudus pridėta 1 kopija, išsaugota, likusios rekomendacijos perskaičiuotos; atmetimo mygtuko nėra
   reikalavimai:
   - FR-27
-  - NFR-92
+  - NFR-75
   budas:
   - I
   - E
@@ -1876,7 +2073,7 @@ atvejai:
   ivestis: Paieška atlikta
   laukiama: Atmintyje laikomas kaladės grafas nepakito
   reikalavimai:
-  - NFR-51
+  - NFR-41
   budas:
   - I
   failai:
@@ -1900,8 +2097,7 @@ atvejai:
   laukiama: Paverčiamas nekryptiniu be manos ir savęs briaunų; k imamas iš konfigūracijos (numatytasis 3)
   reikalavimai:
   - FR-28
-  - NFR-33
-  - NFR-71
+  - NFR-56
   budas:
   - V
   failai:
@@ -1945,7 +2141,7 @@ atvejai:
   ivestis: Korta, nepriklausanti jokiai 3 klikai
   laukiama: Siūloma išimti su pagrindimu „Nepriklauso jokiam sinergijų potinkliui.“
   reikalavimai:
-  - NFR-38
+  - FR-28
   budas:
   - V
   failai:
@@ -1986,7 +2182,7 @@ atvejai:
   laukiama: Ryšys A → B sudaromas tik antru atveju
   reikalavimai:
   - FR-22
-  - NFR-32
+  - NFR-30
   budas:
   - V
   failai:
@@ -2032,7 +2228,7 @@ atvejai:
   ivestis: Ta pati kaladė, kortų tvarka sumaišyta, skaičiuojama 2 kartus
   laukiama: Grafai identiški
   reikalavimai:
-  - NFR-30
+  - NFR-28
   budas:
   - V
   failai:
@@ -2043,7 +2239,7 @@ atvejai:
   ivestis: Kortai reikia 2 būsenų, kaladėje patenkinama tik viena
   laukiama: Korta laikoma įgalinama
   reikalavimai:
-  - NFR-37
+  - FR-22
   budas:
   - V
   failai:
@@ -2054,7 +2250,7 @@ atvejai:
   ivestis: „Mulch“
   laukiama: Laikoma savarankiška, kaladės sudėtis nevertinama
   reikalavimai:
-  - NFR-34
+  - FR-34
   budas:
   - V
   failai:
@@ -2065,7 +2261,7 @@ atvejai:
   ivestis: Du `GET /synergy` iš eilės; po to kortos pridėjimas ir `GET`
   laukiama: Antras kartas grafo nesudaro iš naujo (skaitiklis); po pakeitimo – sudaro
   reikalavimai:
-  - NFR-51
+  - NFR-41
   budas:
   - I
   failai:
@@ -2116,12 +2312,13 @@ atvejai:
   ivestis: Tuščia kolekcija, pirmas paleidimas
   laukiama: Įkeltos visos fiktūros kortos su vektoriais
   reikalavimai:
-  - NFR-61
+  - NFR-51
   - NI-23.1
   budas:
   - V
   failai:
   - backend/tests/test_catalog_update.py
+  - backend/tests/tasks/test_vectors.py
   busena: planuojamas
 - id: TA-148
   ts: TS-22
@@ -2129,7 +2326,7 @@ atvejai:
   laukiama: Atsisiunčiama / praleidžiama
   reikalavimai:
   - FR-32
-  - NFR-40
+  - NFR-32
   - NI-23.2
   budas:
   - I
@@ -2153,7 +2350,7 @@ atvejai:
   laukiama: Atnaujinimas paleidžiamas nelaukiant
   reikalavimai:
   - FR-32
-  - NFR-68
+  - NFR-53
   - NI-23.2
   budas:
   - I
@@ -2192,7 +2389,9 @@ atvejai:
   ivestis: Atsisiuntimas nutrūksta viduryje; kasdienis režimas po klaidos
   laukiama: Esama kolekcija nepakito (alias neperjungtas), klaida žurnale; kitas bandymas – kitą dieną
   reikalavimai:
-  - NFR-44
+  - NI-23.2
+  - NI-23.5
+  - NFR-34
   - NFR-14
   budas:
   - I
@@ -2218,7 +2417,7 @@ atvejai:
   reikalavimai:
   - FR-34
   - NFR-06
-  - NFR-49
+  - NFR-39
   budas:
   - I
   failai:
@@ -2240,7 +2439,7 @@ atvejai:
   ivestis: Pakeičiama modelio versija; nepakitusios kortos
   laukiama: Naujai versijai perskaičiuojami visų kortų vektoriai; tos pačios versijos nepakitusioms kortoms vektoriai panaudojami pakartotinai
   reikalavimai:
-  - NFR-69
+  - NFR-54
   - NI-23.4
   budas:
   - I
@@ -2276,7 +2475,7 @@ atvejai:
   laukiama: Poraštėje „Wizards of the Coast“ gerbėjų turinio pranešimas ir „Scryfall“ šaltinis
   reikalavimai:
   - UI-13
-  - NFR-86
+  - NFR-69
   budas:
   - E
   failai:
@@ -2486,7 +2685,7 @@ atvejai:
   ivestis: Visi `app.routes` maršrutai be žetono
   laukiama: Visi, išskyrus `/api/auth/register`, `/api/auth/login`, `/api/cards/*`, `/api/health`, grąžina 401
   reikalavimai:
-  - NFR-78
+  - NFR-62
   - NFR-08
   budas:
   - I
@@ -2498,7 +2697,7 @@ atvejai:
   ivestis: Visi kaladės maršrutai su kito naudotojo žetonu
   laukiama: 404 ir MSG-13, toks pat kaip neegzistuojančiai kaladei; DB nepakito
   reikalavimai:
-  - NFR-79
+  - NFR-63
   - MSG-13
   budas:
   - I
@@ -2511,7 +2710,7 @@ atvejai:
   laukiama: '422; DB būsena nepakito (palyginama prieš ir po). E2E: serveriui grąžinus nenumatytą 500 klaidą, rodomas MSG-35'
   reikalavimai:
   - NFR-16
-  - NFR-45
+  - NFR-35
   - MSG-35
   budas:
   - I
@@ -2524,31 +2723,20 @@ atvejai:
   ivestis: Registracija, prisijungimas ir paieška su žurnalų gaudymu (`caplog`)
   laukiama: Žurnaluose ir DB nėra kliento IP adreso ir slaptažodžio
   reikalavimai:
-  - NFR-75
-  - NFR-76
+  - NFR-59
+  - NFR-60
   budas:
   - I
   failai:
   - backend/tests/integration/test_security_matrix.py
-  busena: planuojamas
-- id: TA-178
-  ts: TS-24
-  ivestis: Prisijungimo puslapis
-  laukiama: Nėra nuorodų „Pamiršote slaptažodį?“ ir slaptažodžio keitimo
-  reikalavimai:
-  - NFR-84
-  budas:
-  - E
-  failai:
-  - frontend/tests/ui/privacy.spec.ts
   busena: planuojamas
 - id: TA-179
   ts: TS-24
   ivestis: Visų E2E testų tinklo užklausos
   laukiama: Kreipiamasi tik į sistemos serverį ir „Scryfall“ paveikslėlių serverį; jokių analitikos ar sekimo skriptų
   reikalavimai:
-  - NFR-93
-  - NFR-75
+  - NFR-76
+  - NFR-59
   budas:
   - E
   failai:
@@ -2560,8 +2748,8 @@ atvejai:
   laukiama: HTTP nukreipia į HTTPS; sertifikatas galioja ir išduotas „Let's Encrypt“; domenas atsako
   reikalavimai:
   - NFR-15
-  - NFR-58
-  - NFR-77
+  - NFR-48
+  - NFR-61
   budas:
   - D
   failai:
@@ -2585,7 +2773,7 @@ atvejai:
   ivestis: 20 semantinių ir 20 panašių kortų paieškų su tikru modeliu procesoriumi
   laukiama: p95 ≤ 3 s
   reikalavimai:
-  - NFR-48
+  - NFR-38
   budas:
   - P
   failai:
@@ -2597,8 +2785,8 @@ atvejai:
   ivestis: '500 kortų kaladė: `GET /synergy`, pridėjimo ir šalinimo rekomendacijos, potinkliai (talpykla tuščia)'
   laukiama: Kiekviena ≤ 5 s
   reikalavimai:
-  - NFR-52
-  - NFR-53
+  - NFR-42
+  - NFR-43
   budas:
   - P
   failai:
@@ -2610,7 +2798,7 @@ atvejai:
   ivestis: Kol skaičiuojamas 500 kortų grafas, siunčiamos `/api/health` užklausos
   laukiama: Atsakymas < 200 ms (grafas neblokuoja)
   reikalavimai:
-  - NFR-50
+  - NFR-40
   budas:
   - P
   failai:
@@ -2622,7 +2810,7 @@ atvejai:
   ivestis: TA-182–TA-184 kartojami konteineryje su `--cpus=2 --memory=12g`
   laukiama: Ribos išlaikomos
   reikalavimai:
-  - NFR-54
+  - NFR-44
   budas:
   - P
   failai:
@@ -2635,8 +2823,8 @@ atvejai:
   laukiama: 'Atskiri „Caddy“ / naudotojo sąsajos, serverio, kortų atnaujinimo, „PostgreSQL“ ir „Qdrant“ konteineriai; visiems `restart: unless-stopped` arba `always`; atnaujinimas – atskiras konteineris'
   reikalavimai:
   - NFR-01
-  - NFR-47
-  - NFR-55
+  - NFR-37
+  - NFR-45
   budas:
   - K
   failai:
@@ -2660,7 +2848,7 @@ atvejai:
   laukiama: Abu atvaizdai sukuriami
   reikalavimai:
   - NFR-02
-  - NFR-72
+  - NFR-57
   budas:
   - K
   failai:
@@ -2693,11 +2881,11 @@ atvejai:
   busena: planuojamas
 - id: TA-191
   ts: TS-26
-  ivestis: Kiekvienas NFR-71 parametras pakeičiamas aplinkos kintamuoju
+  ivestis: Kiekvienas NFR-56 parametras pakeičiamas aplinkos kintamuoju
   laukiama: Pasikeičia elgsena (pvz., `MAIN_CARD_LIMIT=10` → 11-a korta atmetama)
   reikalavimai:
-  - NFR-71
-  - NFR-53
+  - NFR-56
+  - NFR-43
   budas:
   - K
   failai:
@@ -2708,8 +2896,8 @@ atvejai:
   ivestis: Modelio atsisiuntimas pagal išleidimo žymą (adresas pakeistas fiktyviu)
   laukiama: Atsisiunčiamas žymos failas; įrašyta versija lygi žymai
   reikalavimai:
-  - NFR-56
-  - NFR-69
+  - NFR-46
+  - NFR-54
   budas:
   - K
   failai:
@@ -2720,7 +2908,7 @@ atvejai:
   ivestis: Atsarginių kopijų skriptas laikiname kataloge, 9 paleidimai
   laukiama: Lieka 7 naujausios kopijos
   reikalavimai:
-  - NFR-46
+  - NFR-36
   budas:
   - V
   failai:
@@ -2731,25 +2919,12 @@ atvejai:
   ivestis: 'Švari repozitorijos kopija: `docker compose up --wait`'
   laukiama: Visi konteineriai sveiki; migracijos sukuria tuščias reliacines lenteles
   reikalavimai:
-  - NFR-56
-  - NFR-62
+  - NFR-46
   budas:
   - E
   failai:
   - .github/workflows/e2e.yml
   busena: planuojamas
-- id: TA-195
-  ts: TS-26
-  ivestis: Kas valandą `GET https://<domenas>/api/health`
-  laukiama: 200; nepavykus – nepavykęs Actions paleidimas ir el. laiškas komandai
-  reikalavimai:
-  - NFR-42
-  budas:
-  - D
-  failai:
-  - .github/workflows/uptime.yml
-  busena: kitur
-  pastaba: 'po diegimo: deploy.yml smoke / uptime.yml'
 - id: TA-196
   ts: TS-27
   ivestis: „Commander Spellbook“ eksporto fiktūra su begalinėmis ir kitomis kombinacijomis; nutrauktas atsisiuntimas
@@ -2804,7 +2979,7 @@ atvejai:
   reikalavimai:
   - NI-24.3
   - NFR-18
-  - NFR-90
+  - NFR-73
   budas:
   - V
   failai:
@@ -2827,7 +3002,6 @@ atvejai:
   laukiama: Be įrodymų rinkinys nepažymimas `administrator_reviewed`; imtis proporcinga sąveikų rūšims
   reikalavimai:
   - NI-24.5
-  - NFR-41
   budas:
   - V
   pastaba: peržiūros turinys tikrinamas rankiniu būdu
@@ -2884,7 +3058,7 @@ atvejai:
   ivestis: Užklausos į LLM turinys
   laukiama: Siunčiami tik vieši kortų tekstai, jokių naudotojų duomenų
   reikalavimai:
-  - NFR-82
+  - NFR-66
   budas:
   - V
   failai:
@@ -2895,7 +3069,7 @@ atvejai:
   ivestis: Naujas LLM teikėjas pridedamas per konfigūraciją
   laukiama: Kodas nekeičiamas; teikėjas naudojamas
   reikalavimai:
-  - NFR-73
+  - NFR-58
   budas:
   - V
   failai:
@@ -2941,7 +3115,7 @@ atvejai:
   laukiama: recall@k skaičiuojamas teisingai; suderintas laikomas geresniu tik jei griežtai geresnis ir kombinacijose, ir rankinėse porose
   reikalavimai:
   - NI-25.2
-  - NFR-31
+  - NFR-29
   budas:
   - V
   failai:
@@ -2964,7 +3138,7 @@ atvejai:
   laukiama: Teigiamos poros prieš sunkius ir tiek pat atsitiktinių nepanašių; slenkstis maksimizuoja F1
   reikalavimai:
   - NI-25.3
-  - NFR-32
+  - NFR-30
   budas:
   - V
   failai:
@@ -2976,7 +3150,7 @@ atvejai:
   laukiama: Yra recall@10 kombinacijoms, rankinėms poroms, pagal sąveikų rūšis ir slenkstis
   reikalavimai:
   - NI-25.4
-  - NFR-70
+  - NFR-55
   budas:
   - V
   failai:
@@ -2988,8 +3162,8 @@ atvejai:
   laukiama: Versija įrašoma modelyje ir archyve
   reikalavimai:
   - NI-25.7
-  - NFR-56
-  - NFR-69
+  - NFR-46
+  - NFR-54
   budas:
   - V
   failai:
@@ -2998,13 +3172,158 @@ atvejai:
 - id: TA-218
   ts: TS-28
   ivestis: Būsenų vektoriai „Qdrant“ su kortos ID ir spalvomis; paieškoje koduojama tik užklausa
-  laukiama: '**Neįgyvendinta** (laukia serverio `CardEncoder`); atsekamumo lentelėje „neįgyvendinta“'
+  laukiama: 'Kiekvienos būsenos vektorius įrašomas į „Qdrant“ su kortos ID ir spalvomis; paieškoje koduojama tik užklausa; be modelio versijos koduotuvas nekuriamas'
   reikalavimai:
   - NI-25.5
   - NI-25.6
-  - NFR-49
+  - NFR-39
   budas:
   - I
   failai:
   - backend/tests/tasks/test_vectors.py
+  busena: planuojamas
+- id: TA-219
+  ts: TS-01
+  ivestis: "Atidaroma registracijos forma"
+  laukiama: "Matomi trys laukai ir mygtukas „Registruotis“"
+  reikalavimai:
+  - NI-01.1
+  budas:
+  - E
+  failai:
+  - frontend/tests/auth.spec.ts
+  busena: planuojamas
+- id: TA-220
+  ts: TS-03
+  ivestis: "Sesija pasibaigusi atidarant puslapį arba jam veikiant"
+  laukiama: "Nukreipiama į prisijungimo puslapį, rodomas MSG-07"
+  reikalavimai:
+  - NI-01.10
+  budas:
+  - E
+  failai:
+  - frontend/tests/auth.spec.ts
+  busena: planuojamas
+- id: TA-221
+  ts: TS-10
+  ivestis: "Spaudžiama „+ Nauja kaladė“"
+  laukiama: "Atidaromas langas „Nauja kaladė“"
+  reikalavimai:
+  - NI-04.1
+  budas:
+  - E
+  failai:
+  - frontend/tests/new-deck.spec.ts
+  busena: planuojamas
+- id: TA-222
+  ts: TS-10
+  ivestis: "Paspaudžiama „Sukurti“ įvedus pavadinimą, kortų sąrašas tuščias"
+  laukiama: "Kaladė išsaugoma, atidaromas redaktorius, kaladė matoma sąraše"
+  reikalavimai:
+  - NI-04.4
+  budas:
+  - E
+  failai:
+  - frontend/tests/new-deck.spec.ts
+  busena: planuojamas
+- id: TA-223
+  ts: TS-11
+  ivestis: "Importuojamas pagrindinės kaladės ribą viršijantis sąrašas"
+  laukiama: "Sąsajoje rodomas MSG-17 su perkeltų kortų skaičiumi"
+  reikalavimai:
+  - NI-05.8
+  budas:
+  - E
+  failai:
+  - frontend/tests/import-result.spec.ts
+  busena: planuojamas
+- id: TA-224
+  ts: TS-12
+  ivestis: "Atidaromas nustatymų langas trečiame sprinte"
+  laukiama: "Yra mygtukas „Eksportuoti“ pagal NI-12"
+  reikalavimai:
+  - NI-06.6
+  budas:
+  - E
+  failai:
+  - frontend/tests/e2e/TS-14-kalades-eksportas.spec.ts
+  busena: neįgyvendinta
+- id: TA-225
+  ts: TS-13
+  ivestis: "Kaladėje yra pagrindinių ir svarstomų kortų"
+  laukiama: "Svarstomos kortos neįtraukiamos į kaladės sinergijų analizę"
+  reikalavimai:
+  - NI-08.4
+  budas:
+  - I
+  failai:
+  - frontend/tests/deck-content.spec.ts
+  busena: neįgyvendinta
+- id: TA-226
+  ts: TS-13
+  ivestis: "Kortos perkeliamos abiem kryptimis"
+  laukiama: "Perkėlimo veiksmas pasiekiamas abiejuose sąrašuose, pagrindinių kortų skaičius atnaujinamas iš karto"
+  reikalavimai:
+  - NI-10.1
+  - NI-10.3
+  budas:
+  - E
+  failai:
+  - frontend/tests/edit-cards.spec.ts
+  busena: planuojamas
+- id: TA-227
+  ts: TS-13
+  ivestis: "Pagrindinė korta perkeliama į svarstomas arba atgal"
+  laukiama: "Sinergijų analizė iš karto atsinaujina pagal naują sudėtį"
+  reikalavimai:
+  - NI-10.3
+  budas:
+  - E
+  failai:
+  - frontend/tests/edit-cards.spec.ts
+  busena: neįgyvendinta
+- id: TA-228
+  ts: TS-08
+  ivestis: "Kortos informacijos langas atidaromas redaktoriuje trečiame sprinte"
+  laukiama: "Rodomos kortos sąveikos pagal NI-22"
+  reikalavimai:
+  - NI-11.4
+  budas:
+  - E
+  failai:
+  - frontend/tests/card-info.spec.ts
+  busena: neįgyvendinta
+- id: TA-229
+  ts: TS-05
+  ivestis: "Paieška atidaroma svečio puslapyje, „Mano kaladėse“ ir redaktoriuje"
+  laukiama: "Visuose trijuose puslapiuose galima pateikti užklausą"
+  reikalavimai:
+  - NI-13.1
+  budas:
+  - E
+  failai:
+  - frontend/tests/card-search.spec.ts
+  busena: planuojamas
+- id: TA-230
+  ts: TS-05
+  ivestis: "Tekstas įvedamas ir pateikiamas mygtuku arba Enter"
+  laukiama: "Paieška vykdoma tik pateikus užklausą, įvestas tekstas lieka lauke"
+  reikalavimai:
+  - NI-13.3
+  budas:
+  - E
+  failai:
+  - frontend/tests/card-search.spec.ts
+  busena: planuojamas
+- id: TA-231
+  ts: TS-05
+  ivestis: 31 sintaksės paieška per minutę iš vieno IP
+  laukiama: 31-a gauna 429 ir MSG-40; kitas IP ir užklausa pasibaigus minutei priimami
+  reikalavimai:
+  - NI-13.6
+  - MSG-40
+  budas:
+  - I
+  failai:
+  - backend/tests/test_syntax_search.py
   busena: planuojamas

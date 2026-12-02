@@ -25,17 +25,17 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Abiem atvejais vienodas būsenos kodas ir tekstas MSG-06, rodomas virš mygtuko kaip
 #   formos klaida
 # @pytest.mark.ta("TA-012")
-# @pytest.mark.req("FR-02", "NFR-80", "MSG-06", "UI-32")
+# @pytest.mark.req("FR-02", "NFR-64", "MSG-06", "UI-32")
 
 # TA-013 · TS-02 · I · planuojamas
 # Įvestis: 5 nesėkmingi bandymai iš eilės, 6-as su teisingu slaptažodžiu; po 60 s (laikas pakeistas)
 #   – vėl
 # Laukiama: 6-as atmetamas su MSG-36; po minutės prisijungiama
 # @pytest.mark.ta("TA-013")
-# @pytest.mark.req("FR-02", "NFR-83", "MSG-36")
+# @pytest.mark.req("FR-02", "NFR-67", "MSG-36")
 
 # TA-014 · TS-02 · I · planuojamas
 # Įvestis: 5 nesėkmingi bandymai su neužregistruotu adresu
 # Laukiama: Atsakymas toks pat kaip TA-013 (neatskleidžiama, ar adresas užregistruotas)
 # @pytest.mark.ta("TA-014")
-# @pytest.mark.req("NFR-83")
+# @pytest.mark.req("NFR-67")

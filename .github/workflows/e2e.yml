@@ -35,7 +35,7 @@ jobs:
         if: always()
         run: >-
           python3 tools/junit_zingsnis.py --out reports/e2e-zingsniai.xml
-          --name "TA-194 docker compose up --wait" --ta TA-194 --req NFR-56,NFR-62
+          --name "TA-194 docker compose up --wait" --ta TA-194 --req NFR-46
           --outcome "${{ steps.up.outcome }}"
 
       - name: Įkelti kortų katalogą iš Scryfall

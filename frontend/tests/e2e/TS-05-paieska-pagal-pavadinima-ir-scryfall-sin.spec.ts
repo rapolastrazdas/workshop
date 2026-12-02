@@ -18,6 +18,6 @@
 // TA-038 · TS-05 · E · planuojamas
 // Įvestis: Svečias (be žetono) ieško visais trimis režimais
 // Laukiama: Visi režimai veikia
-// test('TA-038 NFR-65: …')
+// test('TA-038 FR-18 FR-19 FR-20: …')
 
 export {}

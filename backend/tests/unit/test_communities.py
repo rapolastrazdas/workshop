@@ -13,7 +13,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Paverčiamas nekryptiniu be manos ir savęs briaunų; k imamas iš konfigūracijos
 #   (numatytasis 3)
 # @pytest.mark.ta("TA-129")
-# @pytest.mark.req("FR-28", "NFR-33", "NFR-71")
+# @pytest.mark.req("FR-28", "NFR-56")
 
 # TA-130 · TS-20 · V · neįgyvendinta
 # Įvestis: Grafas su 7 potinkliais
@@ -39,4 +39,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Korta, nepriklausanti jokiai 3 klikai
 # Laukiama: Siūloma išimti su pagrindimu „Nepriklauso jokiam sinergijų potinkliui.“
 # @pytest.mark.ta("TA-133")
-# @pytest.mark.req("NFR-38")
+# @pytest.mark.req("FR-28")

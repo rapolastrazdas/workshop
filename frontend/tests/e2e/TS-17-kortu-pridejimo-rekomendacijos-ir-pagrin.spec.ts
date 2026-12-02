@@ -8,7 +8,7 @@
 // Įvestis: Gautos rekomendacijos, nieko nepaspaudžiama; po to spaudžiama „Pridėti“
 // Laukiama: Kaladė nepakito (palyginamas `GET` prieš ir po); paspaudus pridėta 1 kopija, išsaugota,
 //   likusios rekomendacijos perskaičiuotos; atmetimo mygtuko nėra
-// test('TA-117 FR-27 NFR-92: …')
+// test('TA-117 FR-27 NFR-75: …')
 
 // TA-118 · TS-17 · E · neįgyvendinta
 // Įvestis: Atidarytas skydelis

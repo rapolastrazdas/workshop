@@ -25,7 +25,7 @@ def recall_at_k(encode, queries: list[str], relevant: list[str], corpus: list[st
 
 def choose_threshold(encode, positive_pairs: list[tuple[str, str]],
                      negative_pairs: list[tuple[str, str]]) -> dict | None:
-    """Slenkstis, kuriam F1 tarp teigiamų ir neigiamų būsenų porų didžiausias (NFR-32)."""
+    """Slenkstis, kuriam F1 tarp teigiamų ir neigiamų būsenų porų didžiausias (NFR-30)."""
     if not positive_pairs:
         return None
 
@@ -48,7 +48,7 @@ def choose_threshold(encode, positive_pairs: list[tuple[str, str]],
 
 
 def threshold_pairs(validation: list[dict], corpus: list[str], seed: int):
-    """NFR-32: teigiami – LLM susietos būsenų poros; neigiami – patvirtinti sunkūs nepanašūs
+    """NFR-30: teigiami – LLM susietos būsenų poros; neigiami – patvirtinti sunkūs nepanašūs
     ir tiek pat atsitiktinių kuriamų būsenų (ne tos pačios eilutės panaši būsena)."""
     rng = random.Random(seed)
     positives = [(r["anchor"]["text"], r["positive"]["text"]) for r in validation]
@@ -65,7 +65,7 @@ def threshold_pairs(validation: list[dict], corpus: list[str], seed: int):
 
 
 def better_than_base(base: dict, tuned: dict, k: int) -> bool:
-    """NI-25 2, NFR-31: suderintas modelis turi būti geresnis atskirai kombinacijoms ir rankinėms poroms."""
+    """NI-25 2, NFR-29: suderintas modelis turi būti geresnis atskirai kombinacijoms ir rankinėms poroms."""
     for key in (f"recall@{k}_combos", f"recall@{k}_manual"):
         if base.get(key) is None or tuned.get(key) is None:
             continue  # rankinių porų gali nebūti

@@ -5,6 +5,7 @@ import DeckCardGroup from '../components/DeckCardGroup.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, ApiError } from '../api'
+import { dismissNotice, showNotice } from '../notices'
 import type { CardInfo, SearchHit } from '../cards'
 import { consumeImport, previewDeckEdit, type DeckCard, type DeckCardAction, type DeckCardPreview,
   type DeckDetail, type DeckWrite, type ImportResult } from '../decks'
@@ -21,11 +22,8 @@ const report = ref<ImportResult | null>(null)
 const settingsOpen = ref(false)
 let latestRequest = 0
 type ListName = DeckCard['list_name']
-const MAIN_LIMIT = 500
-const LIMIT_MESSAGE = 'Kaladėje gali būti ne daugiau kaip 500 pagrindinių kortų.'
 const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
 const saving = ref(false)
-const editError = ref('')
 const selectedCard = ref<{ card: DeckCardPreview; info?: CardInfo } | null>(null)
 
 function searchCard(hit: SearchHit): DeckCardPreview {
@@ -38,7 +36,6 @@ function searchCard(hit: SearchHit): DeckCardPreview {
 }
 
 function openCard(card: DeckCardPreview, info?: CardInfo) {
-  editError.value = ''
   selectedCard.value = { card, info }
 }
 
@@ -49,32 +46,42 @@ function selectedQuantity(list: ListName) {
 async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCardAction) {
   const current = deck.value
   if (!current || saving.value || loading.value) return
-  editError.value = ''
+  dismissNotice()
   const preview = previewDeckEdit(current, card, list_name, action)
   saving.value = true
   const request = ++latestRequest
-  if (preview.card_count <= MAIN_LIMIT) deck.value = preview
+  if (preview.card_count <= (current.main_card_limit ?? Infinity) || preview.card_count <= current.card_count) {
+    deck.value = preview
+  }
   try {
-    const updated = await api<DeckDetail>('/decks/' + current.id + '/cards', {
-      method: 'POST', body: JSON.stringify({ oracle_id: card.oracle_id, list_name, action }),
+    const endpoint = '/decks/' + current.id + '/cards'
+    const updated = await api<DeckDetail>(action === 'add' ? endpoint : endpoint + '/' + encodeURIComponent(card.oracle_id), {
+      method: action === 'add' ? 'POST' : 'PATCH',
+      body: JSON.stringify(action === 'add' ? { oracle_id: card.oracle_id, list_name, action } : { list_name, action }),
     })
     if (request === latestRequest) deck.value = updated
   } catch (cause) {
     if (request === latestRequest) {
       deck.value = current
-      editError.value = cause instanceof ApiError && cause.status === 422 && cause.message === LIMIT_MESSAGE
-        ? LIMIT_MESSAGE : SAVE_ERROR
+      if (!(cause instanceof ApiError && cause.status === 401)) {
+        const message = cause instanceof ApiError && cause.status === 409 ? cause.message : SAVE_ERROR
+        const dialog = document.querySelector<HTMLElement>('.card-info-dialog[open]')
+        showNotice(message, route.path, 'error', dialog ?? undefined)
+      }
     }
   } finally { saving.value = false }
 }
 
-const cards = computed(() => [...(deck.value?.cards ?? [])].sort(
-  (left, right) => (left.name ?? '').localeCompare(right.name ?? '', 'lt') ||
-    left.oracle_id.localeCompare(right.oracle_id),
-))
+function byCardName(left: DeckCard, right: DeckCard) {
+  return (left.name ?? '').localeCompare(right.name ?? '', 'lt') || left.oracle_id.localeCompare(right.oracle_id)
+}
+const cards = computed(() => [...(deck.value?.cards ?? [])].sort(byCardName))
 const maybeboard = computed(() => cards.value.filter(card => card.list_name === 'maybeboard'))
 const maybeboardCount = computed(() => maybeboard.value.reduce((sum, card) => sum + card.quantity, 0))
 const mainGroups = computed(() => {
+  if (deck.value?.main_groups) {
+    return deck.value.main_groups.map(group => ({ ...group, cards: [...group.cards].sort(byCardName) }))
+  }
   const labels = ['0', '1', '2', '3', '4', '5', '6+', 'Žemės', 'Nežinoma manos vertė']
   const groups = labels.map(label => ({ label, count: 0, cards: [] as DeckCard[] }))
   for (const card of cards.value) {
@@ -142,13 +149,12 @@ watch(() => route.params.id, (id) => {
       <span aria-hidden="true">←</span> Mano kaladės
     </RouterLink>
     <p v-if="loading && !deck" class="muted" role="status">Kraunama kaladė…</p>
-    <h1 v-else-if="notFound">Kaladė nerasta</h1>
+    <p v-else-if="notFound" class="muted" role="status">Kaladė nerasta.</p>
     <div v-else-if="error && !deck" class="load-error">
       <p class="error-banner" role="alert">{{ error }}</p>
       <button class="button" @click="load">Bandyti dar kartą</button>
     </div>
     <template v-else-if="deck">
-      <p v-if="editError && !selectedCard" role="alert" class="error-banner">{{ editError }}</p>
       <CardInfoDialog v-if="selectedCard" :key="selectedCard.card.oracle_id" :card-id="selectedCard.card.oracle_id"
         :initial="selectedCard.info" editor @close="selectedCard = null">
         <div class="card-info-list-actions">
@@ -173,9 +179,8 @@ watch(() => route.params.id, (id) => {
             </div>
           </div>
         </div>
-        <p v-if="editError" role="alert" class="error-banner">{{ editError }}</p>
       </CardInfoDialog>
-      <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.skipped_main)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
+      <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
       <header class="editor-heading">
         <div>
