@@ -25,7 +25,7 @@ test('TA-021 TA-022 TA-023 NI-02.1 NI-02.2 NI-02.3 NI-02.4 NI-02.5: deletion con
   await expect(dialog.getByRole('button', { name: 'Šalinti paskyrą', exact: true })).toBeDisabled()
   const deletions: string[] = []
   page.on('request', request => {
-    if (request.method() === 'DELETE' && new URL(request.url()).pathname === '/api/auth/account') deletions.push(request.url())
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname.startsWith('/api/')) deletions.push(request.url())
   })
   await dialog.getByLabel('Slaptažodis', { exact: true }).press('Enter')
   await expect(dialog).toBeVisible()
