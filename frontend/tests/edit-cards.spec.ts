@@ -1,7 +1,37 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-test('shows an edit before the save finishes and restores the previous count on failure', async ({ page }) => {
+test('TA-018 FR-04 MSG-07: expired session during card addition redirects to login', async ({ page }) => {
+  const user = { id: 1, email: 'expired-editor@example.com' }
+  const deck = { id: 9, name: 'Kaladė', card_count: 0, colors: [], colors_known: true, cards: [] }
+  await page.addInitScript(account => sessionStorage.setItem('workshop.session', JSON.stringify({
+    access_token: 'test-token', expires_at: Date.now() / 1000 + 300, user: account,
+  })), user)
+  await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
+  await page.route('**/api/decks/9', route => route.fulfill({ json: deck }))
+  await page.route('**/api/cards/search?*', route => route.fulfill({ json: {
+    cards: [{ id: 'sol-ring', name: 'Sol Ring', type: 'Artifact', image: null }],
+    total: 1, more: false,
+  } }))
+  await page.route('**/api/decks/9/cards', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ oracle_id: 'sol-ring', list_name: 'main', action: 'add' })
+    return route.fulfill({ status: 401, json: { detail: 'Sesija baigėsi. Prisijunkite iš naujo.' } })
+  })
+
+  await page.goto('/kalades/9')
+  const query = page.getByRole('searchbox')
+  await query.fill('Sol Ring')
+  await query.press('Enter')
+  const rejected = page.waitForResponse(response => response.url().endsWith('/api/decks/9/cards') && response.status() === 401)
+  await page.getByRole('button', { name: '+ Pagrindinis', exact: true }).click()
+  await rejected
+  await expect(page).toHaveURL(/\/prisijungimas$/)
+  await expect(page.getByText('Sesija baigėsi. Prisijunkite iš naujo.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('workshop.session'))).toBeNull()
+})
+
+test('TA-091 FR-16 MSG-21 NI-09.6: restores the previous count on save failure', async ({ page }) => {
   const user = { id: 1, email: 'ni09@example.com' }
   const deck = {
     id: 9, name: 'Kaladė', card_count: 1, colors: [], colors_known: true,
@@ -16,10 +46,11 @@ test('shows an edit before the save finishes and restores the previous count on 
   })), user)
   await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
   await page.route('**/api/decks/9', route => route.fulfill({ json: deck }))
-  await page.route('**/api/decks/9/cards', async route => {
-    expect(route.request().postDataJSON()).toEqual({ oracle_id: 'sol-ring', list_name: 'main', action: 'decrease' })
+  await page.route('**/api/decks/9/cards/sol-ring', async route => {
+    expect(route.request().method()).toBe('PATCH')
+    expect(route.request().postDataJSON()).toEqual({ list_name: 'main', action: 'decrease' })
     await response.promise
-    await route.fulfill({ status: 503 })
+    await route.fulfill({ status: 500 })
   })
 
   await page.goto('/kalades/9')
@@ -31,12 +62,12 @@ test('shows an edit before the save finishes and restores the previous count on 
   } finally {
     response.resolve()
   }
-  await expect(page.getByRole('alert')).toHaveText('Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.')
+  await expect(page.getByRole('alert')).toContainText('Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.')
   await expect(page.getByText('Kortų: 1', { exact: true })).toBeVisible()
   await expect(card).toBeVisible()
 })
 
-test('adds, saves, decreases and removes deck cards', async ({ page, request }) => {
+test('TA-086 TA-088 TA-089 TA-090 TA-095 TA-226 FR-16 NI-09.1 NI-09.2 NI-09.3 NI-09.4 NI-10.1 NI-10.2 NI-10.3 NI-10.4: saves deck edits automatically and restores them after reload', async ({ page, request }) => {
   const password = randomUUID()
   const registration = await request.post('/api/auth/register', { data: {
     email: `ni09-${randomUUID()}@example.com`, password, password_confirmation: password,
@@ -58,6 +89,7 @@ test('adds, saves, decreases and removes deck cards', async ({ page, request }) 
     const main = rows.first()
     await expect(main).toContainText('1×')
     await main.getByLabel('Padidinti kiekį').click()
+    await expect(page.getByRole('button', { name: 'Išsaugoti', exact: true })).toHaveCount(0)
     await expect(main).toContainText('2×')
     await hit.getByRole('button', { name: '+ Svarstomos' }).click()
     await expect(rows).toHaveCount(2)

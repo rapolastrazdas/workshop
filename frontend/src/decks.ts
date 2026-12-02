@@ -20,7 +20,8 @@ export type DeckCard = {
   is_land: boolean
 }
 
-export type DeckDetail = DeckSummary & { cards: DeckCard[] }
+export type DeckGroup = { label: string; count: number; cards: DeckCard[] }
+export type DeckDetail = DeckSummary & { cards: DeckCard[]; main_groups?: DeckGroup[]; main_card_limit?: number }
 export type DeckCardAction = 'add' | 'decrease' | 'remove' | 'move'
 export type DeckCardPreview = Omit<DeckCard, 'list_name' | 'quantity'>
 
@@ -50,6 +51,7 @@ export function previewDeckEdit(
   return {
     ...deck,
     cards,
+    main_groups: undefined,
     card_count: cards.reduce((sum, row) => sum + (row.list_name === 'main' ? row.quantity : 0), 0),
   }
 }
@@ -57,7 +59,16 @@ export function previewDeckEdit(
 export type ImportResult = {
   imported: number
   unrecognized_lines: { text: string; list_name: 'main' | 'maybeboard' }[]
-  skipped_main: number
+  moved_to_maybeboard: number
+  main_card_limit: number
+}
+
+const lineBreak = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/
+export const IMPORT_LINE_ERROR = 'Kortų sąraše gali būti ne daugiau kaip 1 000 eilučių.'
+
+export function tooManyImportLines(text: string) {
+  const lines = text.split(lineBreak)
+  return lines.length - (lines.at(-1) === '' ? 1 : 0) > 1000
 }
 
 export type DeckWrite = { deck: DeckSummary; import_result: ImportResult | null }

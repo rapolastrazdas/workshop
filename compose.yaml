@@ -21,12 +21,17 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-workshop}:${POSTGRES_PASSWORD:-workshop-local-only}@db:5432/${POSTGRES_DB:-workshop}
       SESSION_MINUTES: ${SESSION_MINUTES:-10080}
+      SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:-}
+      SESSION_SIGNING_KEY_FILE: /var/lib/workshop/session-key
+      MAIN_CARD_LIMIT: ${MAIN_CARD_LIMIT:-500}
+      SEARCH_REQUESTS_PER_MINUTE: ${SEARCH_REQUESTS_PER_MINUTE:-30}
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
       MODEL_VERSION: ${MODEL_VERSION:-}
       MODEL_REPO: ${MODEL_REPO:-rapolastrazdas/workshop}
     volumes:
       - models:/models
+      - auth_state:/var/lib/workshop
     depends_on:
       db:
         condition: service_healthy
@@ -48,6 +53,7 @@ services:
     build: ./backend
     command: ["python", "-m", "app.tasks.catalog_update", "--daily"]
     environment:
+      CATALOG_UPDATE_STATE: /var/lib/workshop/catalog-update.lock
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
       # Suderinto modelio žyma GitHub Releases (NI-25); tuščia – kortų būsenų vektoriai neskaičiuojami
@@ -55,6 +61,7 @@ services:
       MODEL_REPO: ${MODEL_REPO:-rapolastrazdas/workshop}
     volumes:
       - models:/models
+      - catalog_updater_state:/var/lib/workshop
     depends_on:
       qdrant:
         condition: service_started
@@ -63,3 +70,5 @@ volumes:
   postgres_data:
   qdrant_data:
   models:
+  auth_state:
+  catalog_updater_state:
