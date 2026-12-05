@@ -653,7 +653,7 @@ def test_new_llm_provider_is_configuration_only(work, monkeypatch):
 
 
 @pytest.mark.ta("TA-208")
-@pytest.mark.req("NFR-73")
+@pytest.mark.req("NFR-58")
 def test_extra_key_accounts_used_only_with_key(work, monkeypatch):
     for p in config.LLM_PROVIDERS:
         monkeypatch.delenv(p["key_env"], raising=False)
