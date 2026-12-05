@@ -305,11 +305,11 @@ def test_rejected_key_or_model_stops_label_with_a_clear_error(work, code):
     assert list(read_jsonl(pipeline.LINKS)) == []
 
 
-def http_error(provider, code: int, body: bytes = b""):
+def http_error(provider, code: int, body: bytes = b"", headers: dict | None = None):
     import io
     import urllib.error
 
-    return urllib.error.HTTPError(provider.get("url", "x"), code, "error", {}, io.BytesIO(body))
+    return urllib.error.HTTPError(provider.get("url", "x"), code, "error", headers or {}, io.BytesIO(body))
 
 
 @pytest.mark.ta("TA-201")
@@ -352,7 +352,67 @@ def test_failing_provider_is_switched_off_and_the_other_one_is_used(work, failur
     for _ in range(3):
         assert pool.chat("s", "u") == "{}"
     assert "a" in pool.disabled and calls.count("b") == 3
-    assert calls.count("a") == (1 if failure == 429 else llm.ProviderPool.MAX_FAILURES)
+    assert calls.count("a") == llm.ProviderPool.MAX_FAILURES
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
+def test_rate_limited_provider_rests_while_the_other_one_works(work):
+    providers = [
+        {"name": "a", "model": "m", "requests_per_minute": 60, "requests_per_day": None, "tokens_per_day": None},
+        {"name": "b", "model": "m", "requests_per_minute": 60, "requests_per_day": None, "tokens_per_day": None},
+    ]
+    calls, limited = [], {"a": 1}
+
+    def transport(provider, body):
+        calls.append((provider["name"], clock.now))
+        if limited.get(provider["name"]):
+            limited[provider["name"]] -= 1
+            raise http_error(provider, 429, headers={"retry-after": "30"})
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    clock = FakeClock()
+    pool = llm.ProviderPool(providers, transport=transport, clock=clock, sleep=clock.sleep)
+    assert pool.chat("s", "u") == "{}"
+    assert [name for name, _ in calls] == ["a", "b"] and calls[1][1] - calls[0][1] < 30   # nelaukiama
+    while clock.now < 31:
+        pool.chat("s", "u")
+    assert "a" not in pool.disabled and any(n == "a" and t >= 30 for n, t in calls[2:])   # pailsėjo ir grįžo
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
+def test_daily_limit_429_disables_provider_at_once(work):
+    providers = [
+        {"name": "a", "model": "m", "requests_per_minute": 60, "requests_per_day": None, "tokens_per_day": None},
+        {"name": "b", "model": "m", "requests_per_minute": 60, "requests_per_day": None, "tokens_per_day": None},
+    ]
+
+    def transport(provider, body):
+        if provider["name"] == "a":
+            raise http_error(provider, 429, headers={"retry-after": "7200"})
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    pool = llm.ProviderPool(providers, transport=transport, clock=FakeClock(), sleep=lambda s: None)
+    assert pool.chat("s", "u") == "{}" and "a" in pool.disabled
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
+def test_tokens_per_minute_limit_delays_next_request(work):
+    provider = {"name": "a", "model": "m", "requests_per_minute": 60, "requests_per_day": None,
+                "tokens_per_day": None, "tokens_per_minute": 3000}
+    sent = []
+
+    def transport(p, body):
+        sent.append(clock.now)
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 2000}}
+
+    clock = FakeClock()
+    pool = llm.ProviderPool([provider], transport=transport, clock=clock, sleep=clock.sleep)
+    for _ in range(3):
+        pool.chat("s", "u", estimate=1000)
+    assert sent[1] - sent[0] >= 60 and sent[2] - sent[1] >= 60   # 2000 + 2000 > 3000 per minutę
 
 
 @pytest.mark.ta("TA-200")
