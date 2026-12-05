@@ -110,7 +110,10 @@ išsaugojimas spėja iki darbo laiko limito; kitas paleidimas tęsia nuo ten, ku
 
 Teikėjų klaidos: 401/403/404 (raktas, prieiga, modelis) sustabdo paleidimą su aiškiu pranešimu;
 400/413/422 (pvz., „Groq“ `json_validate_failed`) – paketas kartojamas kaip netinkamas atsakymas;
-429, 5xx ir tinklo klaidos – teikėjas išjungiamas iki paleidimo pabaigos ir naudojamas kitas.
+429 – teikėjas pailsi tiek, kiek nurodo `retry-after` (numatytai 60 s), o užklausa iškart siunčiama kitam;
+`retry-after` ilgesnis nei 10 min. (dienos limitas) arba 3 klaidos iš eilės – teikėjas išjungiamas iki paleidimo
+pabaigos. 5xx ir tinklo klaidos kartojamos, po 3 iš eilės teikėjas išjungiamas. „Groq“ užklausos dar ribojamos
+žetonais per minutę (`tokens_per_minute`, 8 000): kita užklausa siunčiama tik atsilaisvinus minutės limitui.
 
 Žurnale – kiekviena LLM užklausa (teikėjas, trukmė, žetonai, dienos sunaudojimas) ir kiekvieno
 paketo eiga. Paleidimo „Summary“ (`python -m training_data report`) – apdorotos poros, tripletai,
