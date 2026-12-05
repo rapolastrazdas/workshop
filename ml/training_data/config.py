@@ -25,6 +25,12 @@ HARD_NEGATIVE_CANDIDATES = 5
 BASE_MODEL = "BAAI/bge-small-en-v1.5"
 LLM_RETRIES = 2
 PAIRS_PER_REQUEST = 5
+# gpt-oss „low“ samprotavimas atsakydavo per ~0,5 s ir praleisdavo daugumą ryšių; keičiama be kodo.
+LLM_REASONING = os.environ.get("LLM_REASONING") or "medium"
+LLM_LOG_ANSWERS = int(os.environ.get("LLM_LOG_ANSWERS") or 0)
+# „label“ naudoja ne daugiau kaip tokią šiandienos LLM limitų dalį – likusi paliekama „confirm“
+# (kitaip „label“ išnaudoja visą dieną ir tripletų neatsiranda).
+LABEL_BUDGET_SHARE = float(os.environ.get("LABEL_BUDGET_SHARE") or 0.7)
 REVIEW_SAMPLE = 300
 REVIEW_MAX_ERROR_RATE = 0.10
 
@@ -54,7 +60,7 @@ MAX_SEQ_TOKENS = 128                  # NI-25 1: ilgesni būsenų tekstai apkarp
 MIN_TRIPLETS_TO_TRAIN = 100
 RETRAIN_EVERY_TRIPLETS = 200           # automatinis pertreniravimas, kai pagausėja tiek tripletų
 
-LLM_PROVIDERS = [
+_LLM_SERVICES = [
     {
         "name": "groq", "url": "https://api.groq.com/openai/v1/chat/completions",
         "model": "openai/gpt-oss-120b", "key_env": "GROQ_API_KEY",
@@ -67,11 +73,25 @@ LLM_PROVIDERS = [
         "requests_per_minute": 5, "requests_per_day": 2400, "tokens_per_day": 1_000_000,
     },
 ]
+# Papildomos komandos narių paskyros: raktas <KEY_ENV>_<VARDAS> (pvz., GROQ_API_KEY_KOSTAS).
+# Kiekviena paskyra – atskiras teikėjas su savo limitais ir dienos sunaudojimu („groq-kostas“);
+# naudojama tik tada, kai jos raktas nustatytas (`extra`).
+LLM_KEY_OWNERS = ("KOSTAS", "ERNESTAS")
+LLM_PROVIDERS = [*_LLM_SERVICES, *(
+    {**service, "name": f"{service['name']}-{owner.lower()}",
+     "key_env": f"{service['key_env']}_{owner}", "extra": True}
+    for owner in LLM_KEY_OWNERS for service in _LLM_SERVICES
+)]
 
 # Automatizavimas (training-data.yml): laikas (Unix sekundėmis), iki kurio „label“ ir „confirm“
 # baigia darbą tarp užklausų paketų, kad GitHub Actions nenutrauktų įrašymo per vidurį.
 DEADLINE = float(os.environ.get("TRAINING_DATA_DEADLINE") or 0)
+# Ankstesnė riba vien „label“ žingsniui, kad tame pačiame paleidime liktų laiko ir „confirm“
+# (tripletai, taigi ir pirmas modelis, atsiranda anksčiau, nelaukiant visų porų pažymėjimo).
+LABEL_DEADLINE = float(os.environ.get("LABEL_DEADLINE") or 0)
+PROGRESS_FILE = WORK_DIR / "progress.jsonl"   # kiekvieno automatinio paleidimo eiga (ETA ataskaitai)
 
 
-def time_is_up() -> bool:
-    return bool(DEADLINE) and time.time() >= DEADLINE
+def time_is_up(deadline: float | None = None) -> bool:
+    deadline = DEADLINE if deadline is None else deadline
+    return bool(deadline) and time.time() >= deadline
