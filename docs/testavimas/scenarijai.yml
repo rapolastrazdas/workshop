@@ -2912,7 +2912,7 @@ atvejai:
   failai:
   - ml/tests/test_model_training.py
   busena: kitur
-  pastaba: training-data.yml prieš mokymą (pytest -m slow)
+  pastaba: model-training.yml prieš mokymą (pytest -m slow)
 - id: TA-211
   ts: TS-28
   ivestis: Būsenų ilgiai žetonais

@@ -1,0 +1,163 @@
+# NI-25 automatizavimas: modelio treniravimas iš ml-data šakoje sukauptų rinkinių.
+#
+# Paleidžiama:
+#   - automatiškai, kai sėkmingai baigiasi „training-data“ (treniruojama tik pagausėjus tripletų,
+#     sprendžia `python -m model_training should-train`);
+#   - rankiniu būdu (Actions -> model-training -> Run workflow), su galimybe treniruoti priverstinai.
+# „workflow_run“ veikia tik tada, kai šis failas yra numatytojoje šakoje (main).
+#
+# LLM raktų nereikia. Geresnis už bazinį modelis įkeliamas į GitHub Releases, o paskutinio
+# treniravimo būsena (model_state.json) išsaugoma ml-data šakoje.
+name: model-training
+
+on:
+  workflow_run:
+    workflows: [training-data]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      train:
+        description: "Treniruoti modelį net jei tripletų pagausėjo nedaug (jei jų bent 100)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write          # ml-data šaka ir GitHub Releases
+
+concurrency:
+  group: ml-data           # bendra su training-data: abu rašo į ml-data šaką
+  cancel-in-progress: false
+
+jobs:
+  model:
+    # Po nesėkmingo duomenų rinkimo (pvz., nepraėjo verify) netreniruojama.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash        # su „-o pipefail“: klaida „komanda | tee“ grandinėje nepraslysta
+    env:
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      PYTHONUNBUFFERED: "1"   # žurnalas rodomas iš karto, ne darbo pabaigoje
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mokymo duomenys (ml-data šaka)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git ls-remote --exit-code --heads origin ml-data >/dev/null; then
+            echo "::error::Nėra ml-data šakos – pirmiausia paleiskite training-data."
+            exit 1
+          fi
+          git fetch --depth 1 origin ml-data
+          git worktree add state FETCH_HEAD
+          echo "Duomenys iš ml-data: $(git -C state log -1 --format='%h %s (%cr)')"
+          rm -rf ml/data/work ml/data/processed
+          ln -s "$PWD/state/work" ml/data/work
+          ln -s "$PWD/state/processed" ml/data/processed
+
+      - name: Bazinis modelis
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-bge-small-en-v1.5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            ml/requirements.txt
+
+      - name: Priklausomybės (torch be GPU)
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r ml/requirements.txt
+          python -c "import torch, sentence_transformers as st; print('torch', torch.__version__, '| sentence-transformers', st.__version__)"
+
+      - name: Ar treniruoti
+        id: decide
+        working-directory: ml
+        run: |
+          force=""
+          [ "${{ inputs.train }}" = "true" ] && force="--force"
+          train=$(python -m model_training should-train $force)
+          echo "train=$train" >> "$GITHUB_OUTPUT"
+          if [ "$train" = "true" ]; then
+            echo "Treniruojama: $(wc -l < data/processed/train.jsonl) mokymo tripletų."
+          else
+            echo "::notice::Modelis netreniruojamas: per mažai mokymo tripletų arba jų nepagausėjo."
+          fi
+
+      - name: Treniravimas ir vertinimas (NI-25)
+        id: model
+        if: steps.decide.outputs.train == 'true'
+        working-directory: ml
+        run: |
+          echo "::group::Mokymo dūmų testas (TA-210)"
+          pytest -q -m slow tests/test_model_training.py
+          echo "::endgroup::"
+          python -m model_training train
+          python -m model_training evaluate | tee data/model/evaluation.json
+          python -m model_training package | tee data/model/package.json
+          echo "version=$(python -c "import json;print(json.load(open('data/model/package.json'))['version'])")" >> "$GITHUB_OUTPUT"
+          echo "better=$(python -c "import json;print(str(json.load(open('data/model/package.json'))['better_than_base']).lower())")" >> "$GITHUB_OUTPUT"
+
+      - name: Modelis ir vertinimas kaip artefaktas (ir tada, kai nepralenkė bazinio)
+        if: always() && steps.model.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelis-${{ github.run_number }}
+          path: |
+            ml/data/model/model.tar.gz
+            ml/data/model/evaluation.json
+            ml/data/model/selection.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Įkelti modelį į GitHub Releases
+        if: steps.model.outputs.better == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp ml/data/model/current/metrics.json metrics.json
+          gh release create "${{ steps.model.outputs.version }}" \
+            ml/data/model/model.tar.gz metrics.json \
+            --title "${{ steps.model.outputs.version }}" \
+            --notes "Automatiškai suderintas modelis (NI-25). Vertinimas – metrics.json. Duomenys nepatikrinti administratoriaus, kol nebaigta peržiūra (NI-24 5 kriterijus)."
+          echo "::notice::Išleistas modelis ${{ steps.model.outputs.version }}"
+
+      - name: Ataskaita
+        if: always()
+        working-directory: ml
+        run: |
+          {
+            echo "## Treniravimas"
+            echo
+            echo "Treniruota: **${{ steps.decide.outputs.train || 'nenuspręsta' }}**"
+            if [ -f data/model/package.json ]; then
+              echo
+              echo "### Modelis ${{ steps.model.outputs.version }}"
+              echo
+              echo "Pralenkė bazinį: **${{ steps.model.outputs.better }}** (išleidžiamas tik tada)."
+              echo
+              echo '```json'
+              python -c "import json; m=json.load(open('data/model/current/metrics.json')); print(json.dumps({k: m[k] for k in ('counts', 'base', 'tuned', 'better_than_base')}, indent=2))"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Išsaugoti treniravimo būseną ml-data šakoje
+        if: steps.model.outcome == 'success'
+        run: |
+          cd state
+          git add -A work/model_state.json
+          if git diff --cached --quiet; then
+            echo "Modelio būsena nepasikeitė."
+          else
+            git commit -qm "Modelio būsena ${{ steps.model.outputs.version }} (paleidimas ${{ github.run_number }})"
+            git push origin HEAD:refs/heads/ml-data
+          fi

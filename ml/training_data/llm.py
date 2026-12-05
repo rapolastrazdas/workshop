@@ -91,9 +91,12 @@ class ProviderPool:
     def __init__(self, providers=config.LLM_PROVIDERS, usage_file=None,
                  transport: Callable[[dict, dict], dict] | None = None,
                  clock=time.monotonic, sleep=time.sleep):
-        self.providers = [p for p in providers if transport or os.getenv(p["key_env"])]
+        # Papildomos paskyros (`extra`) naudojamos tik su raktu, net kai transportas pakeistas (testai).
+        self.providers = [p for p in providers
+                          if os.getenv(p.get("key_env", "")) or (transport and not p.get("extra"))]
         if not self.providers:
-            raise RuntimeError("Nenurodytas nė vienas LLM raktas: GROQ_API_KEY arba CEREBRAS_API_KEY")
+            raise RuntimeError("Nenurodytas nė vienas LLM raktas: "
+                               + ", ".join(p.get("key_env", p["name"]) for p in providers))
         self.usage_file = usage_file or USAGE_FILE
         self.usage = read_json(self.usage_file, {})
         self.transport = transport or self._http
@@ -106,7 +109,7 @@ class ProviderPool:
         for p in self.providers:
             LOG.info("LLM teikėjas %s: modelis %s, %s užkl./min, šiandien %s", p["name"], p["model"],
                      p["requests_per_minute"], self.describe_usage(p))
-        missing = [p["name"] for p in providers if p not in self.providers]
+        missing = [p["name"] for p in providers if p not in self.providers and not p.get("extra")]
         if missing:
             LOG.info("LLM teikėjai be rakto (nenaudojami): %s", ", ".join(missing))
 
