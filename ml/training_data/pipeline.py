@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import logging
+import os
 import random
 from collections import Counter, defaultdict
 
@@ -499,6 +500,8 @@ def report() -> str:
     usage = read_json(llm.USAGE_FILE, {}).get(now.date().isoformat(), {})
     lines += ["", "### LLM sunaudojimas šiandien (UTC)", "", "| Teikėjas | Užklausos | Žetonai |", "|---|---|---|"]
     for provider in config.LLM_PROVIDERS:
+        if provider.get("extra") and provider["name"] not in usage and not os.getenv(provider["key_env"]):
+            continue   # nenaudojama papildoma paskyra
         used = usage.get(provider["name"], {"requests": 0, "tokens": 0})
         lines.append(f"| {provider['name']} | {used['requests']} / {provider['requests_per_day'] or '∞'} | "
                      f"{used['tokens']} / {provider['tokens_per_day'] or '∞'} |")

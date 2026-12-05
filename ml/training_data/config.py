@@ -60,7 +60,7 @@ MAX_SEQ_TOKENS = 128                  # NI-25 1: ilgesni būsenų tekstai apkarp
 MIN_TRIPLETS_TO_TRAIN = 100
 RETRAIN_EVERY_TRIPLETS = 200           # automatinis pertreniravimas, kai pagausėja tiek tripletų
 
-LLM_PROVIDERS = [
+_LLM_SERVICES = [
     {
         "name": "groq", "url": "https://api.groq.com/openai/v1/chat/completions",
         "model": "openai/gpt-oss-120b", "key_env": "GROQ_API_KEY",
@@ -73,6 +73,15 @@ LLM_PROVIDERS = [
         "requests_per_minute": 5, "requests_per_day": 2400, "tokens_per_day": 1_000_000,
     },
 ]
+# Papildomos komandos narių paskyros: raktas <KEY_ENV>_<VARDAS> (pvz., GROQ_API_KEY_KOSTAS).
+# Kiekviena paskyra – atskiras teikėjas su savo limitais ir dienos sunaudojimu („groq-kostas“);
+# naudojama tik tada, kai jos raktas nustatytas (`extra`).
+LLM_KEY_OWNERS = ("KOSTAS", "ERNESTAS")
+LLM_PROVIDERS = [*_LLM_SERVICES, *(
+    {**service, "name": f"{service['name']}-{owner.lower()}",
+     "key_env": f"{service['key_env']}_{owner}", "extra": True}
+    for owner in LLM_KEY_OWNERS for service in _LLM_SERVICES
+)]
 
 # Automatizavimas (training-data.yml): laikas (Unix sekundėmis), iki kurio „label“ ir „confirm“
 # baigia darbą tarp užklausų paketų, kad GitHub Actions nenutrauktų įrašymo per vidurį.

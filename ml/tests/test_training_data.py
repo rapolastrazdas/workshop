@@ -366,7 +366,7 @@ def test_label_stops_gracefully_when_no_provider_works(work):
     pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
     pipeline.label(pool)                                     # be klaidos: tęsiama kitą kartą
     assert list(read_jsonl(pipeline.LINKS)) == [] and list(read_jsonl(pipeline.REJECTED)) == []
-    assert set(pool.disabled) == {p["name"] for p in config.LLM_PROVIDERS}
+    assert set(pool.disabled) == {p["name"] for p in pool.providers}
 
 
 @pytest.mark.ta("TA-200")
@@ -650,6 +650,31 @@ def test_new_llm_provider_is_configuration_only(work, monkeypatch):
     pool = llm.ProviderPool([provider], transport=transport, sleep=lambda s: None)
     assert pool.chat("s", "u") == "{}"
     assert sent == [("kitas", "gpt-oss-120b")]
+
+
+@pytest.mark.ta("TA-208")
+@pytest.mark.req("NFR-73")
+def test_extra_key_accounts_used_only_with_key(work, monkeypatch):
+    for p in config.LLM_PROVIDERS:
+        monkeypatch.delenv(p["key_env"], raising=False)
+    names = {p["name"]: p for p in config.LLM_PROVIDERS}
+    assert names["groq-kostas"]["key_env"] == "GROQ_API_KEY_KOSTAS"
+    assert names["cerebras-ernestas"]["key_env"] == "CEREBRAS_API_KEY_ERNESTAS"
+    sent = []
+
+    def transport(p, body):
+        sent.append(p["name"])
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    assert [p["name"] for p in pool.providers] == ["groq", "cerebras"]   # be raktų – tik pagrindinės
+
+    monkeypatch.setenv("GROQ_API_KEY_KOSTAS", "k")
+    only = [p for p in config.LLM_PROVIDERS if p["name"] == "groq-kostas"]
+    pool = llm.ProviderPool(only, transport=transport, sleep=lambda s: None)
+    assert pool.chat("s", "u") == "{}"
+    assert sent == ["groq-kostas"] and pool._day("groq-kostas")["requests"] == 1   # atskiras sunaudojimas
+    assert pool._day("groq")["requests"] == 0
 
 
 def processed_row(n: int, split: str, anchor: int, positive: int, negative: int, **extra) -> dict:

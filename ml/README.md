@@ -83,18 +83,28 @@ Slenkstis parenkamas validacijos aibėje pagal didžiausią F1.
 
 ## Automatizavimas (GitHub Actions)
 
-`.github/workflows/training-data.yml` veikia kas 6 valandas (ir rankiniu būdu,
-Actions → training-data → Run workflow):
+Procesas padalytas į du workflow, kurie dalijasi šaka `ml-data` ir bendra
+`concurrency` grupe (`ml-data`), todėl niekada neveikia vienu metu.
+
+**Duomenų paruošimas** – `.github/workflows/training-data.yml`, kas 6 valandas
+(ir rankiniu būdu, Actions → training-data → Run workflow):
 
 1. atkuria ankstesnius rezultatus iš šakos `ml-data` (`work/`, `processed/`);
-2. pirmą kartą paleidžia `prepare`, vėliau – `label`, `mine`, `confirm`, `export`;
-3. jei mokymo tripletų pagausėjo bent 200 (`RETRAIN_EVERY_TRIPLETS`), treniruoja,
+2. pirmą kartą paleidžia `prepare`, vėliau – `label`, `mine`, `confirm`, `export`, `verify`;
+3. išsaugo rezultatus šakoje `ml-data`, o santrauką – paleidimo „Summary“.
+
+**Treniravimas** – `.github/workflows/model-training.yml`, automatiškai po kiekvieno
+sėkmingo `training-data` paleidimo (`workflow_run`) arba rankiniu būdu
+(Actions → model-training → Run workflow; pažymėjus „Treniruoti…“ – priverstinai):
+
+1. paima rinkinius iš šakos `ml-data`;
+2. jei mokymo tripletų pagausėjo bent 200 (`RETRAIN_EVERY_TRIPLETS`), treniruoja,
    vertina ir, jei suderintas modelis ne blogesnis už bazinį, įkelia jį į
    GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
-4. išsaugo rezultatus šakoje `ml-data`, o santrauką – paleidimo „Summary“.
+3. paskutinio treniravimo būseną (`work/model_state.json`) išsaugo šakoje `ml-data`.
 
 LLM žingsniai baigia darbą tarp užklausų paketų: `label` – po `LABEL_MINUTES` (150 min.,
-`LABEL_DEADLINE`), `confirm` – po `LLM_MINUTES` (230 min., `TRAINING_DATA_DEADLINE`) nuo
+`LABEL_DEADLINE`), `confirm` – po `LLM_MINUTES` (270 min., `TRAINING_DATA_DEADLINE`) nuo
 paleidimo pradžios. Taip kiekviename paleidime atsiranda tripletų, o likę žingsniai ir
 išsaugojimas spėja iki darbo laiko limito; kitas paleidimas tęsia nuo ten, kur baigta.
 
@@ -106,11 +116,11 @@ Teikėjų klaidos: 401/403/404 (raktas, prieiga, modelis) sustabdo paleidimą su
 paketo eiga. Paleidimo „Summary“ (`python -m training_data report`) – apdorotos poros, tripletai,
 tempas ir likęs laikas (istorija `work/progress.jsonl`), LLM sunaudojimas, ryšių rūšys,
 dažniausios atmetimo priežastys, peržiūros ir modelio būsena.
-Kiekvieno treniravimo modelis ir vertinimas 14 dienų saugomi paleidimo artefakte
+`model-training` kiekvieno treniravimo modelis ir vertinimas 14 dienų saugomi paleidimo artefakte
 `modelis-N`, net jei modelis nepralenkė bazinio ir į Releases neįkeltas.
 
 Pakeitus būsenų taisykles (`state_split.py` ar `sources.card_record`), rankiniame paleidime
-pažymima varnelė `rebuild_labels`: `refresh-states` perskaičiuoja `cards.jsonl` būsenas toms
+pažymima `training-data` varnelė `rebuild_labels`: `refresh-states` perskaičiuoja `cards.jsonl` būsenas toms
 pačioms kortoms (aibės ir poros nesikeičia), `reset-labels` išvalo LLM ryšius, kandidatus,
 tripletus ir jų atmetimus – poros žymimos iš naujo. LLM sunaudojimas ir rankinės poros lieka.
 
@@ -133,8 +143,13 @@ LLM samprotavimo lygis – `LLM_REASONING` (numatytasis `medium`; workflow – r
 `LLM_REASONING`). Pirmos `LLM_LOG_ANSWERS` užklausos ir atsakymai rodomi žurnale; kiekvieno paketo
 eilutėje – kiek porų turėjo kombinacijos žingsnius ir kiek ryšių praleista dėl tos pačios kortos.
 
-Raktai – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
-Grafikas veikia tik tada, kai workflow yra `main` šakoje. Automatiškai
+Raktai (reikalingi tik `training-data`) – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
+Papildomos komandos narių paskyros – `GROQ_API_KEY_KOSTAS`, `CEREBRAS_API_KEY_KOSTAS`,
+`GROQ_API_KEY_ERNESTAS`, `CEREBRAS_API_KEY_ERNESTAS` (nebūtini; lokaliai – `ml/.env`). Kiekviena
+paskyra – atskiras teikėjas su savo limitais ir dienos sunaudojimu (`groq-kostas`, `cerebras-ernestas`
+ir t. t., `config.LLM_KEY_OWNERS`), todėl per dieną galima pažymėti iki trijų kartų daugiau porų.
+Paskyra be rakto nenaudojama.
+Grafikas ir `workflow_run` veikia tik tada, kai workflow failai yra `main` šakoje. Automatiškai
 sudaryti rinkiniai dar nepatikrinti administratoriaus: peržiūrai atsisiųskite
 `ml-data` šaką, paleiskite `review-sample`, `review-apply` ir `export` lokaliai.
 
@@ -146,5 +161,5 @@ modelis – GitHub Releases), o `data/processed/` ir `data/work/` saugomi šakoj
 `ml-data`.
 
 Testai: `pytest -q` iš `ml/` aplanko (vykdomi ir CI `backend` workflow); lėtas mokymo
-dūmų testas – `pytest -q -m slow` (paleidžiamas training-data workflow prieš treniravimą).
+dūmų testas – `pytest -q -m slow` (paleidžiamas model-training workflow prieš treniravimą).
 Testai pažymėti TA ir reikalavimų ID, žr. `docs/testavimas/`.
