@@ -1,0 +1,7 @@
+{"combos": ["1003-2232-2837-5270"], "error": "netinkamas pradedančiojo sakinys", "id": "5bd70796e16b", "pair": ["7af75024-6c9b-4844-aeb6-81de25464822", "7ce37c26-91ea-493f-bfc3-a890d4538bc1"], "split": "train", "stage": "label"}
+{"combos": ["1283-1651-2645-2774"], "error": "netinkamas pradedančiojo sakinys", "id": "2d1867794373", "pair": ["95c3976c-33f3-490b-bfd3-7f1af2fe0416", "f376f4c6-4526-4ae3-a84a-e8ea50fe78b6"], "split": "validation", "stage": "label"}
+{"error": "netinkami kandidatų ID", "id": "622182335083", "pair_id": "1d1a1b5732f9", "stage": "confirm"}
+{"error": "netinkami kandidatų ID", "id": "fe56405bac24", "pair_id": "f535c755a2a0", "stage": "confirm"}
+{"error": "netinkami kandidatų ID", "id": "8c768efedc55", "pair_id": "675ee8a2c219", "stage": "confirm"}
+{"error": "netinkami kandidatų ID", "id": "8f1d5396df93", "pair_id": "675ee8a2c219", "stage": "confirm"}
+{"error": "netinkami kandidatų ID", "id": "add246df8e7d", "pair_id": "e7b4b4739504", "stage": "confirm"}

@@ -8,5 +8,23 @@
       "requests": 110,
       "tokens": 200003
     }
+  },
+  "2026-12-05": {
+    "cerebras": {
+      "requests": 144,
+      "tokens": 593502
+    },
+    "cerebras-kostas": {
+      "requests": 142,
+      "tokens": 621149
+    },
+    "groq": {
+      "requests": 28,
+      "tokens": 111420
+    },
+    "groq-kostas": {
+      "requests": 26,
+      "tokens": 116989
+    }
   }
 }
