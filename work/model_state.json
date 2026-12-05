@@ -1,0 +1,56 @@
+{
+  "metrics": {
+    "base": {
+      "recall@10_by_kind": {
+        "card_draw": 0.0,
+        "copy_blink": 0.0,
+        "cost_reduction": 0.07692307692307693,
+        "counters": 0.06666666666666667,
+        "dies_or_leaves": 0.0,
+        "enters": 0.0,
+        "graveyard": 0.0,
+        "life": 0.23076923076923078,
+        "mana": 0.0,
+        "other": 0.0,
+        "sacrifice": 0.0,
+        "tokens": 0.0,
+        "untap_tap": 0.1
+      },
+      "recall@10_combos": 0.036036036036036036,
+      "recall@10_manual": 0.04,
+      "threshold": {
+        "f1": 0.5328,
+        "negative_pairs": 234,
+        "positive_pairs": 127,
+        "threshold": 0.5714
+      }
+    },
+    "tuned": {
+      "recall@10_by_kind": {
+        "card_draw": 0.0,
+        "copy_blink": 0.0,
+        "cost_reduction": 0.3076923076923077,
+        "counters": 0.06666666666666667,
+        "dies_or_leaves": 0.0,
+        "enters": 0.037037037037037035,
+        "graveyard": 0.0,
+        "life": 0.15384615384615385,
+        "mana": 0.0,
+        "other": 0.0,
+        "sacrifice": 0.0,
+        "tokens": 0.0,
+        "untap_tap": 0.1
+      },
+      "recall@10_combos": 0.06306306306306306,
+      "recall@10_manual": 0.04,
+      "threshold": {
+        "f1": 0.5553,
+        "negative_pairs": 234,
+        "positive_pairs": 127,
+        "threshold": 0.5911
+      }
+    }
+  },
+  "train_triplets": 350,
+  "version": "model-20261205-1806-t350"
+}
