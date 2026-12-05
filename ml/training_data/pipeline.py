@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import logging
+import os
 import random
 from collections import Counter, defaultdict
 
@@ -14,6 +15,7 @@ LINKS, REJECTED = W / "links.jsonl", W / "rejected.jsonl"
 CANDIDATES, TRIPLETS = W / "candidates.jsonl", W / "triplets.jsonl"
 REVIEW, DECISIONS = W / "review.csv", W / "review_decisions.json"
 MANUAL_RESOLVED = W / "manual_pairs.jsonl"
+COMBOS = W / "combos.jsonl"   # kombinacijų aprašymai (Spellbook) LLM užklausai
 
 
 def short_id(*parts: str) -> str:
@@ -135,17 +137,58 @@ def _batches(rows: list, size: int = config.PAIRS_PER_REQUEST):
         yield rows[start:start + size]
 
 
+def combo_notes() -> dict:
+    """Išsaugo porų kombinacijų aprašymus (ką sukuria, prielaidos, žingsniai) „label“ užklausoms.
+    Papildo tik trūkstamus; Spellbook faile nerastos kombinacijos pažymimos, kad nebūtų ieškoma vėl."""
+    known = {row["id"] for row in read_jsonl(COMBOS)}
+    wanted = {combo for row in read_jsonl(PAIRS) for combo in row.get("combos", [])} - known
+    if not wanted:
+        LOG.info("combo-notes: visi %d aprašymai jau yra", len(known))
+        return {"known": len(known), "added": 0, "missing": 0}
+    LOG.info("combo-notes: ieškoma %d kombinacijų Spellbook faile", len(wanted))
+    found = sources.combo_notes(sources.download_spellbook(), wanted)
+    missing = sorted(wanted - set(found))
+    for note in found.values():
+        append_jsonl(COMBOS, note)
+    for combo in missing:
+        append_jsonl(COMBOS, {"id": combo, "missing": True})
+    with_steps = sum(1 for note in found.values() if note["steps"])
+    result = {"known": len(known), "added": len(found), "with_steps": with_steps, "missing": len(missing)}
+    LOG.info("combo-notes: %s", result)
+    if missing:
+        LOG.warning("combo-notes: Spellbook faile nerasta %d kombinacijų, pvz., %s", len(missing), missing[:3])
+    return result
+
+
+def _pair_note(row: dict, notes: dict[str, dict]) -> dict | None:
+    """Mažiausios (mažiausiai kortų) kombinacijos aprašymas – joje poros sąveika aiškiausia."""
+    usable = [notes[c] for c in row.get("combos", []) if c in notes and not notes[c].get("missing")]
+    return min(usable, key=lambda note: len(note["id"].split("-")), default=None)
+
+
 def label(pool: llm.ProviderPool | None = None) -> None:
     pool = pool or llm.ProviderPool()
     cards = _cards()
+    notes = {row["id"]: row for row in read_jsonl(COMBOS)}
+    if not notes:
+        LOG.warning("label: nėra kombinacijų aprašymų (paleiskite „combo-notes“) – LLM matys tik būsenas")
     done = {row["id"] for row in read_jsonl(LINKS)} | {row["id"] for row in read_jsonl(REJECTED)}
     pending = [row for row in read_jsonl(PAIRS) if row["id"] not in done]
     prompt = llm.link_prompt()
+    labelled = rejected = 0
+    LOG.info("label: %d porų dar nepažymėta", len(pending))
     for batch in _batches(pending):
-        if config.time_is_up():
-            LOG.info("Pasiekta laiko riba – „label“ tęsis kitą kartą (liko porų: %d).", len(pending))
+        if (share := pool.share_used()) >= config.LABEL_BUDGET_SHARE:
+            LOG.info("label: panaudota %.0f %% šiandienos LLM limitų (riba %.0f %%) – likusi dalis paliekama "
+                     "confirm; tęsiama kitą kartą (pažymėta %d, liko %d porų)", share * 100,
+                     config.LABEL_BUDGET_SHARE * 100, labelled, len(pending) - labelled - rejected)
             return
-        pairs = [tuple(cards[card_id] for card_id in row["pair"]) for row in batch]
+        if config.time_is_up() or config.time_is_up(config.LABEL_DEADLINE):
+            LOG.info("label: pasiekta laiko riba – tęsiama kitą kartą (pažymėta %d, atmesta %d, liko %d porų)",
+                     labelled, rejected, len(pending) - labelled - rejected)
+            return
+        pairs = [(*(cards[card_id] for card_id in row["pair"]), _pair_note(row, notes)) for row in batch]
+        same_card = llm.STATS["same_card"]
         try:
             results, errors = llm.ask_batch(pool, prompt, pairs, llm.link_batch,
                                             llm.validate_link_entry, "pairs")
@@ -160,6 +203,15 @@ def label(pool: llm.ProviderPool | None = None) -> None:
                 append_jsonl(LINKS, {**row, "links": results[index]})
             else:
                 append_jsonl(REJECTED, {**row, "stage": "label", "error": errors[index]})
+        labelled += len(results)
+        rejected += len(errors)
+        links = sum(len(r) for r in results.values())
+        LOG.info("label: paketas %d porų (%d su kombinacijos žingsniais) – %d ryšių, %d tos pačios kortos "
+                 "praleista, %d atmesta; iš viso pažymėta %d, atmesta %d, liko %d",
+                 len(batch), sum(1 for p in pairs if p[2]), links, llm.STATS["same_card"] - same_card,
+                 len(errors), labelled, rejected, len(pending) - labelled - rejected)
+    if pending:
+        LOG.info("label: visos poros apdorotos (šįkart pažymėta %d, atmesta %d)", labelled, rejected)
 
 
 def load_encoder():
@@ -183,11 +235,17 @@ def mine_candidates(encode=None) -> None:
         partners[b].add(a)
     pool = [(card_id, state) for card_id, card in sorted(cards.items())
             for state in sources.states_of(card, "creates")]
+    links_rows = list(read_jsonl(LINKS))
+    LOG.info("mine: %d pažymėtų porų, %d ryšių; koduojama %d kuriamų būsenų iš %d kortų",
+             len(links_rows), sum(len(r["links"]) for r in links_rows), len(pool), len(cards))
+    import time as _time
+    started = _time.monotonic()
     vectors = np.asarray(encode([state["text"] for _, state in pool]))
+    LOG.info("mine: būsenos užkoduotos per %.0f s", _time.monotonic() - started)
     index = {state["id"]: i for i, (_, state) in enumerate(pool)}
 
     rows = []
-    for row in read_jsonl(LINKS):
+    for row in links_rows:
         allowed = _pool_splits(row["split"])
         for link in row["links"]:
             anchor_card = link["requires"].split(":")[0]
@@ -205,7 +263,8 @@ def mine_candidates(encode=None) -> None:
                          "pair_id": row["id"], "split": row["split"], "link": link,
                          "candidates": candidates})
     write_jsonl(CANDIDATES, rows)
-    LOG.info("Kandidatų eilučių: %d", len(rows))
+    LOG.info("mine: kandidatų eilučių %d (%s); be kandidatų %d", len(rows),
+             dict(Counter(r["split"] for r in rows)), sum(1 for r in rows if not r["candidates"]))
 
 
 def _state(cards: dict, state_id: str) -> dict:
@@ -226,9 +285,12 @@ def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> No
     train_creates = [(card_id, s) for card_id, card in sorted(cards.items())
                      if assignment.get(card_id) == "train" for s in sources.states_of(card, "creates")]
     pending = [row for row in read_jsonl(CANDIDATES) if row["id"] not in done]
+    LOG.info("confirm: %d kandidatų sąrašų dar nepatvirtinta", len(pending))
+    processed = 0
     for batch in _batches(pending):
         if config.time_is_up():
-            LOG.info("Pasiekta laiko riba – „confirm“ tęsis kitą kartą.")
+            LOG.info("confirm: pasiekta laiko riba – tęsiama kitą kartą (apdorota %d iš %d)",
+                     processed, len(pending))
             return
         anchors = [_state(cards, row["link"]["requires"]) for row in batch]
         asked = [i for i, row in enumerate(batch) if row["candidates"]]
@@ -262,6 +324,9 @@ def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> No
                 "anchor": anchor, "positive": _state(cards, link["creates"]), "negative": negative,
                 "negative_source": source, "kind": link["kind"], "sentence": link["sentence"],
             })
+        processed += len(batch)
+        LOG.info("confirm: paketas %d – %d atmesta; iš viso apdorota %d iš %d", len(batch), len(failed),
+                 processed, len(pending))
 
 
 REVIEW_COLUMNS = ["id", "kind", "anchor", "positive", "negative", "sentence",
@@ -336,6 +401,8 @@ def export() -> dict:
         "review_error_rate": review["error_rate"],
     }
     write_json(config.PROCESSED_DIR / "summary.json", summary)
+    LOG.info("export: tripletai %s, rankinių porų %d, neigiami %s", {k: v for k, v in counts.items()
+             if k != "test_manual"}, counts["test_manual"], summary["negative_sources"])
     if counts["train"] < config.MIN_TRAIN_PAIRS:
         LOG.warning("Mokymo tripletų %d < %d: paleiskite „extra“, tada „label“, „mine“, „confirm“.",
                     counts["train"], config.MIN_TRAIN_PAIRS)
@@ -352,6 +419,104 @@ def status() -> dict:
         "llm_usage": read_json(llm.USAGE_FILE, {}),
     }
     return result
+
+
+def refresh_states() -> dict:
+    """Perskaičiuoja kortų būsenas (FR-33) toms pačioms kortoms, nekeičiant aibių ir porų imties.
+    Naudojama pakeitus būsenų taisykles; po to – „reset-labels“ ir žymėjimas iš naujo."""
+    old = _cards()
+    fresh = sources.load_cards(sources.download_scryfall_cards(), wanted=set(old))
+    missing = sorted(set(old) - set(fresh))
+    if missing:
+        raise SystemExit(f"Scryfall faile nerasta {len(missing)} kortų, pvz., {missing[:3]}")
+    def count(cards, kind):
+        return sum(1 for c in cards.values() for s in c["states"] if s["kind"] == kind)
+    write_jsonl(CARDS, (fresh[card_id] for card_id in sorted(fresh)))
+    result = {"cards": len(fresh),
+              "requires": {"before": count(old, "requires"), "after": count(fresh, "requires")},
+              "creates": {"before": count(old, "creates"), "after": count(fresh, "creates")},
+              "cards_without_requires": {"before": sum(1 for c in old.values() if not sources.states_of(c, "requires")),
+                                         "after": sum(1 for c in fresh.values() if not sources.states_of(c, "requires"))}}
+    LOG.info("refresh-states: %s", result)
+    return result
+
+
+def reset_labels() -> dict:
+    """Išvalo LLM žymėjimus (ryšius, kandidatus, tripletus, jų atmetimus), kad poros būtų
+    pažymėtos iš naujo. Poros, aibės, rankinės poros ir LLM sunaudojimas lieka."""
+    removed = {"links": sum(1 for _ in read_jsonl(LINKS)), "candidates": sum(1 for _ in read_jsonl(CANDIDATES)),
+               "triplets": sum(1 for _ in read_jsonl(TRIPLETS)), "rejected": sum(1 for _ in read_jsonl(REJECTED))}
+    for path in (LINKS, CANDIDATES, TRIPLETS, REJECTED):
+        path.unlink(missing_ok=True)
+    for split in splits.SPLITS:
+        (config.PROCESSED_DIR / f"{split}.jsonl").unlink(missing_ok=True)
+    LOG.warning("reset-labels: pašalinta %s – poros bus žymimos iš naujo", removed)
+    return removed
+
+
+def _rejected_reasons(limit: int = 5) -> list[tuple[str, int]]:
+    reasons = Counter()
+    for row in read_jsonl(REJECTED):
+        reason = str(row.get("error") or "?")
+        reason = reason.split(":")[0] if reason.startswith(("groq", "cerebras")) else reason
+        reasons[f"{row.get('stage')}: {reason[:80]}"] += 1
+    return reasons.most_common(limit)
+
+
+def report() -> str:
+    """Paleidimo ataskaita (markdown) GitHub Actions santraukai; įrašo eigą į progress.jsonl."""
+    from datetime import UTC, datetime
+
+    pairs = list(read_jsonl(PAIRS))
+    links = list(read_jsonl(LINKS))
+    rejected = Counter(r["stage"] for r in read_jsonl(REJECTED))
+    triplets = Counter(r["split"] for r in read_jsonl(TRIPLETS))
+    candidates = sum(1 for _ in read_jsonl(CANDIDATES))
+    processed = {s: sum(1 for _ in read_jsonl(config.PROCESSED_DIR / f"{s}.jsonl")) for s in splits.SPLITS}
+    done = len(links) + rejected["label"]
+    now = datetime.now(UTC)
+    history = list(read_jsonl(config.PROGRESS_FILE))
+    entry = {"at": now.isoformat(timespec="minutes"), "labelled": done, "triplets": sum(triplets.values())}
+    append_jsonl(config.PROGRESS_FILE, entry)
+    history.append(entry)
+
+    total = len(pairs) or 1
+    lines = ["## Mokymo duomenys (NI-24)", "",
+             "| Rodiklis | Reikšmė |", "|---|---|",
+             f"| Poros apdorotos (label) | {done} / {len(pairs)} ({100 * done / total:.0f} %) |",
+             f"| – su ryšiais | {sum(1 for r in links if r['links'])} ({sum(len(r['links']) for r in links)} ryšių) |",
+             f"| – atmesta | {rejected['label']} |",
+             f"| Kandidatų sąrašai (mine) | {candidates} |",
+             f"| Tripletai (confirm) | {sum(triplets.values())} – {dict(triplets)} (atmesta {rejected['confirm']}) |",
+             f"| Eksportuota (data/processed) | {processed} |",
+             f"| Mokymui reikia | ≥ {config.MIN_TRIPLETS_TO_TRAIN} mokymo tripletų |"]
+    if len(history) >= 2:
+        first, last = history[max(0, len(history) - 9)], history[-1]
+        runs = len(history[max(0, len(history) - 9):]) - 1
+        per_run = (last["labelled"] - first["labelled"]) / max(1, runs)
+        remaining = len(pairs) - done
+        eta = f"~{remaining / per_run:.0f} paleidimų (~{remaining / per_run / 4:.1f} d.)" if per_run > 0 else "–"
+        lines.append(f"| Tempas | ~{per_run:.0f} porų per paleidimą; liko {eta} |")
+    usage = read_json(llm.USAGE_FILE, {}).get(now.date().isoformat(), {})
+    lines += ["", "### LLM sunaudojimas šiandien (UTC)", "", "| Teikėjas | Užklausos | Žetonai |", "|---|---|---|"]
+    for provider in config.LLM_PROVIDERS:
+        if provider.get("extra") and provider["name"] not in usage and not os.getenv(provider["key_env"]):
+            continue   # nenaudojama papildoma paskyra
+        used = usage.get(provider["name"], {"requests": 0, "tokens": 0})
+        lines.append(f"| {provider['name']} | {used['requests']} / {provider['requests_per_day'] or '∞'} | "
+                     f"{used['tokens']} / {provider['tokens_per_day'] or '∞'} |")
+    kinds = Counter(link["kind"] for row in links for link in row["links"])
+    if kinds:
+        lines += ["", "### Ryšių rūšys", "", ", ".join(f"{k}: {n}" for k, n in kinds.most_common())]
+    reasons = _rejected_reasons()
+    if reasons:
+        lines += ["", "### Dažniausios atmetimo priežastys", ""] + [f"- {r} – {n}" for r, n in reasons]
+    review = read_json(DECISIONS)
+    state = read_json(W / "model_state.json")
+    lines += ["", "### Būsena", "",
+              f"- Administratoriaus peržiūra: {'atlikta, klaidų ' + format(review['error_rate'], '.1%') if review else 'neatlikta'}",
+              f"- Paskutinis modelis: {state['version'] + ' (' + str(state['train_triplets']) + ' tripletų)' if state else 'dar netreniruotas'}"]
+    return "\n".join(lines) + "\n"
 
 
 # --- 7. Duomenų patikra (NI-24 6–7, NFR-13) ------------------------------------------
@@ -419,5 +584,9 @@ def verify() -> dict:
         and review["error_rate"] <= config.REVIEW_MAX_ERROR_RATE
     for problem in problems[:50]:
         LOG.warning(problem)
+    if len(problems) > 50:
+        LOG.warning("… ir dar %d problemų", len(problems) - 50)
+    LOG.info("verify: %d problemų; poros %d, tripletai %s, rankinių porų %d, administratoriaus peržiūra: %s",
+             len(problems), len(pairs), counts, len(manual), "yra" if review else "nėra")
     return {"problems": len(problems), "pairs": len(pairs), "triplets": counts, "manual_pairs": len(manual),
             "administrator_reviewed": reviewed}

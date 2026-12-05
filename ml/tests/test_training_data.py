@@ -55,6 +55,12 @@ def test_spellbook_file_is_streamed(tmp_path):
     assert [c["id"] for c in sources.load_combos(path)] == ["1-x"]
     path.write_text(json.dumps([variant(2, [DRAW, GAIN])]))
     assert [c["id"] for c in sources.load_combos(path)] == ["2-x"]
+    described = {**variant(3, [ALTAR, ARTIST]), "description": "Step one.\nStep two.",
+                 "notablePrerequisites": "You control a creature."}
+    path.write_text(json.dumps({"variants": [variant(2, [DRAW, GAIN]), described]}))
+    assert sources.combo_notes(path, {"3-x"}) == {"3-x": {
+        "id": "3-x", "produces": ["Infinite death triggers"], "prerequisites": "You control a creature.",
+        "steps": "Step one. / Step two."}}
 
 
 @pytest.mark.ta("TA-203", "TA-214")
@@ -62,9 +68,9 @@ def test_spellbook_file_is_streamed(tmp_path):
 def test_card_record_and_functional_duplicates():
     record = sources.card_record(ALTAR)
     assert [s["text"] for s in record["states"]] == [
-        "Creates: Artifact, mana value 2", "Requires: Sacrifice a creature",
-        "Creates: you sacrifice a creature", "Creates: Add {C}{C}"]
-    assert record["states"][1]["id"] == f"{uid(1)}::1:r"
+        "Requires: casting an artifact spell with mana cost {1}{B}", "Creates: Artifact, mana value 2",
+        "Requires: Sacrifice a creature", "Creates: you sacrifice a creature", "Creates: Add {C}{C}"]
+    assert record["states"][0].get("casting_cost") and record["states"][2]["id"] == f"{uid(1)}::1:r"
     twin = sources.card_record({**ALTAR, "oracle_id": uid(9), "name": "Other Altar", "mana_cost": "{5}"})
     assert sources.functional_key(record) == sources.functional_key(twin)
 
@@ -107,16 +113,21 @@ def test_validate_links():
     cards = records()
     altar, artist = cards[uid(1)], cards[uid(2)]
     _, (context,) = llm.link_batch([(altar, artist)])
-    link = {"requires": "P1B2", "creates": "P1A2", "kind": "dies_or_leaves",
+    link = {"requires": "P1B3", "creates": "P1A3", "kind": "dies_or_leaves",
             "sentence": "I need creatures to die."}
     with pytest.raises(llm.InvalidAnswer, match="sumaišytos"):
         llm.validate_link_entry({"links": [link]}, context)
-    link["creates"] = "P1A4"
-    assert llm.validate_link_entry({"links": [link]}, context) == [{
-        "requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
-        "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
+    link["creates"] = "P1A5"
+    expected = [{"requires": f"{uid(2)}::1:r", "creates": f"{uid(1)}::1:c",
+                 "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]
+    assert llm.validate_link_entry({"links": [link]}, context) == expected
+    # Tos pačios kortos ryšys praleidžiamas, bet kiti poros ryšiai išlieka.
+    same_card = {**link, "requires": "P1B3", "creates": "P1B4"}
+    before = llm.STATS["same_card"]
+    assert llm.validate_link_entry({"links": [same_card, link]}, context) == expected
+    assert llm.STATS["same_card"] == before + 1      # praleisti ryšiai skaičiuojami žurnalui
     for bad in [{}, {"links": [{"requires": "Z9"}]}, {"links": [{**link, "kind": "explosions"}]},
-                {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B2"}]}]:
+                {"links": [{**link, "sentence": "Ok"}]}, {"links": [{**link, "requires": "P2B3"}]}]:
         with pytest.raises(llm.InvalidAnswer):
             llm.validate_link_entry(bad, context)
     assert llm.validate_link_entry({"links": []}, context) == []
@@ -172,7 +183,7 @@ def test_provider_pool_respects_limits(work):
 
     def transport(provider, body):
         calls.append(provider["name"])
-        assert body["reasoning_effort"] == "low"
+        assert body["reasoning_effort"] == config.LLM_REASONING == "medium"
         return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 700}}
 
     clock = FakeClock()
@@ -209,7 +220,7 @@ def setup_work(cards):
 def test_pipeline_from_pairs_to_jsonl(work):
     cards = records()
     setup_work(cards)
-    link = ('{"n": 1, "links": [{"requires": "P1B2", "creates": "P1A4", "kind": "dies_or_leaves", '
+    link = ('{"n": 1, "links": [{"requires": "P1B3", "creates": "P1A5", "kind": "dies_or_leaves", '
             '"sentence": "I need creatures to die."}]}')
     answers = {
         "Pair": ['{"pairs": [' + link + ', {"n": 2, "links": "?"}]}',
@@ -274,6 +285,127 @@ def test_label_stops_at_the_workflow_deadline_and_resumes_later(work, monkeypatc
     assert list(read_jsonl(pipeline.LINKS)) == [] and list(read_jsonl(pipeline.REJECTED)) == []
     monkeypatch.setattr(config, "DEADLINE", 0.0)        # be ribos (vietinis paleidimas)
     assert not config.time_is_up()
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+@pytest.mark.parametrize("code", [401, 403, 404])
+def test_rejected_key_or_model_stops_label_with_a_clear_error(work, code):
+    import io
+    import urllib.error
+
+    setup_work(records())
+
+    def transport(provider, body):
+        raise urllib.error.HTTPError(provider["url"], code, "Forbidden", {}, io.BytesIO(b"error code: 1010"))
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    with pytest.raises(llm.ProviderRejected, match=f"HTTP {code}.*1010"):
+        pipeline.label(pool)
+    assert list(read_jsonl(pipeline.LINKS)) == []
+
+
+def http_error(provider, code: int, body: bytes = b""):
+    import io
+    import urllib.error
+
+    return urllib.error.HTTPError(provider.get("url", "x"), code, "error", {}, io.BytesIO(body))
+
+
+@pytest.mark.ta("TA-201")
+@pytest.mark.req("NI-24.4")
+def test_invalid_json_http_400_rejects_the_batch_instead_of_stopping_label(work):
+    setup_work(records())
+    calls = []
+
+    def transport(provider, body):
+        calls.append(body["messages"][1]["content"].count("Pair "))
+        raise http_error(provider, 400, b'{"error": {"code": "json_validate_failed"}}')
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    pipeline.label(pool)                                     # nesustoja ir neužstringa
+    assert len(calls) == config.LLM_RETRIES + 1
+    assert {r["id"] for r in read_jsonl(pipeline.REJECTED)} == {"p1", "p2"}
+    assert "json_validate_failed" in next(read_jsonl(pipeline.REJECTED))["error"]
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3", "NFR-18")
+@pytest.mark.parametrize("failure", [429, 503, "timeout"])
+def test_failing_provider_is_switched_off_and_the_other_one_is_used(work, failure):
+    providers = [
+        {"name": "a", "model": "m", "requests_per_minute": 60, "requests_per_day": None, "tokens_per_day": None},
+        {"name": "b", "model": "m", "requests_per_minute": 1, "requests_per_day": None, "tokens_per_day": None},
+    ]
+    calls = []
+
+    def transport(provider, body):
+        calls.append(provider["name"])
+        if provider["name"] == "a":
+            if failure == "timeout":
+                raise TimeoutError("timed out")
+            raise http_error(provider, failure)
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    clock = FakeClock()
+    pool = llm.ProviderPool(providers, transport=transport, clock=clock, sleep=clock.sleep)
+    for _ in range(3):
+        assert pool.chat("s", "u") == "{}"
+    assert "a" in pool.disabled and calls.count("b") == 3
+    assert calls.count("a") == (1 if failure == 429 else llm.ProviderPool.MAX_FAILURES)
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+def test_label_stops_gracefully_when_no_provider_works(work):
+    setup_work(records())
+
+    def transport(provider, body):
+        raise http_error(provider, 503)
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    pipeline.label(pool)                                     # be klaidos: tęsiama kitą kartą
+    assert list(read_jsonl(pipeline.LINKS)) == [] and list(read_jsonl(pipeline.REJECTED)) == []
+    assert set(pool.disabled) == {p["name"] for p in pool.providers}
+
+
+@pytest.mark.ta("TA-200")
+@pytest.mark.req("NI-24.3")
+def test_label_has_its_own_earlier_deadline(work, monkeypatch):
+    setup_work(records())
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=lambda p, b: pytest.fail("užklausa"),
+                            sleep=lambda s: None)
+    monkeypatch.setattr(config, "LABEL_DEADLINE", 1.0)
+    pipeline.label(pool)
+    assert list(read_jsonl(pipeline.LINKS)) == []
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_label_leaves_part_of_the_daily_llm_limit_for_confirm(work, monkeypatch):
+    setup_work(records())
+    write_json(llm.USAGE_FILE, {llm._today(): {"groq": {"requests": 10, "tokens": 200_000},
+                                               "cerebras": {"requests": 10, "tokens": 640_000}}})
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=lambda p, b: pytest.fail("užklausa"),
+                            sleep=lambda s: None)
+    assert pool.share_used() == pytest.approx(0.7)
+    pipeline.label(pool)                                   # 70 % panaudota – label neprašo
+    assert list(read_jsonl(pipeline.LINKS)) == []
+    monkeypatch.setattr(config, "LABEL_BUDGET_SHARE", 1.0)
+    pool.disabled["groq"] = "429"                          # išjungtas teikėjas neskaičiuojamas
+    assert pool.share_used() == pytest.approx(0.64)
+
+
+def test_report_shows_progress_usage_and_keeps_history(work, monkeypatch):
+    monkeypatch.setattr(config, "PROGRESS_FILE", work / "progress.jsonl")
+    setup_work(records())
+    write_jsonl(pipeline.LINKS, [{"id": "p1", "split": "train", "links": [{"kind": "life"}]}])
+    write_jsonl(pipeline.REJECTED, [{"id": "p2", "stage": "label", "error": "nėra atsakymo 1"}])
+    first = pipeline.report()
+    assert "| Poros apdorotos (label) | 2 / 2 (100 %) |" in first
+    assert "life: 1" in first and "label: nėra atsakymo 1 – 1" in first
+    assert "Tempas" in pipeline.report()                     # antras paleidimas – yra istorija
+    assert len(list(read_jsonl(config.PROGRESS_FILE))) == 2
 
 
 @pytest.mark.ta("TA-205")
@@ -370,8 +502,67 @@ def test_training_data_uses_the_server_state_splitter():
     import app.domain.state_split as server
 
     assert sources.split_card is server.split_card
-    states = [s for s in server.split_card(ALTAR) if not (s.kind == "requires" and s.mana_only)]
-    assert [s["text"] for s in sources.card_record(ALTAR)["states"]] == [s.text for s in states]
+    for item in (ALTAR, TOKENS, GAIN):     # visos serverio būsenos, kaip ir „Qdrant“ (NI-25)
+        assert [s["text"] for s in sources.card_record(item)["states"]] == [
+            s.text for s in server.split_card(item)]
+
+
+@pytest.mark.ta("TA-198")
+@pytest.mark.req("NI-24.2", "FR-33")
+def test_casting_and_activation_costs_are_kept():
+    """Atsukimo, manos ir pakartotinio išleidimo kombinacijoms reikia ir aktyvavimo, ir išleidimo kainų."""
+    states = sources.card_record(TOKENS)["states"]
+    assert "Requires: {1}, {T}" in [s["text"] for s in states]
+    assert [s["text"] for s in states if s.get("casting_cost")] == [
+        "Requires: casting a creature spell with mana cost {1}{B}"]
+    assert [s["text"] for s in sources.card_record(GAIN)["states"]][2] == "Requires: {T}"
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_refresh_states_recomputes_cards_without_touching_pairs(work, monkeypatch, tmp_path):
+    pytest.importorskip("app.tasks.catalog_update")  # backend priklausomybės (CI jas turi)
+    cards = records()
+    old = {k: {**v, "states": [s for s in v["states"] if s["text"] != "Requires: {T}"]} for k, v in cards.items()}
+    setup_work(old)
+    pairs_before = pipeline.PAIRS.read_text()
+    legal = {"legalities": {"commander": "legal"}}
+    dump = tmp_path / "scryfall_oracle_cards.jsonl"
+    extra = card(77, "Flying")
+    dump.write_text("\n".join(json.dumps({**c, **legal}) for c in (ALTAR, ARTIST, TOKENS, DRAW, GAIN, extra)))
+    monkeypatch.setattr(sources, "download_scryfall_cards", lambda: dump)
+    result = pipeline.refresh_states()
+    assert result["cards"] == 5
+    assert result["requires"]["after"] == result["requires"]["before"] + 1
+    assert {c["id"]: c for c in read_jsonl(pipeline.CARDS)} == cards
+    assert pipeline.PAIRS.read_text() == pairs_before
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_refresh_states_refuses_when_a_card_is_missing(work, monkeypatch, tmp_path):
+    pytest.importorskip("app.tasks.catalog_update")  # backend priklausomybės (CI jas turi)
+    setup_work(records())
+    dump = tmp_path / "scryfall_oracle_cards.jsonl"
+    dump.write_text(json.dumps({**ALTAR, "legalities": {"commander": "legal"}}))
+    monkeypatch.setattr(sources, "download_scryfall_cards", lambda: dump)
+    with pytest.raises(SystemExit, match="nerasta 4"):
+        pipeline.refresh_states()
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_reset_labels_clears_llm_work_but_keeps_pairs_and_usage(work):
+    setup_work(records())
+    write_jsonl(pipeline.LINKS, [{"id": "p1", "links": []}])
+    write_jsonl(pipeline.REJECTED, [{"id": "p2", "stage": "label"}])
+    write_jsonl(pipeline.CANDIDATES, [{"id": "c1"}])
+    write_jsonl(pipeline.TRIPLETS, [{"id": "t1"}])
+    write_json(llm.USAGE_FILE, {"groq": {}})
+    assert pipeline.reset_labels() == {"links": 1, "candidates": 1, "triplets": 1, "rejected": 1}
+    assert not any(p.exists() for p in (pipeline.LINKS, pipeline.REJECTED, pipeline.CANDIDATES, pipeline.TRIPLETS))
+    assert pipeline.PAIRS.exists() and pipeline.CARDS.exists() and llm.USAGE_FILE.exists()
+    assert pipeline.reset_labels() == {"links": 0, "candidates": 0, "triplets": 0, "rejected": 0}
 
 
 @pytest.mark.ta("TA-207")
@@ -379,7 +570,12 @@ def test_training_data_uses_the_server_state_splitter():
 def test_llm_receives_only_public_card_texts(work):
     cards = records()
     setup_work(cards)
+    note = sources.combo_note({"id": "1-x", "produces": [{"feature": {"name": "Infinite death triggers"}}],
+                               "description": "Sacrifice a creature.\nArtist triggers."})
+    write_jsonl(pipeline.COMBOS, [note])
     known_texts = {s["text"] for card in cards.values() for s in card["states"]}
+    public = ({f"Card {side}: {c['name']}" for c in cards.values() for side in "AB"}
+              | {"Combo: Infinite death triggers", "Steps: Sacrifice a creature. / Artist triggers."})
     prompts = []
 
     def transport(provider, body):
@@ -392,10 +588,50 @@ def test_llm_receives_only_public_card_texts(work):
     for prompt in user_prompts:
         for line in prompt.splitlines():
             if " | " in line:
-                assert line.split(" | ", 1)[1] in known_texts  # tik kortų būsenos
-            else:
-                assert line == "" or line.startswith("Pair ")
+                assert line.split(" | ", 1)[1] in known_texts  # kortų būsenos
+            else:   # pavadinimai ir viešas Spellbook kombinacijos aprašymas – jokių aibių ar ID
+                assert line == "" or line.startswith("Pair ") or line in public, line
+    assert "Steps: Sacrifice a creature. / Artist triggers." in user_prompts[0]
     assert not any("@" in p for p in prompts)
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_first_llm_answers_are_logged_for_diagnosis(work, monkeypatch, caplog):
+    setup_work(records())
+    monkeypatch.setattr(config, "LLM_LOG_ANSWERS", 1)
+
+    def transport(provider, body):
+        return {"choices": [{"message": {"content": '{"pairs": []}'}}],
+                "usage": {"total_tokens": 10, "completion_tokens": 4}}
+
+    caplog.set_level("INFO")
+    pipeline.label(llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None))
+    logged = [r.getMessage() for r in caplog.records if r.getMessage().startswith("LLM užklausa")]
+    assert len(logged) == 1 and "Pair 1" in logged[0] and '{"pairs": []}' in logged[0]
+    assert any("(atsakymas 4)" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_combo_notes_are_saved_once_and_the_smallest_combo_is_used(work, monkeypatch):
+    setup_work(records())
+    write_jsonl(pipeline.PAIRS, [{"id": "p1", "pair": [uid(1), uid(2)], "split": "train",
+                                  "combos": ["1-2-3-x", "1-x", "gone-x"]}])
+    asked = []
+
+    def fake(path, wanted):
+        asked.append(set(wanted))
+        return {c: sources.combo_note({"id": c, "description": "x" * 2000}) for c in wanted if c != "gone-x"}
+
+    monkeypatch.setattr(sources, "download_spellbook", lambda: None)
+    monkeypatch.setattr(sources, "combo_notes", fake)
+    assert pipeline.combo_notes() == {"known": 0, "added": 2, "with_steps": 2, "missing": 1}
+    assert pipeline.combo_notes()["added"] == 0 and len(asked) == 1   # nerastos nebeieškomos
+    notes = {r["id"]: r for r in read_jsonl(pipeline.COMBOS)}
+    assert len(notes["1-x"]["steps"]) == sources.NOTE_CHARS and notes["1-x"]["steps"].endswith("…")
+    assert pipeline._pair_note(next(read_jsonl(pipeline.PAIRS)), notes)["id"] == "1-x"
+    assert pipeline._pair_note({"combos": ["gone-x"]}, notes) is None
 
 
 @pytest.mark.ta("TA-208")
@@ -414,6 +650,31 @@ def test_new_llm_provider_is_configuration_only(work, monkeypatch):
     pool = llm.ProviderPool([provider], transport=transport, sleep=lambda s: None)
     assert pool.chat("s", "u") == "{}"
     assert sent == [("kitas", "gpt-oss-120b")]
+
+
+@pytest.mark.ta("TA-208")
+@pytest.mark.req("NFR-58")
+def test_extra_key_accounts_used_only_with_key(work, monkeypatch):
+    for p in config.LLM_PROVIDERS:
+        monkeypatch.delenv(p["key_env"], raising=False)
+    names = {p["name"]: p for p in config.LLM_PROVIDERS}
+    assert names["groq-kostas"]["key_env"] == "GROQ_API_KEY_KOSTAS"
+    assert names["cerebras-ernestas"]["key_env"] == "CEREBRAS_API_KEY_ERNESTAS"
+    sent = []
+
+    def transport(p, body):
+        sent.append(p["name"])
+        return {"choices": [{"message": {"content": "{}"}}], "usage": {"total_tokens": 5}}
+
+    pool = llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None)
+    assert [p["name"] for p in pool.providers] == ["groq", "cerebras"]   # be raktų – tik pagrindinės
+
+    monkeypatch.setenv("GROQ_API_KEY_KOSTAS", "k")
+    only = [p for p in config.LLM_PROVIDERS if p["name"] == "groq-kostas"]
+    pool = llm.ProviderPool(only, transport=transport, sleep=lambda s: None)
+    assert pool.chat("s", "u") == "{}"
+    assert sent == ["groq-kostas"] and pool._day("groq-kostas")["requests"] == 1   # atskiras sunaudojimas
+    assert pool._day("groq")["requests"] == 0
 
 
 def processed_row(n: int, split: str, anchor: int, positive: int, negative: int, **extra) -> dict:

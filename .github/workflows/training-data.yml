@@ -1,13 +1,16 @@
-# NI-24 / NI-25 automatizavimas: kas 6 val. papildomi mokymo duomenys (LLM), rezultatai saugomi
-# šakoje „ml-data“, o pagausėjus tripletų modelis pertreniruojamas ir įkeliamas į GitHub Releases.
+# NI-24 automatizavimas: kas 6 val. papildomi mokymo duomenys (LLM), rezultatai saugomi šakoje
+# „ml-data“. Modelio treniravimas – atskiras workflow „model-training“ (NI-25), kuris paleidžiamas
+# automatiškai, kai šis baigiasi sėkmingai.
 #
 # Reikalingi Secrets (Settings -> Secrets and variables -> Actions): GROQ_API_KEY ir (ar)
-# CEREBRAS_API_KEY. Grafikas ir mygtukas „Run workflow“ veikia tik tada, kai šis failas yra
+# CEREBRAS_API_KEY. Nebūtini papildomų paskyrų raktai (atskiri limitai): GROQ_API_KEY_KOSTAS,
+# CEREBRAS_API_KEY_KOSTAS, GROQ_API_KEY_ERNESTAS, CEREBRAS_API_KEY_ERNESTAS. Grafikas ir mygtukas „Run workflow“ veikia tik tada, kai šis failas yra
 # numatytojoje šakoje (main).
 #
-# LLM žingsniai („label“, „confirm“) baigia darbą tarp užklausų paketų, kai pasiekiama laiko riba
-# (LLM_MINUTES nuo paleidimo pradžios), todėl paskutiniai žingsniai ir duomenų išsaugojimas
-# visada spėja įvykti iki darbo laiko limito.
+# LLM žingsniai baigia darbą tarp užklausų paketų, kai pasiekiama laiko riba: „label“ – LABEL_MINUTES,
+# „confirm“ – LLM_MINUTES nuo paleidimo pradžios. Taip kiekviename paleidime atsiranda ir tripletų,
+# o paskutiniai žingsniai ir duomenų išsaugojimas visada spėja įvykti iki darbo laiko limito.
+# Eiga ir LLM sunaudojimas – paleidimo „Summary“ ir žingsnių žurnaluose.
 name: training-data
 
 on:
@@ -15,35 +18,66 @@ on:
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
-      train:
-        description: "Treniruoti modelį net jei tripletų pagausėjo nedaug"
+      rebuild_labels:
+        description: "Vieną kartą: perskaičiuoti kortų būsenas ir pažymėti poras iš naujo (pakeitus būsenų taisykles)"
         type: boolean
         default: false
 
 permissions:
-  contents: write          # ml-data šaka ir GitHub Releases
+  contents: write          # ml-data šaka
 
 concurrency:
-  group: training-data
+  group: ml-data           # bendra su model-training: abu rašo į ml-data šaką
   cancel-in-progress: false
 
 jobs:
-  data-and-model:
+  data:
     runs-on: ubuntu-latest
-    timeout-minutes: 340   # Cerebras leidžia 5 užklausas per minutę
+    timeout-minutes: 340   # GitHub riba 360 min.; LLM žingsniai baigiasi anksčiau (žr. LABEL_MINUTES, LLM_MINUTES)
+    defaults:
+      run:
+        shell: bash        # su „-o pipefail“: klaida „komanda | tee“ grandinėje nepraslysta
     env:
-      LLM_MINUTES: 230     # likęs laikas: mine, export, treniravimas (~40 min.) ir išsaugojimas
+      LABEL_MINUTES: 150   # iki tiek minučių nuo pradžios – „label“ (porų ryšiai)
+      LLM_MINUTES: 270     # iki tiek – „confirm“ (tripletai); likęs laikas: mine, export, verify, išsaugojimas
+      LLM_REASONING: ${{ vars.LLM_REASONING || 'medium' }}   # gpt-oss samprotavimas: low / medium / high
+      LLM_LOG_ANSWERS: "3"   # pirmos 3 LLM užklausos ir atsakymai – žurnale (diagnostikai)
+      LABEL_BUDGET_SHARE: ${{ vars.LABEL_BUDGET_SHARE || '0.7' }}   # label – iki 70 % dienos LLM limitų, likusi dalis confirm
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      GROQ_API_KEY_KOSTAS: ${{ secrets.GROQ_API_KEY_KOSTAS }}
+      CEREBRAS_API_KEY_KOSTAS: ${{ secrets.CEREBRAS_API_KEY_KOSTAS }}
+      GROQ_API_KEY_ERNESTAS: ${{ secrets.GROQ_API_KEY_ERNESTAS }}
+      CEREBRAS_API_KEY_ERNESTAS: ${{ secrets.CEREBRAS_API_KEY_ERNESTAS }}
       HF_HUB_DISABLE_TELEMETRY: "1"
+      PYTHONUNBUFFERED: "1"   # žurnalas rodomas iš karto, ne darbo pabaigoje
     steps:
-      - name: LLM žingsnių laiko riba
-        run: echo "TRAINING_DATA_DEADLINE=$(( $(date +%s) + LLM_MINUTES * 60 ))" >> "$GITHUB_ENV"
+      - name: Paleidimo nustatymai ir laiko ribos
+        run: |
+          start=$(date +%s)
+          echo "TRAINING_DATA_DEADLINE=$(( start + LLM_MINUTES * 60 ))" >> "$GITHUB_ENV"
+          echo "LABEL_DEADLINE=$(( start + LABEL_MINUTES * 60 ))" >> "$GITHUB_ENV"
+          echo "Pradžia:          $(date -u -d @$start '+%Y-%m-%d %H:%M UTC')"
+          echo "label iki:        $(date -u -d @$(( start + LABEL_MINUTES * 60 )) '+%H:%M UTC')"
+          echo "confirm iki:      $(date -u -d @$(( start + LLM_MINUTES * 60 )) '+%H:%M UTC')"
+          echo "Šaka:             ${{ github.ref_name }} (${{ github.sha }})"
+          echo "Įvykis:           ${{ github.event_name }}; rebuild_labels: ${{ inputs.rebuild_labels || false }}"
 
       - name: Ar nustatyti LLM raktai
         run: |
-          if [ -z "$GROQ_API_KEY" ] && [ -z "$CEREBRAS_API_KEY" ]; then
-            echo "::error::Nenustatytas nė vienas Secret: GROQ_API_KEY arba CEREBRAS_API_KEY."
+          found=0
+          for name in GROQ_API_KEY CEREBRAS_API_KEY \
+                      GROQ_API_KEY_KOSTAS CEREBRAS_API_KEY_KOSTAS \
+                      GROQ_API_KEY_ERNESTAS CEREBRAS_API_KEY_ERNESTAS; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              echo "$name: nustatytas (${#value} simb.)"; found=$((found + 1))
+            else
+              echo "$name: nėra"
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::error::Nenustatytas nė vienas LLM rakto Secret (GROQ_API_KEY, CEREBRAS_API_KEY ar jų _KOSTAS / _ERNESTAS)."
             exit 1
           fi
 
@@ -56,7 +90,9 @@ jobs:
           if git ls-remote --exit-code --heads origin ml-data >/dev/null; then
             git fetch --depth 1 origin ml-data
             git worktree add state FETCH_HEAD
+            echo "Atkurta iš ml-data: $(git -C state log -1 --format='%h %s (%cr)')"
           else
+            echo "::notice::Šakos ml-data dar nėra – pradedama nuo nulio (bus sukurta pabaigoje)."
             git worktree add --detach state
             git -C state checkout --orphan ml-data
             git -C state rm -rfq .
@@ -65,6 +101,9 @@ jobs:
           rm -rf ml/data/work ml/data/processed
           ln -s "$PWD/state/work" ml/data/work
           ln -s "$PWD/state/processed" ml/data/processed
+          echo "::group::Atkurti failai"
+          ls -la state/work state/processed
+          echo "::endgroup::"
 
       - name: Savaitės numeris talpyklai
         id: week
@@ -77,7 +116,7 @@ jobs:
           key: ml-raw-${{ steps.week.outputs.value }}
           restore-keys: ml-raw-
 
-      - name: Bazinis modelis
+      - name: Bazinis modelis (sunkiems nepanašiems kandidatams)
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
@@ -95,100 +134,68 @@ jobs:
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r ml/requirements.txt
+          python -c "import torch, sentence_transformers as st; print('torch', torch.__version__, '| sentence-transformers', st.__version__)"
+
+      - name: Būsena prieš paleidimą
+        working-directory: ml
+        run: python -m training_data status
 
       - name: Aibės ir porų imtis (tik pirmą kartą)
         working-directory: ml
         run: |
-          if [ ! -s data/work/pairs.jsonl ]; then
+          if [ -s data/work/pairs.jsonl ]; then
+            echo "Poros jau atrinktos ($(wc -l < data/work/pairs.jsonl)) – prepare praleidžiamas."
+          else
             python -m training_data prepare
           fi
 
-      - name: LLM – gebėjimų ryšiai
+      - name: Būsenos iš naujo ir žymėjimų išvalymas (tik pažymėjus rebuild_labels)
+        if: inputs.rebuild_labels
+        working-directory: ml
+        run: |
+          echo "::warning::rebuild_labels: kortų būsenos perskaičiuojamos, LLM ryšiai ir tripletai žymimi iš naujo"
+          python -m training_data refresh-states
+          python -m training_data reset-labels
+          python -m training_data status
+
+      - name: Kombinacijų aprašymai LLM užklausai (combo-notes, tik trūkstami)
+        working-directory: ml
+        run: python -m training_data combo-notes
+
+      - name: LLM – gebėjimų ryšiai (label)
         working-directory: ml
         run: python -m training_data label
 
-      - name: Sunkūs nepanašūs kandidatai (bazinis modelis)
+      - name: Sunkūs nepanašūs kandidatai (mine, bazinis modelis)
         working-directory: ml
         run: python -m training_data mine
 
-      - name: LLM – kandidatų patvirtinimas ir tripletai
+      - name: LLM – kandidatų patvirtinimas ir tripletai (confirm)
         working-directory: ml
         run: python -m training_data confirm
 
-      - name: Rinkiniai ir jų patikra
+      - name: Rinkiniai ir jų patikra (export, verify)
         working-directory: ml
         run: |
           python -m training_data export
           python -m training_data verify   # NI-24 6–7, NFR-13: aibių taisyklės ir JSONL schema
 
-      - name: Ar treniruoti
-        id: decide
-        working-directory: ml
-        run: |
-          if [ "${{ inputs.train }}" = "true" ]; then
-            echo "train=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "train=$(python -m model_training should-train)" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Treniravimas ir vertinimas (NI-25)
-        id: model
-        if: steps.decide.outputs.train == 'true'
-        working-directory: ml
-        run: |
-          pytest -q -m slow tests/test_model_training.py   # TA-210: mokymo dūmų testas
-          python -m model_training train
-          python -m model_training evaluate | tee data/model/evaluation.json
-          python -m model_training package | tee data/model/package.json
-          echo "version=$(python -c "import json;print(json.load(open('data/model/package.json'))['version'])")" >> "$GITHUB_OUTPUT"
-          echo "better=$(python -c "import json;print(str(json.load(open('data/model/package.json'))['better_than_base']).lower())")" >> "$GITHUB_OUTPUT"
-
-      - name: Modelis ir vertinimas kaip artefaktas (ir tada, kai nepralenkė bazinio)
-        if: steps.model.outcome != 'skipped'
-        uses: actions/upload-artifact@v4
-        with:
-          name: modelis-${{ github.run_number }}
-          path: |
-            ml/data/model/model.tar.gz
-            ml/data/model/evaluation.json
-            ml/data/model/selection.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Įkelti modelį į GitHub Releases
-        if: steps.model.outputs.better == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp ml/data/model/current/metrics.json metrics.json
-          gh release create "${{ steps.model.outputs.version }}" \
-            ml/data/model/model.tar.gz metrics.json \
-            --title "${{ steps.model.outputs.version }}" \
-            --notes "Automatiškai suderintas modelis (NI-25). Vertinimas – metrics.json. Duomenys nepatikrinti administratoriaus, kol nebaigta peržiūra (NI-24 5 kriterijus)."
-
       - name: Ataskaita
         if: always()
         working-directory: ml
         run: |
-          {
-            echo "## Mokymo duomenys"
-            echo '```json'
-            python -m training_data status || true
-            echo '```'
-            if [ -f data/model/current/metrics.json ]; then
-              echo "## Modelis ${{ steps.model.outputs.version }}"
-              echo '```json'
-              cat data/model/current/metrics.json
-              echo '```'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          python -m training_data report | tee -a "$GITHUB_STEP_SUMMARY" || echo "Ataskaitos sudaryti nepavyko"
 
       - name: Išsaugoti duomenis ml-data šakoje
         if: always()
         run: |
           cd state
           git add -A
-          if ! git diff --cached --quiet; then
-            git commit -qm "Mokymo duomenys $(date -u +%Y-%m-%dT%H:%MZ)"
+          if git diff --cached --quiet; then
+            echo "Duomenys nepasikeitė – nieko neišsaugoma."
+          else
+            git diff --cached --stat | tail -15
+            git commit -qm "Mokymo duomenys $(date -u +%Y-%m-%dT%H:%MZ) (paleidimas ${{ github.run_number }})"
             git push origin HEAD:refs/heads/ml-data
+            echo "Išsaugota ml-data: $(git log -1 --format='%h')"
           fi
