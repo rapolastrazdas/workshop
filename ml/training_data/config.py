@@ -64,13 +64,15 @@ _LLM_SERVICES = [
     {
         "name": "groq", "url": "https://api.groq.com/openai/v1/chat/completions",
         "model": "openai/gpt-oss-120b", "key_env": "GROQ_API_KEY",
-        # NFR-18: 30/min, bet nemokamas planas dar riboja ~8 000 žetonų/min, todėl siunčiama rečiau.
+        # NFR-18: 30/min, bet nemokamas planas dar riboja ~8 000 žetonų/min – laukiama, kol jų atsilaisvins.
         "requests_per_minute": 8, "requests_per_day": 1000, "tokens_per_day": 200_000,
+        "tokens_per_minute": 8000,
     },
     {
         "name": "cerebras", "url": "https://api.cerebras.ai/v1/chat/completions",
         "model": "gpt-oss-120b", "key_env": "CEREBRAS_API_KEY",
         "requests_per_minute": 5, "requests_per_day": 2400, "tokens_per_day": 1_000_000,
+        "tokens_per_minute": None,
     },
 ]
 # Papildomos komandos narių paskyros: raktas <KEY_ENV>_<VARDAS> (pvz., GROQ_API_KEY_KOSTAS).
