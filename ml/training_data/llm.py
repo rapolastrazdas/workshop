@@ -4,7 +4,7 @@ import os
 import time
 import urllib.error
 import urllib.request
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -74,6 +74,8 @@ class ProviderRejected(RuntimeError):
 REJECTED_CODES = {401, 403, 404}
 INVALID_REQUEST_CODES = {400, 413, 422}
 HTTP_ATTEMPTS = 4
+COOLDOWN_SECONDS = 60.0        # HTTP 429 be „retry-after“: teikėjas pailsi tiek, kiti dirba toliau
+LONG_RETRY_AFTER = 600.0       # ilgesnis „retry-after“ – dienos limitas: teikėjas išjungiamas šiam paleidimui
 USER_AGENT = "urzas-workshop-training-data/1.0"   # be jos „Cloudflare“ gali blokuoti „Python-urllib“
 
 
@@ -104,6 +106,8 @@ class ProviderPool:
         self.last_call: dict[str, float] = {}
         self.failures: dict[str, int] = {}
         self.disabled: dict[str, str] = {}
+        self.cooldown: dict[str, float] = {}                    # po HTTP 429: iki kada teikėjas nenaudojamas
+        self.recent: dict[str, deque] = {}                      # (laikas, žetonai) per paskutinę minutę
         self.requests = 0
         self.logged = 0
         for p in self.providers:
@@ -151,9 +155,31 @@ class ProviderPool:
                 f"{p['name']} {self.describe_usage(p)}" for p in self.providers))
             raise QuotaExhausted
 
-        def ready_at(p):
-            return self.last_call.get(p["name"], float("-inf")) + 60 / p["requests_per_minute"]
-        return min(available, key=ready_at)
+        return min(available, key=lambda p: self._ready_at(p, estimate))
+
+    def _minute_window(self, name: str) -> deque:
+        window = self.recent.setdefault(name, deque())
+        while window and window[0][0] <= self.clock() - 60:
+            window.popleft()
+        return window
+
+    def _ready_at(self, provider: dict, estimate: int) -> float:
+        """Kada teikėjui galima siųsti užklausą: užklausų per minutę riba, atvėsimas po HTTP 429
+        ir žetonų per minutę riba (laukiama, kol iš minutės lango išeis pakankamai žetonų)."""
+        name = provider["name"]
+        ready = max(self.last_call.get(name, float("-inf")) + 60 / provider["requests_per_minute"],
+                    self.cooldown.get(name, float("-inf")))
+        if limit := provider.get("tokens_per_minute"):
+            window = self._minute_window(name)
+            # tikėtinas dydis – ne mažesnis už paskutinių užklausų vidurkį (atsakymai būna ilgesni už įvertį)
+            expected = max(estimate, sum(n for _, n in window) // len(window)) if window else estimate
+            excess = sum(n for _, n in window) + expected - limit
+            for sent_at, tokens in window:
+                if excess <= 0:
+                    break
+                ready = max(ready, sent_at + 60)
+                excess -= tokens
+        return ready
 
     def _fail(self, provider: dict, reason: str, disable: bool = False) -> None:
         name = provider["name"]
@@ -163,6 +189,17 @@ class ProviderPool:
             self.disabled[name] = reason
             LOG.warning("LLM %s išjungiamas iki šio paleidimo pabaigos", name)
 
+    def _rate_limited(self, provider: dict, retry_after: float | None, detail: str) -> None:
+        """HTTP 429: trumpas „retry-after“ – teikėjas pailsi, o užklausa iškart siunčiama kitam;
+        ilgas (dienos limitas) arba MAX_FAILURES kartų iš eilės – išjungiamas šiam paleidimui."""
+        name = provider["name"]
+        if retry_after is not None and retry_after > LONG_RETRY_AFTER:
+            self._fail(provider, f"HTTP 429, retry-after {retry_after:.0f} s (dienos limitas) {detail}", disable=True)
+            return
+        pause = retry_after if retry_after is not None else COOLDOWN_SECONDS
+        self.cooldown[name] = self.clock() + pause
+        self._fail(provider, f"HTTP 429, pailsės {pause:.0f} s {detail}")
+
     def chat(self, system: str, user: str, estimate: int = 1000) -> str:
         body = {
             "temperature": 0, "reasoning_effort": config.LLM_REASONING,
@@ -171,7 +208,7 @@ class ProviderPool:
         }
         while True:
             provider = self._choose(estimate)
-            wait = self.last_call.get(provider["name"], float("-inf")) + 60 / provider["requests_per_minute"]
+            wait = self._ready_at(provider, estimate)
             if (delay := wait - self.clock()) > 0:
                 self.sleep(delay)
             self.last_call[provider["name"]] = self.clock()
@@ -186,7 +223,10 @@ class ProviderPool:
                 if error.code in INVALID_REQUEST_CODES:
                     # Pvz., „Groq“ json_validate_failed: modelio atsakymas – ne JSON. Kartojama kaip netinkamas atsakymas.
                     raise InvalidAnswer(f"{provider['name']} HTTP {error.code}: {detail}") from error
-                self._fail(provider, f"HTTP {error.code} {detail}", disable=error.code == 429)
+                if error.code == 429:
+                    self._rate_limited(provider, _retry_after(error), detail)
+                else:
+                    self._fail(provider, f"HTTP {error.code} {detail}")
                 continue
             except (OSError, ValueError) as error:  # tinklas, laiko limitas, neteisingas JSON
                 self._fail(provider, f"{type(error).__name__}: {error}")
@@ -194,6 +234,7 @@ class ProviderPool:
             self.failures[provider["name"]] = 0
             self.requests += 1
             tokens = int((response.get("usage") or {}).get("total_tokens") or estimate)
+            self._minute_window(provider["name"]).append((self.last_call[provider["name"]], tokens))
             used = self._day(provider["name"])
             used["requests"] += 1
             used["tokens"] += tokens
@@ -224,14 +265,23 @@ class ProviderPool:
                 with urllib.request.urlopen(request, timeout=180) as response:
                     return json.load(response)
             except urllib.error.HTTPError as error:
-                # 429 – viršytas minutės limitas; 5xx – laikina teikėjo klaida. Kitos – iš karto.
-                if (error.code != 429 and error.code < 500) or attempt == HTTP_ATTEMPTS:
+                # 5xx – laikina teikėjo klaida, kartojama čia. 429 ir kitos – iš karto: 429 atveju
+                # ProviderPool teikėją „atvėsina“ ir užklausą siunčia kitam, o ne laukia vietoje.
+                if error.code < 500 or attempt == HTTP_ATTEMPTS:
                     raise
-                delay = min(120.0, float(error.headers.get("retry-after") or 20 * attempt))
+                delay = min(120.0, _retry_after(error) or 20 * attempt)
                 LOG.warning("LLM %s: HTTP %d, laukiama %.0f s (bandymas %d iš %d)",
                             provider["name"], error.code, delay, attempt, HTTP_ATTEMPTS)
                 time.sleep(delay)
         raise RuntimeError("unreachable")
+
+
+def _retry_after(error: urllib.error.HTTPError) -> float | None:
+    try:
+        value = (error.headers or {}).get("retry-after")
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _error_detail(error: urllib.error.HTTPError) -> str:
