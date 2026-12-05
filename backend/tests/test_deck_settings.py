@@ -4,9 +4,9 @@ import pytest
 from sqlalchemy import select
 
 from app.domain.card_catalog import CardCatalogUnavailable, get_card_catalog
-from app.domain.auth import fingerprint
+from test_auth import expired_token, header
 from app.main import app
-from app.data.models import AuthSession, Deck, DeckCard
+from app.data.models import Deck, DeckCard
 
 BOLT, BLUE = str(UUID(int=10)), str(UUID(int=12))
 
@@ -39,9 +39,11 @@ def settings(client):
     return http, factory, headers, response.json()["deck"], token
 
 
+@pytest.mark.ta("TA-072", "TA-081")
+@pytest.mark.req("NI-05.1", "NI-05.6", "NI-06.3")
 def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
     http, factory, headers, deck, _ = settings
-    response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={
+    response = http.patch(f"/api/decks/{deck['id']}", headers=headers, json={
         "name": "  Renamed  ", "card_list": "3 Lightning Bolt\nBlue Draw\nSvarstomos\n2 Lightning Bolt",
     })
     assert response.status_code == 200
@@ -52,6 +54,8 @@ def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
     assert data["import_result"]["imported"] == 6
     detail = http.get(f"/api/decks/{deck['id']}", headers=headers).json()
     cards = detail.pop("cards")
+    assert sum(group["count"] for group in detail.pop("main_groups")) == 6
+    assert detail.pop("main_card_limit") == 500
     assert detail == data["deck"]
     assert {(card["oracle_id"], card["list_name"]): card["quantity"] for card in cards} == {
         (BOLT, "main"): 5, (BLUE, "main"): 1, (BOLT, "maybeboard"): 3,
@@ -62,6 +66,8 @@ def test_rename_and_import_add_to_existing_cards_and_update_list(settings):
         assert rows == {(BOLT, "main"): 5, (BLUE, "main"): 1, (BOLT, "maybeboard"): 3}
 
 
+@pytest.mark.ta("TA-080")
+@pytest.mark.req("FR-10")
 @pytest.mark.parametrize("name", ["", "   ", "ą" * 101])
 def test_invalid_name_preserves_name_and_composition(settings, name):
     http, factory, headers, deck, _ = settings
@@ -73,15 +79,20 @@ def test_invalid_name_preserves_name_and_composition(settings, name):
         assert db.get(DeckCard, (deck["id"], BOLT, "main")).quantity == 2
 
 
-def test_rename_only_accepts_100_unicode_characters_and_keeps_cards(settings):
+@pytest.mark.ta("TA-080")
+@pytest.mark.req("NI-06.2")
+@pytest.mark.parametrize("name", ["ą", "ą" * 100])
+def test_rename_accepts_boundary_lengths_and_keeps_cards(settings, name):
     http, _, headers, deck, _ = settings
-    response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": "ą" * 100})
+    response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": name})
     assert response.status_code == 200
-    assert response.json()["deck"]["name"] == "ą" * 100
+    assert response.json()["deck"]["name"] == name
     assert response.json()["deck"]["card_count"] == 2
     assert response.json()["import_result"] is None
 
 
+@pytest.mark.ta("TA-081")
+@pytest.mark.req("FR-10")
 def test_unknown_lines_are_reported_but_valid_rename_is_saved(settings):
     http, _, headers, deck, _ = settings
     response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": "Renamed", "card_list": "Unknown Card"})
@@ -106,6 +117,8 @@ def test_import_failure_rolls_back_rename_and_card_changes(settings):
         assert db.get(DeckCard, (deck["id"], BOLT, "main")).quantity == 2
 
 
+@pytest.mark.ta("TA-175")
+@pytest.mark.req("NFR-63")
 def test_other_users_settings_are_indistinguishable_from_missing(settings):
     http, factory, _, deck, _ = settings
     other = http.post("/api/auth/register", json={"email": "other@example.com", "password": "Password123!", "password_confirmation": "Password123!"}).json()
@@ -126,8 +139,6 @@ def test_settings_require_valid_session(settings, credential):
     elif credential == "forged":
         headers = {"Authorization": "Bearer fake"}
     else:
-        with factory() as db:
-            db.get(AuthSession, fingerprint(token)).expires_at = 0
-            db.commit()
+        headers = header(expired_token(token))
     response = http.put(f"/api/decks/{deck['id']}", headers=headers, json={"name": "Not saved"})
     assert response.status_code == 401

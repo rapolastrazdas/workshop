@@ -194,16 +194,16 @@ def test_duplicate_oracle_id_fails_the_import():
 
 
 @pytest.mark.ta("TA-153")
-@pytest.mark.req("NFR-44")
+@pytest.mark.req("NFR-34")
 def test_dump_with_only_excluded_objects_fails_the_import():
     with pytest.raises(ValueError, match="no Oracle cards"):
         download([card(1, layout="token")])
 
 
-# --- Syncing to Qdrant (FR-32, NFR-07, NFR-14, NFR-44) ---
+# --- Syncing to Qdrant (FR-32, NFR-07, NFR-14, NFR-34) ---
 
 @pytest.mark.ta("TA-148", "TA-149")
-@pytest.mark.req("FR-32", "NFR-17", "NFR-40", "NI-23.2")
+@pytest.mark.req("FR-32", "NFR-17", "NFR-32", "NI-23.2")
 def test_same_revision_skips_download_and_database_writes():
     def source_response(request):
         assert request.url.path == "/bulk-data"
@@ -227,7 +227,7 @@ def test_same_revision_skips_download_and_database_writes():
 
 
 @pytest.mark.ta("TA-147")
-@pytest.mark.req("NFR-61", "NI-23.1")
+@pytest.mark.req("NFR-51", "NI-23.1")
 def test_first_import_creates_catalog_behind_alias():
     qdrant = FakeQdrant()
     run_sync(qdrant, [card(1), card(2, layout="token"), card(3)])
@@ -268,7 +268,7 @@ def test_new_import_rules_rebuild_catalog_even_without_new_scryfall_data(caplog)
 
 
 @pytest.mark.ta("TA-153")
-@pytest.mark.req("NFR-44")
+@pytest.mark.req("NFR-34")
 def test_failed_update_keeps_the_old_catalog_active():
     qdrant = FakeQdrant()
     old_catalog(qdrant, [card(1)])
@@ -280,7 +280,7 @@ def test_failed_update_keeps_the_old_catalog_active():
 
 
 @pytest.mark.ta("TA-148")
-@pytest.mark.req("FR-32", "NFR-40")
+@pytest.mark.req("FR-32", "NFR-32")
 def test_older_scryfall_data_is_ignored():
     qdrant = FakeQdrant()
     old_catalog(qdrant, [card(1)], scryfall_updated_at=UPDATED)
@@ -316,8 +316,23 @@ def test_real_scryfall_fixture_keeps_only_game_cards_and_image_links():
     assert links and all(link.startswith("https://cards.scryfall.io/") for link in links)
 
 
+def test_bulk_download_reservation_survives_reopening_state(tmp_path, monkeypatch):
+    from app.tasks import catalog_update as updater
+
+    state = tmp_path / "catalog-update.lock"
+    monkeypatch.setattr(updater.time, "time", lambda: 100.0)
+    with state.open("a+", encoding="ascii") as marker:
+        assert updater.reserve_bulk_download(marker)
+    monkeypatch.setattr(updater.time, "time", lambda: 99.0 + updater.DAILY_SECONDS)
+    with state.open("a+", encoding="ascii") as marker:
+        assert not updater.reserve_bulk_download(marker)
+    monkeypatch.setattr(updater.time, "time", lambda: 100.0 + updater.DAILY_SECONDS)
+    with state.open("a+", encoding="ascii") as marker:
+        assert updater.reserve_bulk_download(marker)
+
+
 @pytest.mark.ta("TA-150")
-@pytest.mark.req("FR-32", "NFR-68", "NI-23.2")
+@pytest.mark.req("FR-32", "NFR-53", "NI-23.2")
 def test_manual_command_runs_one_update(monkeypatch):
     calls = []
     monkeypatch.setattr(updater, "run_once", lambda: calls.append(1))
@@ -326,7 +341,7 @@ def test_manual_command_runs_one_update(monkeypatch):
 
 
 @pytest.mark.ta("TA-150", "TA-153")
-@pytest.mark.req("NFR-68", "NFR-44", "NFR-14")
+@pytest.mark.req("NFR-53", "NFR-34", "NFR-14")
 def test_manual_command_reports_failure(monkeypatch, caplog):
     def fail():
         raise RuntimeError("Scryfall down")
@@ -343,7 +358,7 @@ class StopLoop(Exception):
 
 
 @pytest.mark.ta("TA-148", "TA-153")
-@pytest.mark.req("FR-32", "NFR-40", "NFR-44")
+@pytest.mark.req("FR-32", "NFR-32", "NFR-34")
 def test_daily_mode_retries_next_day_after_failure(monkeypatch):
     calls, pauses = [], []
 

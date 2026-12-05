@@ -147,7 +147,7 @@ def run_evaluation() -> dict:
 
 
 def package() -> dict:
-    """model.tar.gz ir versija; versija įrašoma į modelio aplanką (NFR-69)."""
+    """model.tar.gz ir versija; versija įrašoma į modelio aplanką (NFR-54)."""
     metrics = read_json(config.MODEL_DIR / "current" / "metrics.json")
     if metrics is None:
         raise SystemExit("Pirmiausia paleiskite evaluate")

@@ -13,7 +13,7 @@
 // Įvestis: Atidarytas langas
 // Laukiama: `img src` – „Scryfall“ paveikslėlių serverio adresas; serveryje nėra paveikslėlių
 //   galinio taško; paveikslėlis neapkarpytas (`object-fit` ne `cover`)
-// test('TA-053 NFR-17 NFR-20 NFR-87 NI-23.6: …')
+// test('TA-053 NFR-17 NFR-20 NFR-70 NI-23.6: …')
 
 // TA-054 · TS-08 · E · planuojamas
 // Įvestis: Langas atidarytas iš redaktoriaus
@@ -29,7 +29,7 @@
 // TA-056 · TS-08 · E · planuojamas
 // Įvestis: Svečias atidaro kortą
 // Laukiama: Kaladės veiksmų nėra, „Rasti panašias“ yra
-// test('TA-056 UI-08 NFR-65: …')
+// test('TA-056 UI-08 FR-21: …')
 
 // TA-057 · TS-08 · E · planuojamas
 // Įvestis: Paspaudžiamas kortos pavadinimas redaktoriuje ir paveikslėlis paieškos rezultatuose

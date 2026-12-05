@@ -19,7 +19,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Kaladė nepakito (palyginamas `GET` prieš ir po); paspaudus pridėta 1 kopija, išsaugota,
 #   likusios rekomendacijos perskaičiuotos; atmetimo mygtuko nėra
 # @pytest.mark.ta("TA-117")
-# @pytest.mark.req("FR-27", "NFR-92")
+# @pytest.mark.req("FR-27", "NFR-75")
 
 # TA-122 · TS-18 · I · neįgyvendinta
 # Įvestis: Vientisa kaladė; kaladė be pagrindinių
