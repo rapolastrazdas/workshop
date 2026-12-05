@@ -20,7 +20,7 @@ def work(tmp_path, monkeypatch):
         "CARDS": "cards.jsonl", "ASSIGNMENT": "assignment.json", "PAIRS": "pairs.jsonl",
         "LINKS": "links.jsonl", "REJECTED": "rejected.jsonl", "CANDIDATES": "candidates.jsonl",
         "TRIPLETS": "triplets.jsonl", "REVIEW": "review.csv", "DECISIONS": "review_decisions.json",
-        "MANUAL_RESOLVED": "manual_pairs.jsonl",
+        "MANUAL_RESOLVED": "manual_pairs.jsonl", "COMBOS": "combos.jsonl",
     }.items():
         monkeypatch.setattr(pipeline, name, work_dir / file)
     return work_dir
