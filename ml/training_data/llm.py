@@ -4,6 +4,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -17,18 +18,40 @@ LINK_PROMPT = """You label Magic: The Gathering card synergies for training a te
 You get numbered pairs of cards that form combos. Each card is split into states: "Requires"
 (a condition or cost) and "Creates" (an effect). For every pair, find each case where a Creates
 state of one card satisfies a Requires state of the other card. Use only that pair's state ids.
+Most pairs come with the combo from Commander Spellbook: what it produces, prerequisites and the
+steps. Read the steps first: every step where card A's effect triggers, pays for, untaps, copies,
+returns or otherwise enables card B (or the reverse) is a link between their matching states.
+Steps may also name other cards: a combo of three or more cards can connect A and B only through
+another card; then, and only then, use "links": [].
+A link always connects card A with card B: never link two states of the same card (ids with the
+same letter, e.g. P1A2 and P1A4).
+These cards form combos, so most pairs have at least one link. Typical links: an untap effect
+satisfies a cost with {{T}} (untap_tap); an "Add mana" effect satisfies a mana cost (mana); a cost
+reduction satisfies a cost it makes cheaper (cost_reduction); creating tokens or copies satisfies
+"enters" or "a creature enters" conditions (tokens, enters); sacrificing or a creature dying
+satisfies "dies" or "sacrifice" conditions (sacrifice, dies_or_leaves); returning or milling cards
+satisfies graveyard conditions (graveyard); putting counters satisfies counter conditions (counters).
+A casting cost ("casting a ... spell with mana cost ...") is linked only when the combo casts that
+card again (bounce, flicker, recursion) and the other card provides the mana for it, makes it cheaper
+or lets it be cast for free; never just because the other card can produce mana.
 For each link give:
 - kind: one of {kinds}
 - sentence: one short plain-English sentence a beginner would use to describe what the
   Requires state needs (no card names).
-Answer with JSON only, one entry per pair: {{"pairs": [{{"n": <pair number>, "links":
+Answer with JSON only, one entry per pair: {{"pairs": [{{"n": <pair number>, "how": "<sentence>", "links":
 [{{"requires": "<id>", "creates": "<id>", "kind": "<kind>", "sentence": "<text>"}}]}}]}}.
+First write "how": one sentence on how card A and card B interact in the steps (or "only through
+another card"). Then list the links that sentence describes: in every link one id is from card A
+(P<n>A...) and the other from card B (P<n>B...).
 Use "links": [] if no state of that pair satisfies another."""
 
 CONFIRM_PROMPT = """You check negative examples for a Magic: The Gathering embedding model.
 You get numbered tasks. Each has an anchor "Requires" state and candidate "Creates" states.
 For every task, list the candidates that do NOT satisfy the anchor. Answer with JSON only,
 one entry per task: {"tasks": [{"n": <task number>, "not_satisfying": ["<candidate id>", ...]}]}."""
+
+
+STATS: Counter = Counter()  # praleisti ryšiai (žurnalui): same_card – abi būsenos iš tos pačios kortos
 
 
 class QuotaExhausted(Exception):
@@ -43,28 +66,76 @@ class ProviderError(RuntimeError):
     """Teikėjas nepasiekiamas arba ilgai grąžina 429 – bandoma kitą kartą."""
 
 
+class ProviderRejected(RuntimeError):
+    """Teikėjas atmeta užklausą dėl konfigūracijos (HTTP 401, 403, 404): neteisingas raktas, nėra
+    prieigos arba modelio. Kartoti neverta – darbas sustabdomas su aiškiu pranešimu."""
+
+
+REJECTED_CODES = {401, 403, 404}
+INVALID_REQUEST_CODES = {400, 413, 422}
+HTTP_ATTEMPTS = 4
+USER_AGENT = "urzas-workshop-training-data/1.0"   # be jos „Cloudflare“ gali blokuoti „Python-urllib“
+
+
 def _today() -> str:
     return datetime.now(UTC).date().isoformat()
 
 
 class ProviderPool:
+    """LLM teikėjai su minutės ir dienos limitais (NFR-18). Neveikiantis teikėjas šiam paleidimui
+    išjungiamas ir naudojamas kitas; kai neveikia nė vienas – ProviderError, kai limitai
+    išnaudoti – QuotaExhausted. Kiekviena užklausa įrašoma į žurnalą."""
+
+    MAX_FAILURES = 3          # tiek klaidų iš eilės (tinklas, 5xx) – teikėjas išjungiamas šiam paleidimui
+
     def __init__(self, providers=config.LLM_PROVIDERS, usage_file=None,
                  transport: Callable[[dict, dict], dict] | None = None,
                  clock=time.monotonic, sleep=time.sleep):
-        self.providers = [p for p in providers if transport or os.getenv(p["key_env"])]
+        # Papildomos paskyros (`extra`) naudojamos tik su raktu, net kai transportas pakeistas (testai).
+        self.providers = [p for p in providers
+                          if os.getenv(p.get("key_env", "")) or (transport and not p.get("extra"))]
         if not self.providers:
-            raise RuntimeError("Nenurodytas nė vienas LLM raktas: GROQ_API_KEY arba CEREBRAS_API_KEY")
+            raise RuntimeError("Nenurodytas nė vienas LLM raktas: "
+                               + ", ".join(p.get("key_env", p["name"]) for p in providers))
         self.usage_file = usage_file or USAGE_FILE
         self.usage = read_json(self.usage_file, {})
         self.transport = transport or self._http
         self.clock, self.sleep = clock, sleep
         self.last_call: dict[str, float] = {}
+        self.failures: dict[str, int] = {}
+        self.disabled: dict[str, str] = {}
+        self.requests = 0
+        self.logged = 0
+        for p in self.providers:
+            LOG.info("LLM teikėjas %s: modelis %s, %s užkl./min, šiandien %s", p["name"], p["model"],
+                     p["requests_per_minute"], self.describe_usage(p))
+        missing = [p["name"] for p in providers if p not in self.providers and not p.get("extra")]
+        if missing:
+            LOG.info("LLM teikėjai be rakto (nenaudojami): %s", ", ".join(missing))
 
     def _day(self, name: str) -> dict:
         day = self.usage.setdefault(_today(), {})
         return day.setdefault(name, {"requests": 0, "tokens": 0})
 
+    def describe_usage(self, provider: dict) -> str:
+        used = self._day(provider["name"])
+        return (f"{used['requests']}/{provider['requests_per_day'] or '∞'} užkl., "
+                f"{used['tokens']}/{provider['tokens_per_day'] or '∞'} žet.")
+
+    def share_used(self) -> float:
+        """Kiek šiandienos bendro limito (žetonų ar užklausų, didesnė dalis) jau panaudota veikiančių teikėjų."""
+        working = [p for p in self.providers if p["name"] not in self.disabled]
+        shares = []
+        for key in ("tokens", "requests"):
+            limited = [p for p in working if p[f"{key}_per_day"]]
+            if limited:
+                total = sum(p[f"{key}_per_day"] for p in limited)
+                shares.append(sum(min(self._day(p["name"])[key], p[f"{key}_per_day"]) for p in limited) / total)
+        return max(shares, default=0.0)
+
     def _available(self, provider: dict, estimate: int) -> bool:
+        if provider["name"] in self.disabled:
+            return False
         used = self._day(provider["name"])
         if provider["requests_per_day"] and used["requests"] >= provider["requests_per_day"]:
             return False
@@ -73,49 +144,101 @@ class ProviderPool:
     def _choose(self, estimate: int) -> dict:
         available = [p for p in self.providers if self._available(p, estimate)]
         if not available:
+            if len(self.disabled) == len(self.providers):
+                raise ProviderError("neveikia nė vienas teikėjas: " + "; ".join(
+                    f"{name} – {reason}" for name, reason in self.disabled.items()))
+            LOG.info("Šiandienos LLM limitai išnaudoti: %s", "; ".join(
+                f"{p['name']} {self.describe_usage(p)}" for p in self.providers))
             raise QuotaExhausted
+
         def ready_at(p):
             return self.last_call.get(p["name"], float("-inf")) + 60 / p["requests_per_minute"]
         return min(available, key=ready_at)
 
+    def _fail(self, provider: dict, reason: str, disable: bool = False) -> None:
+        name = provider["name"]
+        self.failures[name] = self.failures.get(name, 0) + 1
+        LOG.warning("LLM %s klaida (%d iš eilės): %s", name, self.failures[name], reason)
+        if disable or self.failures[name] >= self.MAX_FAILURES:
+            self.disabled[name] = reason
+            LOG.warning("LLM %s išjungiamas iki šio paleidimo pabaigos", name)
+
     def chat(self, system: str, user: str, estimate: int = 1000) -> str:
-        provider = self._choose(estimate)
-        wait = self.last_call.get(provider["name"], float("-inf")) + 60 / provider["requests_per_minute"]
-        if (delay := wait - self.clock()) > 0:
-            self.sleep(delay)
-        self.last_call[provider["name"]] = self.clock()
         body = {
-            "model": provider["model"], "temperature": 0, "reasoning_effort": "low",
+            "temperature": 0, "reasoning_effort": config.LLM_REASONING,
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
-        try:
-            response = self.transport(provider, body)
-        except (OSError, ValueError) as error:  # urllib klaidos, neteisingas JSON
-            raise ProviderError(f"{provider['name']}: {error}") from error
-        used = self._day(provider["name"])
-        used["requests"] += 1
-        used["tokens"] += int((response.get("usage") or {}).get("total_tokens") or estimate)
-        write_json(self.usage_file, self.usage)
-        return response["choices"][0]["message"]["content"]
+        while True:
+            provider = self._choose(estimate)
+            wait = self.last_call.get(provider["name"], float("-inf")) + 60 / provider["requests_per_minute"]
+            if (delay := wait - self.clock()) > 0:
+                self.sleep(delay)
+            self.last_call[provider["name"]] = self.clock()
+            started = time.monotonic()
+            try:
+                response = self.transport(provider, {**body, "model": provider["model"]})
+            except urllib.error.HTTPError as error:
+                detail = _error_detail(error)
+                where = f"{provider['name']} ({provider.get('key_env', '')}, modelis {provider['model']})"
+                if error.code in REJECTED_CODES:
+                    raise ProviderRejected(f"{where}: HTTP {error.code} {error.reason}. {detail}".strip()) from error
+                if error.code in INVALID_REQUEST_CODES:
+                    # Pvz., „Groq“ json_validate_failed: modelio atsakymas – ne JSON. Kartojama kaip netinkamas atsakymas.
+                    raise InvalidAnswer(f"{provider['name']} HTTP {error.code}: {detail}") from error
+                self._fail(provider, f"HTTP {error.code} {detail}", disable=error.code == 429)
+                continue
+            except (OSError, ValueError) as error:  # tinklas, laiko limitas, neteisingas JSON
+                self._fail(provider, f"{type(error).__name__}: {error}")
+                continue
+            self.failures[provider["name"]] = 0
+            self.requests += 1
+            tokens = int((response.get("usage") or {}).get("total_tokens") or estimate)
+            used = self._day(provider["name"])
+            used["requests"] += 1
+            used["tokens"] += tokens
+            write_json(self.usage_file, self.usage)
+            answer_tokens = (response.get("usage") or {}).get("completion_tokens")
+            LOG.info("LLM %s: %.1f s, %d žet. (atsakymas %s); šiandien %s", provider["name"],
+                     time.monotonic() - started, tokens, answer_tokens, self.describe_usage(provider))
+            try:
+                content = response["choices"][0]["message"]["content"]
+            except (KeyError, IndexError, TypeError) as error:
+                raise InvalidAnswer(f"netikėtas atsakymo formatas: {error}") from error
+            if self.logged < config.LLM_LOG_ANSWERS:
+                self.logged += 1
+                LOG.info("LLM užklausa %d:\n%s\nLLM atsakymas %d:\n%s", self.logged, user, self.logged, content)
+            if not content:
+                raise InvalidAnswer("tuščias atsakymas")
+            return content
 
     @staticmethod
     def _http(provider: dict, body: dict) -> dict:
         request = urllib.request.Request(
             provider["url"], data=json.dumps(body).encode(), method="POST",
-            headers={"Authorization": f"Bearer {os.environ[provider['key_env']]}",
-                     "Content-Type": "application/json"},
+            headers={"Authorization": f"Bearer {os.environ[provider['key_env']].strip()}",
+                     "Content-Type": "application/json", "User-Agent": USER_AGENT},
         )
-        for attempt in range(10):
+        for attempt in range(1, HTTP_ATTEMPTS + 1):
             try:
-                with urllib.request.urlopen(request, timeout=120) as response:
+                with urllib.request.urlopen(request, timeout=180) as response:
                     return json.load(response)
             except urllib.error.HTTPError as error:
-                # 429 – per minutę viršytas žetonų limitas; 5xx – laikina teikėjo klaida.
-                if (error.code != 429 and error.code < 500) or attempt == 9:
+                # 429 – viršytas minutės limitas; 5xx – laikina teikėjo klaida. Kitos – iš karto.
+                if (error.code != 429 and error.code < 500) or attempt == HTTP_ATTEMPTS:
                     raise
-                time.sleep(min(120.0, float(error.headers.get("retry-after") or 20)))
+                delay = min(120.0, float(error.headers.get("retry-after") or 20 * attempt))
+                LOG.warning("LLM %s: HTTP %d, laukiama %.0f s (bandymas %d iš %d)",
+                            provider["name"], error.code, delay, attempt, HTTP_ATTEMPTS)
+                time.sleep(delay)
         raise RuntimeError("unreachable")
+
+
+def _error_detail(error: urllib.error.HTTPError) -> str:
+    try:
+        return (error.read() or b"").decode("utf-8", "replace").replace("\n", " ")[:300]
+    except (OSError, ValueError):
+        return ""
 
 
 def _parse(answer: str) -> dict:
@@ -144,7 +267,9 @@ def validate_links(entry: dict, card_a: dict, card_b: dict, aliases: dict[str, s
         if req[1]["kind"] != "requires" or cre[1]["kind"] != "creates":
             raise InvalidAnswer("sumaišytos būsenų rūšys")
         if req[0] == cre[0]:
-            raise InvalidAnswer("abi būsenos iš tos pačios kortos")
+            # Kortos sinergija pačiai sau – ne kombinacijos ryšys; ją vertina serveris (FR-34).
+            STATS["same_card"] += 1
+            continue
         if link.get("kind") not in config.INTERACTION_KINDS:
             raise InvalidAnswer(f"nežinoma sąveikos rūšis {link.get('kind')!r}")
         sentence = str(link.get("sentence") or "").strip()
@@ -173,13 +298,13 @@ def ask_batch(pool: ProviderPool, system: str, items: list, build: Callable, val
         if not pending:
             break
         text, contexts = build([items[i] for i in pending])
-        answer = pool.chat(system, text, estimate=tokens_per_item * len(pending))
         try:
+            answer = pool.chat(system, text, estimate=tokens_per_item * len(pending))
             entries = _parse(answer).get(list_key)
             if not isinstance(entries, list):
                 raise InvalidAnswer(f"nėra sąrašo „{list_key}“")
         except InvalidAnswer as invalid:
-            LOG.warning("Netinkamas LLM atsakymas: %s", invalid)
+            LOG.warning("Netinkamas LLM atsakymas (visas paketas, %d elem.): %s", len(pending), invalid)
             errors.update(dict.fromkeys(pending, str(invalid)))
             continue
         by_number = {entry.get("n"): entry for entry in entries if isinstance(entry, dict)}
@@ -197,11 +322,20 @@ def ask_batch(pool: ProviderPool, system: str, items: list, build: Callable, val
     return results, {index: errors[index] for index in pending}
 
 
-def link_batch(pairs: list[tuple[dict, dict]]) -> tuple[str, list[tuple[dict, dict, dict[str, str]]]]:
+def link_batch(pairs: list[tuple]) -> tuple[str, list[tuple[dict, dict, dict[str, str]]]]:
+    """Poros (korta A, korta B[, kombinacijos aprašymas]) kaip LLM užklausos tekstas ir slapyvardžiai."""
     blocks, contexts = [], []
-    for n, (card_a, card_b) in enumerate(pairs, 1):
+    for n, (card_a, card_b, *rest) in enumerate(pairs, 1):
+        note = rest[0] if rest else None
         aliases: dict[str, str] = {}
-        lines = [f"Pair {n}"]
+        lines = [f"Pair {n}", f"Card A: {card_a.get('name', '?')}", f"Card B: {card_b.get('name', '?')}"]
+        if note:
+            if note.get("produces"):
+                lines.append("Combo: " + ", ".join(note["produces"]))
+            if note.get("prerequisites"):
+                lines.append("Prerequisites: " + note["prerequisites"])
+            if note.get("steps"):
+                lines.append("Steps: " + note["steps"])
         for letter, card in (("A", card_a), ("B", card_b)):
             for number, state in enumerate(card["states"], 1):
                 alias = f"P{n}{letter}{number}"

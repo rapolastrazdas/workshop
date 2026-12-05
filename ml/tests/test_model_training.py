@@ -134,6 +134,26 @@ def test_package_writes_version_into_model_and_archive(tmp_path, monkeypatch):
     assert state["version"] == result["version"] and state["train_triplets"] == 1234
 
 
+def test_training_is_skipped_without_enough_triplets_even_when_forced(tmp_path, monkeypatch):
+    import model_training.__main__ as cli
+
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path)
+    monkeypatch.setattr(cli, "STATE", tmp_path / "model_state.json")
+    rows = lambda n: "".join(json.dumps({"id": i}) + "\n" for i in range(n))  # noqa: E731
+    (tmp_path / "train.jsonl").write_text(rows(config.MIN_TRIPLETS_TO_TRAIN - 1), encoding="utf-8")
+    assert not cli.should_train() and not cli.should_train(force=True)
+
+    (tmp_path / "train.jsonl").write_text(rows(config.MIN_TRIPLETS_TO_TRAIN), encoding="utf-8")
+    (tmp_path / "model_state.json").write_text(
+        json.dumps({"train_triplets": config.MIN_TRIPLETS_TO_TRAIN}), encoding="utf-8")
+    assert not cli.should_train() and cli.should_train(force=True)    # nepagausėjo, bet priverstinai
+
+    big = config.MIN_TRIPLETS_TO_TRAIN + config.RETRAIN_EVERY_TRIPLETS
+    (tmp_path / "train.jsonl").write_text(rows(big), encoding="utf-8")
+    (tmp_path / "model_state.json").write_text(json.dumps({"train_triplets": big + 5000}), encoding="utf-8")
+    assert cli.should_train()                                          # duomenys perkurti – nuo nulio
+
+
 @pytest.mark.slow
 @pytest.mark.ta("TA-210")
 @pytest.mark.req("NI-25.1")
