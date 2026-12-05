@@ -28,7 +28,7 @@ Visi paleidžiami iš `ml/` aplanko: `python -m training_data <žingsnis>`.
 | `review-apply` | pritaiko administratoriaus sprendimus, apskaičiuoja klaidų dalį | `review_decisions.json` |
 | `export` | rinkiniai JSONL formatu (NFR-13) | `data/processed/*.jsonl`, `summary.json` |
 | `extra` | papildoma mokymo porų imtis, jei po patikrų jų < 1 000 | papildo `pairs.jsonl` |
-| `verify` | patikrina aibių taisykles, ≤ 10 porų kortai, rankines poras, JSONL schemą (NFR-13) ir ar yra administratoriaus peržiūra (NFR-41) | – |
+| `verify` | patikrina aibių taisykles, ≤ 10 porų kortai, rankines poras, JSONL schemą (NFR-13) ir ar yra administratoriaus peržiūra (NI-24 5 punktas) | – |
 | `status` | kiek porų, ryšių, tripletų, atmestų ir LLM sunaudojimas | – |
 
 `label` ir `confirm` saugo kiekvieną atsakymą iš karto. Išnaudojus dienos

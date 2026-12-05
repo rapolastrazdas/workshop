@@ -19,4 +19,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Būsenos, kurių panašumas žemiau ir virš slenksčio; slenkstis pakeičiamas konfigūracijoje
 # Laukiama: Grąžinamos tik būsenos virš slenksčio; pakeitus slenkstį keičiasi rezultatų skaičius
 # @pytest.mark.ta("TA-041")
-# @pytest.mark.req("FR-19", "NFR-71")
+# @pytest.mark.req("FR-19", "NFR-56")

@@ -18,7 +18,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Kaladėje 500 pagrindinių; pridedama dar viena; į svarstomas pridedama 600 kortų
 # Laukiama: Pagrindinė nepridėta, MSG-20; svarstomų 600 leidžiama
 # @pytest.mark.ta("TA-087")
-# @pytest.mark.req("FR-13", "NFR-53", "MSG-20")
+# @pytest.mark.req("FR-13", "NFR-43", "MSG-20")
 
 # TA-088 · TS-13 · I · planuojamas
 # Įvestis: „+“ ir „−“; „−“, kai kiekis 1; „+“, kai pagrindinių 500
@@ -37,4 +37,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Įrašymo metu įvyksta DB klaida (sukelta testu)
 # Laukiama: DB nėra dalinio pakeitimo (transakcija atšaukta)
 # @pytest.mark.ta("TA-092")
-# @pytest.mark.req("NFR-39", "NFR-04")
+# @pytest.mark.req("NFR-31", "NFR-04")

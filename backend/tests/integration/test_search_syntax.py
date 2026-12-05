@@ -56,10 +56,10 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: „Scryfall“ nepasiekiamas: užklausa yra talpykloje / jos nėra
 # Laukiama: Grąžinamas talpyklos rezultatas / MSG-26
 # @pytest.mark.ta("TA-035")
-# @pytest.mark.req("NFR-43", "MSG-26")
+# @pytest.mark.req("NFR-33", "MSG-26")
 
 # TA-036 · TS-05 · I · planuojamas
 # Įvestis: „Scryfall“ nepasiekiamas, naudotojas keičia kaladę ir ieško semantiškai
 # Laukiama: Abu veiksmai pavyksta
 # @pytest.mark.ta("TA-036")
-# @pytest.mark.req("NFR-43")
+# @pytest.mark.req("NFR-33")

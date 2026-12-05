@@ -1,8 +1,13 @@
+import hashlib
+import os
+import secrets
 import time
 from collections import OrderedDict, deque
 from concurrent.futures import Future
+from dataclasses import dataclass
 from ipaddress import ip_address
 from threading import Lock
+from typing import Literal
 from uuid import UUID
 
 import httpx
@@ -16,11 +21,24 @@ CACHE_SECONDS = 24 * 60 * 60
 CACHE_CARD_LIMIT = 75_000
 CACHE_QUERY_LIMIT = 128
 RATE_WINDOW = 60
-RATE_LIMIT = 30
+RATE_LIMIT = int(os.getenv("SEARCH_REQUESTS_PER_MINUTE", "30"))
+if RATE_LIMIT < 1:
+    raise ValueError("SEARCH_REQUESTS_PER_MINUTE must be positive")
 FIRST_PAGE_SIZE = 8
 NEXT_PAGE_SIZE = 24
-cache: OrderedDict[str, tuple[float, list[dict]]] = OrderedDict()
-in_flight: dict[str, Future[list[dict]]] = {}
+rate_key = secrets.token_bytes(32)
+
+
+@dataclass(frozen=True)
+class UpstreamPage:
+    cards: list[dict]
+    source_count: int
+    total: int
+    has_more: bool
+
+
+cache: OrderedDict[tuple[str, int], tuple[float, UpstreamPage]] = OrderedDict()
+in_flight: dict[tuple[str, int], Future[UpstreamPage]] = {}
 recent_searches: OrderedDict[str, deque[float]] = OrderedDict()
 lock = Lock()
 
@@ -55,6 +73,7 @@ def limit_searches(request: Request):
     except ValueError:
         client = None
     client = client or (request.client.host if request.client else "unknown")
+    client = hashlib.blake2b(client.encode(), key=rate_key, digest_size=16).hexdigest()
     with lock:
         now = time.monotonic()
         cutoff = now - RATE_WINDOW
@@ -70,82 +89,96 @@ def limit_searches(request: Request):
         recent_searches.move_to_end(client)
 
 
-def collect_results(query: str, catalog: CardCatalog) -> list[dict]:
+def fetch_page(query: str, page: int, catalog: CardCatalog) -> UpstreamPage:
     # Group the caller's expression so the required filters also apply to OR queries.
-    filtered_query = f"({query}) game:paper -is:funny"
+    filtered_query = f"({query}) game:paper -st:token -st:memorabilia -st:minigame -st:alchemy"
+    data = scryfall.search_cards(filtered_query, page)
+    cards = data.get("data", [])
+    oracle_ids = {card["oracle_id"] for card in cards if card.get("oracle_id")}
+    known = catalog.payloads_for(oracle_ids, ["name"]) if oracle_ids else {}
     results = []
-    seen = set()
-    upstream_page = 1
-    while True:
-        data = scryfall.search_cards(filtered_query, upstream_page)
-        cards = data.get("data", [])
-        oracle_ids = {card["oracle_id"] for card in cards if card.get("oracle_id")}
-        known = catalog.payloads_for(oracle_ids, ["name"]) if oracle_ids else {}
-        for card in cards:
-            oracle_id = card.get("oracle_id")
-            if oracle_id not in known or oracle_id in seen:
-                continue
-            seen.add(oracle_id)
-            faces = card.get("card_faces") or [{}]
-            images = card.get("image_uris") or faces[0].get("image_uris") or {}
-            results.append({"id": oracle_id, "name": card["name"], "type": card["type_line"],
-                            "image": images.get("small"), "info": card_info(oracle_id, card),
-                            "mana_value": card.get("cmc")})
-        if not data.get("has_more"):
-            return results
-        upstream_page += 1
+    for card in cards:
+        oracle_id = card.get("oracle_id")
+        if oracle_id not in known:
+            continue
+        faces = card.get("card_faces") or [{}]
+        images = card.get("image_uris") or faces[0].get("image_uris") or {}
+        results.append({"id": oracle_id, "name": card["name"], "type": card["type_line"],
+                        "image": images.get("small"), "info": card_info(oracle_id, card),
+                        "mana_value": card.get("cmc")})
+    return UpstreamPage(results, len(cards), data.get("total_cards", len(cards)), bool(data.get("has_more")))
 
 
-def cached_results(query: str, catalog: CardCatalog) -> list[dict]:
+def cached_page(query: str, page: int, catalog: CardCatalog) -> UpstreamPage:
+    key = (query, page)
     with lock:
         now = time.monotonic()
-        cached = cache.get(query)
+        cached = cache.get(key)
         if cached and cached[0] > now:
-            cache.move_to_end(query)
+            cache.move_to_end(key)
             return cached[1]
-        cache.pop(query, None)
-        pending = in_flight.get(query)
+        cache.pop(key, None)
+        pending = in_flight.get(key)
         if pending is None:
-            pending = in_flight[query] = Future()
+            pending = in_flight[key] = Future()
             first = True
         else:
             first = False
     if not first:
         return pending.result()
     try:
-        cards = collect_results(query, catalog)
+        result = fetch_page(query, page, catalog)
         with lock:
-            cache[query] = (time.monotonic() + CACHE_SECONDS, cards)
-            size = sum(len(entry[1]) for entry in cache.values())
+            cache[key] = (time.monotonic() + CACHE_SECONDS, result)
+            size = sum(len(entry[1].cards) for entry in cache.values())
             while len(cache) > 1 and (len(cache) > CACHE_QUERY_LIMIT or size > CACHE_CARD_LIMIT):
                 _, (_, evicted) = cache.popitem(last=False)
-                size -= len(evicted)
-        pending.set_result(cards)
-        return cards
+                size -= len(evicted.cards)
+        pending.set_result(result)
+        return result
     except Exception as error:
         pending.set_exception(error)
         raise
     finally:
         with lock:
-            in_flight.pop(query)
+            in_flight.pop(key)
+
+
+def collect_window(query: str, page: int, catalog: CardCatalog) -> dict:
+    first = cached_page(query, 1, catalog)
+    cards = {card["id"]: card for card in first.cards}
+    upstream = first
+    source_count = first.source_count
+    start = 0 if page == 1 else min(FIRST_PAGE_SIZE, len(cards)) + (page - 2) * NEXT_PAGE_SIZE
+    end = FIRST_PAGE_SIZE if page == 1 else start + NEXT_PAGE_SIZE
+    upstream_number = 1
+    while page > 1 and len(cards) < end and upstream.has_more:
+        upstream_number += 1
+        upstream = cached_page(query, upstream_number, catalog)
+        source_count += upstream.source_count
+        for card in upstream.cards:
+            cards.setdefault(card["id"], card)
+    total = len(cards)
+    if upstream.has_more:
+        total += max(1, first.total - source_count)
+    return {"cards": list(cards.values())[start:end], "total": total,
+            "more": upstream.has_more or end < len(cards), "total_is_estimate": upstream.has_more}
 
 
 @router.get("/api/cards/search")
 def search(request: Request, q: str = Query(min_length=1, max_length=950),
-           page: int = Query(default=1, ge=1), catalog: CardCatalog = Depends(get_card_catalog)):
+           page: int = Query(default=1, ge=1), mode: Literal["syntax"] = "syntax",
+           catalog: CardCatalog = Depends(get_card_catalog)):
     query = q.strip()
     if not query:
         raise HTTPException(422, "Įveskite paieškos užklausą.")
     limit_searches(request)
     try:
-        cards = cached_results(query, catalog)
+        return collect_window(query, page, catalog)
     except scryfall.InvalidSearch:
         raise HTTPException(400, "Užklausa neteisinga. Patikrinkite sintaksę.") from None
     except (httpx.HTTPError, ValueError, KeyError, CardCatalogUnavailable):
         raise HTTPException(503, "Kortų paieška laikinai neveikia. Bandykite vėliau.") from None
-    start = 0 if page == 1 else FIRST_PAGE_SIZE + (page - 2) * NEXT_PAGE_SIZE
-    end = FIRST_PAGE_SIZE if page == 1 else start + NEXT_PAGE_SIZE
-    return {"cards": cards[start:end], "total": len(cards), "more": end < len(cards)}
 
 
 @router.get("/api/cards/{oracle_id}")

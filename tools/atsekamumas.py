@@ -193,7 +193,8 @@ def evaluate(cat: dict, tests: list[dict], strict: bool = False) -> dict:
         elif FAILED in results:
             result = FAILED
         elif active and all(r == PASSED for r in active):
-            result = PASSED
+            numbered_criterion = req["id"].startswith("NI-") and "." in req["id"]
+            result = PARTLY if numbered_criterion and NOT_IMPLEMENTED in results else PASSED
         elif PASSED in active:
             result = PARTLY
         elif active:

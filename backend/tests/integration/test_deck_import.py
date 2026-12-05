@@ -31,7 +31,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: Kaladėje 498 pagrindinės kortos, importuojama „4 Sol Ring“
 # Laukiama: 2 į pagrindines, 2 į svarstomas (eilutė padalijama); MSG-17 su N = 2
 # @pytest.mark.ta("TA-074")
-# @pytest.mark.req("FR-09", "NFR-53", "MSG-17")
+# @pytest.mark.req("FR-09", "NFR-43", "MSG-17")
 
 # TA-076 · TS-11 · I + E · planuojamas
 # Įvestis: Sėkmingas importas
@@ -43,4 +43,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Įvestis: „Moxfield“ ir „Archidekt“ eksporto tekstai
 # Laukiama: Atpažintos visos kortos
 # @pytest.mark.ta("TA-077")
-# @pytest.mark.req("NFR-66")
+# @pytest.mark.req("FR-08")

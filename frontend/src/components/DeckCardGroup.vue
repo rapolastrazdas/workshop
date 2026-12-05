@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DeckCard, DeckCardAction } from '../decks'
+import ManaCost from './ManaCost.vue'
 
 defineProps<{ label: string; count: number; cards: DeckCard[]; disabled: boolean; maybeboard?: boolean }>()
 defineEmits<{
@@ -7,9 +8,6 @@ defineEmits<{
   edit: [card: DeckCard, action: DeckCardAction]
 }>()
 
-function manaSymbols(cost: string) {
-  return cost.match(/\{[^{}]+\}|\/\/|[^\s{}]+/g) ?? []
-}
 </script>
 
 <template>
@@ -21,13 +19,7 @@ function manaSymbols(cost: string) {
         <button class="deck-card-name" type="button" :title="card.name ?? undefined" @click="$emit('open', card)">
           {{ card.name ?? 'Nežinoma korta' }}
         </button>
-        <span v-if="card.mana_cost" class="deck-mana-cost" role="img"
-          :aria-label="`Manos kaina: ${card.mana_cost}`" :title="card.mana_cost">
-          <span v-for="(symbol, index) in manaSymbols(card.mana_cost)" :key="index"
-            :class="{ 'mana-symbol': symbol.startsWith('{') }" aria-hidden="true">
-            {{ symbol.startsWith('{') ? symbol.slice(1, -1) : symbol }}
-          </span>
-        </span>
+        <ManaCost v-if="card.mana_cost" class="deck-mana-cost" :cost="card.mana_cost" />
         <span v-else class="deck-mana-cost">{{ card.mana_cost === null ? '—' : '' }}</span>
         <div class="card-actions">
           <button type="button" :disabled="disabled" aria-label="Padidinti kiekį" title="Padidinti kiekį" @click="$emit('edit', card, 'add')">+</button>
@@ -61,11 +53,6 @@ function manaSymbols(cost: string) {
 }
 .deck-card-name:hover { text-decoration: underline; }
 .deck-mana-cost { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; max-width: 86px; }
-.mana-symbol {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 18px; height: 18px; padding: 0 3px; border: 1px solid #64748b;
-  border-radius: 999px; font-size: 11px; font-weight: 650;
-}
 .card-actions { display: flex; gap: 3px; }
 .card-actions button {
   display: grid; place-items: center; width: 25px; height: 25px; padding: 0;

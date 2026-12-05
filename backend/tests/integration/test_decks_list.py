@@ -13,10 +13,10 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Kaladžių skaičius 3; kiekvienoje kortelėje pavadinimas, spalvos (tik pagal pagrindines
 #   kortas, manos simboliais), pagrindinių kortų skaičius
 # @pytest.mark.ta("TA-058")
-# @pytest.mark.req("FR-06", "NFR-28")
+# @pytest.mark.req("FR-06", "NFR-26")
 
 # TA-060 · TS-09 · I · planuojamas
 # Įvestis: Du naudotojai su kaladėmis
 # Laukiama: Kiekvienas mato tik savo kalades
 # @pytest.mark.ta("TA-060")
-# @pytest.mark.req("FR-06", "NFR-79")
+# @pytest.mark.req("FR-06", "NFR-63")

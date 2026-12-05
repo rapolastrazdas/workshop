@@ -18,7 +18,7 @@
 // TA-160 · TS-23 · E · planuojamas
 // Įvestis: Visi puslapiai
 // Laukiama: Poraštėje „Wizards of the Coast“ gerbėjų turinio pranešimas ir „Scryfall“ šaltinis
-// test('TA-160 UI-13 NFR-86: …')
+// test('TA-160 UI-13 NFR-69: …')
 
 // TA-161 · TS-23 · E · planuojamas
 // Įvestis: Antraštės, paieškos juostos ir poraštės padėtis visuose puslapiuose
