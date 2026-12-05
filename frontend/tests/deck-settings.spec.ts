@@ -19,11 +19,13 @@ async function settings(page: Page) {
   return page.getByRole('dialog', { name: 'Kaladės nustatymai', exact: true })
 }
 
-test('current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
+test('TA-079 TA-082 TA-078 NI-06.1 NI-06.4 NI-06.6 NFR-10: current name is shown and a saved rename immediately updates editor and list', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await expect(dialog.getByLabel('Pavadinimas', { exact: true })).toHaveValue('Original')
   await expect(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true })).toHaveValue('')
+  await expect(dialog.locator('textarea').and(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true }))).toBeVisible()
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
   await expect(dialog.getByLabel(/Formatas|Bracket/)).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Ištrinti kaladę', exact: true })).toBeEnabled()
   await dialog.getByLabel('Pavadinimas', { exact: true }).fill('Atnaujinta kaladė')
@@ -36,7 +38,7 @@ test('current name is shown and a saved rename immediately updates editor and li
   await expect(page.getByRole('link', { name: 'Atnaujinta kaladė. Kortų: 0.', exact: true })).toBeVisible()
 })
 
-test('cancel, close and Escape discard changed name and import text', async ({ page }) => {
+test('TA-082 NI-06.5: cancel, close and Escape discard changed name and import text', async ({ page }) => {
   await openDeck(page)
   for (const action of ['Atšaukti', 'Uždaryti', 'Escape']) {
     const dialog = await settings(page)
@@ -52,18 +54,20 @@ test('cancel, close and Escape discard changed name and import text', async ({ p
   await expect(dialog.getByLabel('Kortų importas (nebūtinas)', { exact: true })).toHaveValue('')
 })
 
-test('blank and overlong names cannot be saved', async ({ page }) => {
+test('TA-080 NI-06.2: blank and overlong names cannot be saved', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   for (const name of ['', 'ą'.repeat(101)]) {
     await dialog.getByLabel('Pavadinimas', { exact: true }).fill(name)
     await dialog.getByRole('button', { name: 'Išsaugoti', exact: true }).click()
-    await expect(dialog.getByRole('alert')).toHaveText('Pavadinimą turi sudaryti nuo 1 iki 100 simbolių.')
+    await expect(dialog.getByRole('alert')).toHaveText(name
+      ? 'Pavadinimas negali būti ilgesnis nei 100 simbolių.'
+      : 'Užpildykite šį lauką.')
     await expect(page.getByRole('heading', { name: 'Original', exact: true })).toBeVisible()
   }
 })
 
-test('rename with unknown import opens the existing import result dialog', async ({ page }) => {
+test('TA-081 FR-10: rename with unknown import opens the existing import result dialog', async ({ page }) => {
   await openDeck(page)
   const dialog = await settings(page)
   await dialog.getByLabel('Pavadinimas', { exact: true }).fill('Importo nustatymai')
@@ -81,7 +85,7 @@ test('failed save leaves the old name intact and form can be retried', async ({ 
   await openDeck(page)
   let failed = false
   await page.route('**/api/decks/*', (route) => {
-    if (route.request().method() === 'PUT' && !failed) {
+    if (route.request().method() === 'PATCH' && !failed) {
       failed = true
       return route.fulfill({ status: 503, json: { detail: 'Nepavyko išsaugoti pakeitimų. Bandykite dar kartą.' } })
     }

@@ -13,4 +13,4 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Naudotojo duomenys – tik el. paštas ir maišos reikšmė; jokioje lentelėje nėra IP adreso
 #   stulpelio
 # @pytest.mark.ta("TA-009")
-# @pytest.mark.req("NFR-75")
+# @pytest.mark.req("NFR-59")

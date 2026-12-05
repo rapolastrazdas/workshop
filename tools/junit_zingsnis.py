@@ -1,7 +1,7 @@
 """Workflow žingsnio rezultatą įrašo kaip JUnit testą, kad jis patektų į atsekamumą.
 
     python tools/junit_zingsnis.py --out reports/e2e-zingsniai.xml --name "docker compose up --wait" \\
-        --ta TA-194 --req NFR-56,NFR-62 --outcome "${{ steps.up.outcome }}"
+        --ta TA-194 --req NFR-46 --outcome "${{ steps.up.outcome }}"
 
 outcome – GitHub Actions žingsnio rezultatas: success, failure, cancelled arba skipped.
 """

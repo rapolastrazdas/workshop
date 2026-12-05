@@ -58,6 +58,8 @@ def test_catalog_reads_legacy_collection_until_current_alias_exists(monkeypatch)
     assert reader.colors_for({card_id}) == {card_id: ["U"]}
 
 
+@pytest.mark.ta("TA-069")
+@pytest.mark.req("FR-08")
 def test_full_card_name_takes_priority_over_front_face_alias(monkeypatch):
     original, other = str(UUID(int=1)), str(UUID(int=2))
     catalog = mock_catalog(monkeypatch, lambda _: httpx.Response(200, json={"result": {

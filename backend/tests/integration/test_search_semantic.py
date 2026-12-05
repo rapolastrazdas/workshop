@@ -13,7 +13,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # Laukiama: Koduotuvas iškviečiamas lygiai vieną kartą (tik užklausai), kortų vektoriai
 #   neperskaičiuojami
 # @pytest.mark.ta("TA-039")
-# @pytest.mark.req("FR-19", "NFR-49")
+# @pytest.mark.req("FR-19", "NFR-39")
 
 # TA-042 · TS-06 · I + E · neįgyvendinta
 # Įvestis: Rezultato elementas

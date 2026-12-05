@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, ApiError, auth } from '../api'
-import type { DeckSummary, DeckWrite } from '../decks'
+import { IMPORT_LINE_ERROR, tooManyImportLines, type DeckSummary, type DeckWrite } from '../decks'
 import { showNotice } from '../notices'
 import DeleteDeckDialog from './DeleteDeckDialog.vue'
 
@@ -52,16 +52,17 @@ async function save() {
   message.value = ''
   const length = Array.from(name.value.trim()).length
   if (length < 1 || length > 100) {
-    nameError.value = 'Pavadinimą turi sudaryti nuo 1 iki 100 simbolių.'
+    nameError.value = length ? 'Pavadinimas negali būti ilgesnis nei 100 simbolių.' : 'Užpildykite šį lauką.'
     nameInput.value?.focus()
-    return
   }
+  if (tooManyImportLines(cardList.value)) listError.value = IMPORT_LINE_ERROR
+  if (nameError.value || listError.value) return
   busy.value = true
   try {
     const result = await api<DeckWrite>(`/decks/${props.deck.id}`, {
-      method: 'PUT', body: JSON.stringify({ name: name.value, card_list: cardList.value }),
+      method: 'PATCH', body: JSON.stringify({ name: name.value, card_list: cardList.value }),
     })
-    showNotice(result.import_result ? `Pakeitimai išsaugoti. Importuotų kortų: ${result.import_result.imported}.` : 'Pakeitimai išsaugoti.')
+    if (result.import_result) showNotice(`Importuotų kortų: ${result.import_result.imported}.`)
     emit('saved', result)
   } catch (error) {
     if (error instanceof ApiError && error.status === 422 && typeof error.detail === 'object' && error.detail !== null && 'errors' in error.detail) {

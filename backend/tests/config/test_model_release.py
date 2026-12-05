@@ -1,4 +1,4 @@
-"""Modelio parsisiuntimas pagal „GitHub Releases“ žymą (NFR-56, NFR-69)."""
+"""Modelio parsisiuntimas pagal „GitHub Releases“ žymą (NFR-46, NFR-54)."""
 
 import io
 import json
@@ -35,7 +35,7 @@ def release(content: bytes, status: int = 200):
 
 
 @pytest.mark.ta("TA-192")
-@pytest.mark.req("NFR-56", "NFR-69")
+@pytest.mark.req("NFR-46", "NFR-54")
 def test_model_is_downloaded_once_by_release_tag(tmp_path, monkeypatch):
     monkeypatch.delenv("MODEL_REPO", raising=False)
     client, requests = release(archive(TAG))
@@ -49,7 +49,7 @@ def test_model_is_downloaded_once_by_release_tag(tmp_path, monkeypatch):
 
 
 @pytest.mark.ta("TA-192")
-@pytest.mark.req("NFR-56", "NFR-69")
+@pytest.mark.req("NFR-46", "NFR-54")
 @pytest.mark.parametrize("content,status", [
     (archive("model-kitas"), 200),                                   # versija neatitinka žymos
     (b"", 404),                                                      # tokio išleidimo nėra
@@ -64,7 +64,7 @@ def test_wrong_missing_or_unsafe_archives_are_rejected(tmp_path, content, status
 
 
 @pytest.mark.ta("TA-192")
-@pytest.mark.req("NFR-56")
+@pytest.mark.req("NFR-46")
 def test_repository_can_be_changed_for_forks(monkeypatch):
     monkeypatch.setenv("MODEL_REPO", "kitas/workshop")
     assert vectorizer.release_url(TAG).startswith("https://github.com/kitas/workshop/releases/download/")

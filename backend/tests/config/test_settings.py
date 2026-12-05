@@ -9,7 +9,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 
 
 # TA-191 · TS-26 · K · planuojamas
-# Įvestis: Kiekvienas NFR-71 parametras pakeičiamas aplinkos kintamuoju
+# Įvestis: Kiekvienas NFR-56 parametras pakeičiamas aplinkos kintamuoju
 # Laukiama: Pasikeičia elgsena (pvz., `MAIN_CARD_LIMIT=10` → 11-a korta atmetama)
 # @pytest.mark.ta("TA-191")
-# @pytest.mark.req("NFR-71", "NFR-53")
+# @pytest.mark.req("NFR-56", "NFR-43")
