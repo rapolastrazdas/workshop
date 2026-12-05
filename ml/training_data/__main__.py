@@ -29,6 +29,10 @@ STEPS = {
     "verify": (pipeline.verify, "patikrina aibių taisykles, porų ribą, rankines poras ir JSONL schemą"),
     "export": (pipeline.export, "rinkiniai JSONL formatu į data/processed/"),
     "status": (pipeline.status, "kiek kas padaryta"),
+    "report": (pipeline.report, "markdown ataskaita GitHub Actions santraukai ir eigos istorija"),
+    "combo-notes": (pipeline.combo_notes, "kombinacijų aprašymai (Spellbook žingsniai) LLM užklausai"),
+    "refresh-states": (pipeline.refresh_states, "perskaičiuoja kortų būsenas (tos pačios kortos ir poros)"),
+    "reset-labels": (pipeline.reset_labels, "išvalo LLM žymėjimus, kad poros būtų žymimos iš naujo"),
 }
 
 
@@ -39,7 +43,9 @@ def main() -> None:
     load_env_file()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     result = STEPS[args.step][0]()
-    if result is not None:
+    if isinstance(result, str):
+        print(result)
+    elif result is not None:
         print(json.dumps(result, ensure_ascii=False, indent=2, default=dict))
     if args.step == "verify" and result["problems"]:
         raise SystemExit(1)

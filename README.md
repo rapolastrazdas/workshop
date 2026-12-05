@@ -39,7 +39,7 @@ galite nustatyti projekto `.env` faile per `SESSION_SIGNING_KEY` (bent 32 baitų
 ### DI modelis (NI-25)
 
 Semantinei paieškai ir sinergijoms reikia suderinto modelio iš GitHub Releases
-(jį sukuria `training-data.yml`, žr. `ml/README.md`). `.env` faile nurodykite jo žymą,
+(jį sukuria `model-training.yml`, žr. `ml/README.md`). `.env` faile nurodykite jo žymą,
 pvz., `MODEL_VERSION=model-20261205-1417-t1180`, ir paleiskite `docker compose up -d`.
 `card-updater` parsisiunčia modelį į tomą `models` ir apskaičiuoja visų kortų būsenų
 vektorius (kelios dešimtys minučių; eigą rodo `docker compose logs card-updater`).
