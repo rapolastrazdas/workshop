@@ -158,6 +158,28 @@ jobs:
           python -m training_data reset-labels
           python -m training_data status
 
+      - name: Papildomos mokymo poros (extra, kai visos poros jau pažymėtos)
+        working-directory: ml
+        run: |
+          left=$(python - <<'PY'
+          import json
+          def ids(path):
+              try:
+                  with open(path, encoding="utf-8") as f:
+                      return {json.loads(line)["id"] for line in f if line.strip()}
+              except FileNotFoundError:
+                  return set()
+          done = ids("data/work/links.jsonl") | ids("data/work/rejected.jsonl")
+          print(len(ids("data/work/pairs.jsonl") - done))
+          PY
+          )
+          echo "Nepažymėtų porų: $left"
+          if [ "$left" -eq 0 ]; then
+            python -m training_data extra
+          else
+            echo "Dar yra nepažymėtų porų – extra praleidžiamas."
+          fi
+
       - name: Kombinacijų aprašymai LLM užklausai (combo-notes, tik trūkstami)
         working-directory: ml
         run: python -m training_data combo-notes
