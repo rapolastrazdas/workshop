@@ -618,6 +618,33 @@ def test_refresh_states_refuses_when_a_card_is_missing(work, monkeypatch, tmp_pa
 
 @pytest.mark.ta("TA-203")
 @pytest.mark.req("NI-24.6")
+def test_relabel_clears_only_the_first_labelled_pairs_and_they_go_first(work):
+    setup_work(records())
+    write_jsonl(pipeline.LINKS, [{"id": "p1", "pair": [uid(1), uid(2)], "split": "train", "links": [{"x": 1}]},
+                                 {"id": "p2", "pair": [uid(4), uid(5)], "split": "test", "links": []}])
+    write_jsonl(pipeline.CANDIDATES, [{"id": "c1", "pair_id": "p1"}, {"id": "c2", "pair_id": "p2"}])
+    write_jsonl(pipeline.TRIPLETS, [{"id": "c1", "pair_id": "p1"}, {"id": "c2", "pair_id": "p2"}])
+    write_jsonl(pipeline.REJECTED, [{"id": "p1", "stage": "label"}, {"id": "c3", "pair_id": "p1", "stage": "confirm"},
+                                    {"id": "c4", "pair_id": "p2", "stage": "confirm"}])
+    assert pipeline.relabel(1) == {"pairs": 1, "pairs_with_links": 1,
+                                   "removed": {"links": 1, "candidates": 1, "triplets": 1, "rejected": 2}}
+    assert [r["id"] for r in read_jsonl(pipeline.LINKS)] == ["p2"]
+    assert [r["id"] for r in read_jsonl(pipeline.TRIPLETS)] == ["c2"]
+    assert [r["id"] for r in read_jsonl(pipeline.REJECTED)] == ["c4"]
+    sent = []
+
+    def transport(provider, body):
+        sent.append(body["messages"][1]["content"])
+        return {"choices": [{"message": {"content": '{"pairs": [{"n": 1, "links": []}]}'}}], "usage": {"total_tokens": 9}}
+
+    pipeline.label(llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None))
+    rows = list(read_jsonl(pipeline.LINKS))
+    assert [r["id"] for r in rows] == ["p2", "p1"] and rows[1]["reasoning"] == config.LLM_REASONING
+    assert pipeline.relabel(0) == {"pairs": 0}                     # numatytai (RELABEL_FIRST=0) – nieko
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
 def test_reset_labels_clears_llm_work_but_keeps_pairs_and_usage(work):
     setup_work(records())
     write_jsonl(pipeline.LINKS, [{"id": "p1", "links": []}])
