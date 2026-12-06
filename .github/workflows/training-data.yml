@@ -26,6 +26,10 @@ on:
         description: "Vieną kartą: kiek naujų mokymo porų pridėti į imtį (0 – nepridėti; ~2000 porų ≈ 1–2 d. LLM limitų)"
         type: string
         default: "0"
+      relabel_first:
+        description: "Vieną kartą: kiek pirmų pažymėtų porų žymėti iš naujo (pvz., 1060 – pažymėtos su low; 0 – nieko)"
+        type: string
+        default: "0"
 
 permissions:
   contents: write          # ml-data šaka
@@ -162,7 +166,32 @@ jobs:
           python -m training_data reset-labels
           python -m training_data status
 
-<<<<<<< Updated upstream
+      - name: Pirmųjų porų žymėjimas iš naujo (tik nurodžius relabel_first)
+        if: inputs.relabel_first != '' && inputs.relabel_first != '0'
+        working-directory: ml
+        env:
+          RELABEL_FIRST: ${{ inputs.relabel_first }}
+        run: |
+          if ! [[ "$RELABEL_FIRST" =~ ^[0-9]+$ ]]; then
+            echo "::error::relabel_first turi būti skaičius, gauta „$RELABEL_FIRST“"; exit 1
+          fi
+          echo "::warning::relabel: pirmųjų $RELABEL_FIRST pažymėtų porų ryšiai, kandidatai ir tripletai žymimi iš naujo"
+          python -m training_data relabel
+          python -m training_data status
+
+      - name: Papildoma mokymo porų imtis (tik nurodžius extra_pairs)
+        if: inputs.extra_pairs != '' && inputs.extra_pairs != '0'
+        working-directory: ml
+        env:
+          EXTRA_PAIRS: ${{ inputs.extra_pairs }}
+        run: |
+          if ! [[ "$EXTRA_PAIRS" =~ ^[0-9]+$ ]] || [ "$EXTRA_PAIRS" -gt 20000 ]; then
+            echo "::error::extra_pairs turi būti skaičius nuo 0 iki 20000, gauta „$EXTRA_PAIRS“"; exit 1
+          fi
+          echo "::notice::Pridedama iki $EXTRA_PAIRS mokymo porų (validavimo ir testo poros nesikeičia)"
+          python -m training_data extra
+          python -m training_data status
+
       - name: Papildomos mokymo poros (extra, kai visos poros jau pažymėtos)
         working-directory: ml
         run: |
@@ -184,20 +213,6 @@ jobs:
           else
             echo "Dar yra nepažymėtų porų – extra praleidžiamas."
           fi
-=======
-      - name: Papildoma mokymo porų imtis (tik nurodžius extra_pairs)
-        if: inputs.extra_pairs != '' && inputs.extra_pairs != '0'
-        working-directory: ml
-        env:
-          EXTRA_PAIRS: ${{ inputs.extra_pairs }}
-        run: |
-          if ! [[ "$EXTRA_PAIRS" =~ ^[0-9]+$ ]] || [ "$EXTRA_PAIRS" -gt 20000 ]; then
-            echo "::error::extra_pairs turi būti skaičius nuo 0 iki 20000, gauta „$EXTRA_PAIRS“"; exit 1
-          fi
-          echo "::notice::Pridedama iki $EXTRA_PAIRS mokymo porų (validavimo ir testo poros nesikeičia)"
-          python -m training_data extra
-          python -m training_data status
->>>>>>> Stashed changes
 
       - name: Kombinacijų aprašymai LLM užklausai (combo-notes, tik trūkstami)
         working-directory: ml
