@@ -117,19 +117,40 @@ def prepare() -> None:
              len(combos), len(pairs), len(cards), dict(Counter(r["split"] for r in sample)), len(manual))
 
 
-def extra_sample() -> None:
+def _combo_ids_by_pair() -> dict[tuple[str, str], list[str]]:
+    """Poros → jos kombinacijų ID (Spellbook, srautu), kad „combo-notes“ rastų žingsnius ir naujoms poroms."""
+    return sources.combo_pairs(sources.load_combos(sources.download_spellbook()))
+
+
+def extra_sample(count: int | None = None) -> dict:
+    """Papildoma mokymo porų imtis (aibės, validavimo ir testo poros nesikeičia; ≤ MAX_PAIRS_PER_CARD
+    porų kortai). Naujoms ir anksčiau be kombinacijų pridėtoms poroms įrašomi kombinacijų ID."""
+    count = count or config.EXTRA_PAIRS
     assignment = read_json(ASSIGNMENT)
     known = [tuple(pair) for pair in read_json(W / "known_pairs.json")]
     taken = list(read_jsonl(PAIRS))
     used = Counter(card for row in taken for card in row["pair"])
-    extra = splits.sample_pairs(known, assignment, targets={"train": config.EXTRA_PAIRS}, used=used,
+    extra = splits.sample_pairs(known, assignment, targets={"train": count}, used=used,
                                 exclude={tuple(row["pair"]) for row in taken},
                                 seed=config.SEED + len(taken))
+    combos = _combo_ids_by_pair()
+    backfilled = 0
+    for row in taken:
+        if not row.get("combos") and (found := combos.get(tuple(row["pair"]))):
+            row["combos"] = found[:5]
+            backfilled += 1
     for row in extra:
         row["id"] = short_id(*row["pair"])
-        row["combos"] = []
-        append_jsonl(PAIRS, row)
-    LOG.info("Pridėta papildomų mokymo porų: %d", len(extra))
+        row["combos"] = combos.get(tuple(row["pair"]), [])[:5]
+    write_jsonl(PAIRS, taken + extra)
+    result = {"asked": count, "added": len(extra), "with_combos": sum(1 for r in extra if r["combos"]),
+              "backfilled_combos": backfilled, "pairs": len(taken) + len(extra),
+              "train_pairs": sum(1 for r in taken + extra if r["split"] == "train")}
+    LOG.info("extra: %s", result)
+    if len(extra) < count:
+        LOG.warning("extra: pridėta tik %d iš %d – kitos mokymo poros viršytų %d porų kortai ribą",
+                    len(extra), count, config.MAX_PAIRS_PER_CARD)
+    return result
 
 
 def _batches(rows: list, size: int = config.PAIRS_PER_REQUEST):
