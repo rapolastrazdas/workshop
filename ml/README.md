@@ -27,7 +27,7 @@ Visi paleidžiami iš `ml/` aplanko: `python -m training_data <žingsnis>`.
 | `review-sample` | ~300 tripletų imtis, proporcinga sąveikų rūšims | `review.csv` |
 | `review-apply` | pritaiko administratoriaus sprendimus, apskaičiuoja klaidų dalį | `review_decisions.json` |
 | `export` | rinkiniai JSONL formatu (NFR-13) | `data/processed/*.jsonl`, `summary.json` |
-| `extra` | papildoma mokymo porų imtis, jei po patikrų jų < 1 000 | papildo `pairs.jsonl` |
+| `extra` | papildoma mokymo porų imtis (`EXTRA_PAIRS`, numatytai 400) su kombinacijų ID | papildo `pairs.jsonl` |
 | `verify` | patikrina aibių taisykles, ≤ 10 porų kortai, rankines poras, JSONL schemą (NFR-13) ir ar yra administratoriaus peržiūra (NI-24 5 punktas) | – |
 | `status` | kiek porų, ryšių, tripletų, atmestų ir LLM sunaudojimas | – |
 
@@ -145,6 +145,12 @@ išnaudoja visą dieną ir `confirm` tripletų nesudaro. Limitai atsinaujina 00:
 LLM samprotavimo lygis – `LLM_REASONING` (numatytasis `medium`; workflow – repozitorijos kintamasis
 `LLM_REASONING`). Pirmos `LLM_LOG_ANSWERS` užklausos ir atsakymai rodomi žurnale; kiekvieno paketo
 eilutėje – kiek porų turėjo kombinacijos žingsnius ir kiek ryšių praleista dėl tos pačios kortos.
+
+Imtį galima padidinti rankiniame paleidime (Actions → training-data → Run workflow → `extra_pairs`):
+žingsnis `extra` prideda tiek naujų mokymo porų iš žinomų kombinacijų porų (validavimo ir testo poros
+nesikeičia, kortai – ne daugiau kaip `MAX_PAIRS_PER_CARD` porų) ir joms įrašo kombinacijų ID, kad
+`combo-notes` rastų žingsnius. Naujas poras toliau žymi įprasti paleidimai; ~2000 porų – apie 1–2 dienas
+LLM limitų.
 
 Raktai (reikalingi tik `training-data`) – repozitorijos Secrets `GROQ_API_KEY` ir (ar) `CEREBRAS_API_KEY`.
 Papildomos komandos narių paskyros – `GROQ_API_KEY_KOSTAS`, `CEREBRAS_API_KEY_KOSTAS`,
