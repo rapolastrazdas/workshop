@@ -221,7 +221,7 @@ def label(pool: llm.ProviderPool | None = None) -> None:
             return
         for index, row in enumerate(batch):
             if index in results:
-                append_jsonl(LINKS, {**row, "links": results[index]})
+                append_jsonl(LINKS, {**row, "links": results[index], "reasoning": config.LLM_REASONING})
             else:
                 append_jsonl(REJECTED, {**row, "stage": "label", "error": errors[index]})
         labelled += len(results)
@@ -459,6 +459,30 @@ def refresh_states() -> dict:
               "cards_without_requires": {"before": sum(1 for c in old.values() if not sources.states_of(c, "requires")),
                                          "after": sum(1 for c in fresh.values() if not sources.states_of(c, "requires"))}}
     LOG.info("refresh-states: %s", result)
+    return result
+
+
+def relabel(first: int | None = None) -> dict:
+    """Pirmąsias `first` pažymėtų porų (žymėjimo eilės tvarka) grąžina žymėti iš naujo: pašalina jų ryšius,
+    kandidatus, tripletus ir atmetimus. Kitos poros ir jų tripletai lieka. Pvz., pirmosios 1060 porų buvo
+    pažymėtos su „low“ samprotavimu – jose ryšių dvigubai mažiau."""
+    first = first or config.RELABEL_FIRST
+    links = list(read_jsonl(LINKS))
+    chosen = {row["id"] for row in links[:first]}
+    if not chosen:
+        LOG.info("relabel: nėra ką žymėti iš naujo")
+        return {"pairs": 0}
+    kept = {"links": [r for r in links if r["id"] not in chosen],
+            "candidates": [r for r in read_jsonl(CANDIDATES) if r["pair_id"] not in chosen],
+            "triplets": [r for r in read_jsonl(TRIPLETS) if r["pair_id"] not in chosen],
+            "rejected": [r for r in read_jsonl(REJECTED) if r["id"] not in chosen and r.get("pair_id") not in chosen]}
+    before = {"links": len(links), "candidates": sum(1 for _ in read_jsonl(CANDIDATES)),
+              "triplets": sum(1 for _ in read_jsonl(TRIPLETS)), "rejected": sum(1 for _ in read_jsonl(REJECTED))}
+    for name, path in (("links", LINKS), ("candidates", CANDIDATES), ("triplets", TRIPLETS), ("rejected", REJECTED)):
+        write_jsonl(path, kept[name])
+    result = {"pairs": len(chosen), "pairs_with_links": sum(1 for r in links[:first] if r["links"]),
+              "removed": {name: before[name] - len(kept[name]) for name in before}}
+    LOG.warning("relabel: %s – šios poros bus pažymėtos pirmos", result)
     return result
 
 
