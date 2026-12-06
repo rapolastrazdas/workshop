@@ -542,17 +542,23 @@ def test_manual_template_rows_are_read_and_blank_rows_skipped(tmp_path, monkeypa
 
 @pytest.mark.ta("TA-197")
 @pytest.mark.req("NI-24.1")
-def test_extra_sample_adds_only_new_train_pairs_within_card_limit(work):
-    assignment = {uid(n): "train" for n in range(1, 40)}
-    known = [[uid(1), uid(n)] for n in range(2, 40)] + [[uid(2), uid(3)]]
+def test_extra_sample_adds_only_new_train_pairs_within_card_limit(work, monkeypatch):
+    assignment = {uid(n): "train" for n in range(1, 40)} | {uid(50): "test", uid(51): "test"}
+    known = [[uid(1), uid(n)] for n in range(2, 40)] + [[uid(2), uid(3)], [uid(50), uid(51)]]
     write_json(pipeline.ASSIGNMENT, assignment)
     write_json(pipeline.W / "known_pairs.json", known)
     write_jsonl(pipeline.PAIRS, [{"id": "p", "pair": [uid(2), uid(3)], "split": "train", "combos": []}])
-    pipeline.extra_sample()
+    combos = {(uid(2), uid(3)): ["2-3"], (uid(1), uid(4)): ["1-4", "1-4-9"]}
+    monkeypatch.setattr(pipeline, "_combo_ids_by_pair", lambda: combos)
+    result = pipeline.extra_sample(5)
     rows = list(read_jsonl(pipeline.PAIRS))
     pairs = [tuple(r["pair"]) for r in rows]
-    assert len(pairs) == len(set(pairs)) and len(rows) > 1
-    assert all(r["split"] == "train" for r in rows)
+    assert result["added"] == 5 and len(rows) == 6 and len(pairs) == len(set(pairs))
+    assert all(r["split"] == "train" for r in rows)              # validavimo ir testo poros nesikeičia
+    assert rows[0]["id"] == "p" and rows[0]["combos"] == ["2-3"]  # anksčiau pridėtai porai – kombinacijos
+    assert all(r["combos"] == combos.get(tuple(r["pair"]), []) for r in rows[1:])
+    assert pipeline.extra_sample(100)["added"] < 100              # kortos riba: ne daugiau kaip 10 porų
+    pairs = [tuple(r["pair"]) for r in read_jsonl(pipeline.PAIRS)]
     assert sum(uid(1) in pair for pair in pairs) <= config.MAX_PAIRS_PER_CARD
 
 
