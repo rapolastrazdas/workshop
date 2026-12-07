@@ -4,10 +4,12 @@ import { api, ApiError, auth } from '../api'
 import { IMPORT_LINE_ERROR, tooManyImportLines, type DeckSummary, type DeckWrite } from '../decks'
 import { showNotice } from '../notices'
 import DeleteDeckDialog from './DeleteDeckDialog.vue'
+import DeckExportDialog from './DeckExportDialog.vue'
 
 const props = defineProps<{ deck: DeckSummary }>()
 const emit = defineEmits<{ close: []; saved: [result: DeckWrite] }>()
 const dialog = ref<HTMLDialogElement>()
+const exportButton = ref<HTMLButtonElement>()
 const deleteButton = ref<HTMLButtonElement>()
 const nameInput = ref<HTMLInputElement>()
 const name = ref(props.deck.name)
@@ -16,7 +18,7 @@ const nameError = ref('')
 const listError = ref('')
 const message = ref('')
 const busy = ref(false)
-const deleting = ref(false)
+const activeDialog = ref<'export' | 'delete' | null>(null)
 let previousFocus: HTMLElement | null = null
 
 onMounted(() => {
@@ -32,17 +34,18 @@ function cancel(event?: Event) {
   if (!busy.value) emit('close')
 }
 
-function openDeletion() {
+function openDialog(kind: 'export' | 'delete') {
   dialog.value?.close()
-  deleting.value = true
+  activeDialog.value = kind
 }
 
 async function returnToSettings() {
-  deleting.value = false
+  const trigger = activeDialog.value === 'export' ? exportButton.value : deleteButton.value
+  activeDialog.value = null
   await nextTick()
   if (!auth.session || !dialog.value || dialog.value.open) return
   dialog.value.showModal()
-  deleteButton.value?.focus()
+  trigger?.focus()
 }
 
 async function save() {
@@ -107,13 +110,21 @@ async function save() {
         <button class="button button-primary" type="submit" :disabled="busy">{{ busy ? 'Saugoma…' : 'Išsaugoti' }}</button>
       </div>
     </form>
+    <div class="dialog-actions deck-export-actions">
+      <button ref="exportButton" class="button" type="button" :disabled="busy" @click="openDialog('export')">Eksportuoti</button>
+    </div>
     <div class="deck-deletion-section">
       <div>
         <h3>Kaladės ištrynimas</h3>
         <p class="field-help">Ištrintos kaladės atkurti negalima.</p>
       </div>
-      <button ref="deleteButton" class="button button-danger" type="button" :disabled="busy" @click="openDeletion">Ištrinti kaladę</button>
+      <button ref="deleteButton" class="button button-danger" type="button" :disabled="busy" @click="openDialog('delete')">Ištrinti kaladę</button>
     </div>
   </dialog>
-  <DeleteDeckDialog v-if="deleting" :deck="deck" @close="returnToSettings" />
+  <DeckExportDialog v-if="activeDialog === 'export'" :deck-id="deck.id" @close="returnToSettings" />
+  <DeleteDeckDialog v-else-if="activeDialog === 'delete'" :deck="deck" @close="returnToSettings" />
 </template>
+
+<style scoped>
+.deck-export-actions { margin-top: 16px; }
+</style>

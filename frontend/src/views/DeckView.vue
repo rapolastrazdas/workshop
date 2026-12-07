@@ -75,18 +75,18 @@ async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCard
 function byCardName(left: DeckCard, right: DeckCard) {
   return (left.name ?? '').localeCompare(right.name ?? '', 'lt') || left.oracle_id.localeCompare(right.oracle_id)
 }
-const cards = computed(() => [...(deck.value?.cards ?? [])].sort(byCardName))
+const cards = computed(() => deck.value?.main_groups ? deck.value.cards : [...(deck.value?.cards ?? [])].sort(byCardName))
 const maybeboard = computed(() => cards.value.filter(card => card.list_name === 'maybeboard'))
 const maybeboardCount = computed(() => maybeboard.value.reduce((sum, card) => sum + card.quantity, 0))
 const mainGroups = computed(() => {
   if (deck.value?.main_groups) {
-    return deck.value.main_groups.map(group => ({ ...group, cards: [...group.cards].sort(byCardName) }))
+    return deck.value.main_groups
   }
-  const labels = ['0', '1', '2', '3', '4', '5', '6+', 'Žemės', 'Nežinoma manos vertė']
+  const labels = ['0', '1', '2', '3', '4', '5', '6+', 'Nežinoma manos vertė', 'Žemės']
   const groups = labels.map(label => ({ label, count: 0, cards: [] as DeckCard[] }))
   for (const card of cards.value) {
     if (card.list_name !== 'main') continue
-    const index = card.is_land ? 7 : card.mana_value == null ? 8 : Math.min(6, Math.floor(card.mana_value))
+    const index = card.is_land ? 8 : card.mana_value == null ? 7 : Math.min(6, Math.floor(card.mana_value))
     groups[index].cards.push(card)
     groups[index].count += card.quantity
   }
