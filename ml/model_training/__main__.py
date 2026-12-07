@@ -21,7 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from training_data import config  # noqa: E402
 from training_data.jsonl import read_json, read_jsonl, write_json  # noqa: E402
 
-from .evaluate import best_checkpoint, better_than_base, evaluate, recall_at_k, share_over_limit  # noqa: E402
+from .evaluate import (  # noqa: E402
+    best_checkpoint, better_than_base, clean_negative, evaluate, known_positives, recall_any_at_k, share_over_limit,
+)
 
 LOG = logging.getLogger("model_training")
 STATE = config.WORK_DIR / "model_state.json"   # saugoma ml-data šakoje kartu su duomenimis
@@ -59,17 +61,31 @@ def train() -> Path:
     model.max_seq_length = config.MAX_SEQ_TOKENS  # ilgesni tekstai apkarpomi (NI-25 1)
     LOG.info("Būsenų, ilgesnių nei %d žetonų: %.1f %%", config.MAX_SEQ_TOKENS,
              100 * token_report(model)["share_over_limit"])
-    triplets = Dataset.from_dict({
-        "anchor": [r["anchor"]["text"] for r in rows],
-        "positive": [r["positive"]["text"] for r in rows],
-        "negative": [r["negative"]["text"] for r in rows],
-    })
-    sentences = Dataset.from_dict({  # NFR-13: sakinys ir panaši būsena iš tų pačių eilučių
+    # Neigiamas, kurio tekstas lygus teigiamam ar kitam tos pačios užklausos teisingam atsakymui, mokytų
+    # modelį nutolti nuo teisingo teksto. Tokios eilutės naudojamos be neigiamo – kaip (anchor, positive)
+    # poros; MNRL neigiamais vis tiek laiko kitus partijos pavyzdžius.
+    known = known_positives(rows)
+    clean = [r for r in rows if clean_negative(r, known)]
+    unclean = [r for r in rows if not clean_negative(r, known)]
+    train_sets = {}
+    if clean:
+        train_sets["triplets"] = Dataset.from_dict({
+            "anchor": [r["anchor"]["text"] for r in clean],
+            "positive": [r["positive"]["text"] for r in clean],
+            "negative": [r["negative"]["text"] for r in clean],
+        })
+    if unclean:
+        train_sets["pairs"] = Dataset.from_dict({
+            "anchor": [r["anchor"]["text"] for r in unclean],
+            "positive": [r["positive"]["text"] for r in unclean],
+        })
+    train_sets["sentences"] = Dataset.from_dict({  # NFR-13: sakinys ir panaši būsena iš tų pačių eilučių
         "anchor": [r["sentence"] for r in rows],
         "positive": [r["positive"]["text"] for r in rows],
     })
-    LOG.info("Treniravimas: %d tripletų + %d sakinių porų, %d epochos, partija %d, mokymosi greitis %g",
-             len(rows), len(rows), config.TRAIN_EPOCHS, config.TRAIN_BATCH_SIZE, config.TRAIN_LEARNING_RATE)
+    LOG.info("Treniravimas: %d tripletų, %d porų be neigiamo (neigiamas – teisingas atsakymas), "
+             "%d sakinių porų, %d epochos, partija %d, mokymosi greitis %g", len(clean), len(unclean),
+             len(rows), config.TRAIN_EPOCHS, config.TRAIN_BATCH_SIZE, config.TRAIN_LEARNING_RATE)
     loss = losses.MultipleNegativesRankingLoss(model)
     output = config.MODEL_DIR / "current"
     shutil.rmtree(config.MODEL_DIR / "checkpoints", ignore_errors=True)  # tik šio paleidimo epochos
@@ -80,8 +96,7 @@ def train() -> Path:
         save_strategy="epoch", logging_steps=10, report_to="none",
     )
     trainer = SentenceTransformerTrainer(
-        model=model, args=args, train_dataset={"triplets": triplets, "sentences": sentences},
-        loss={"triplets": loss, "sentences": loss},
+        model=model, args=args, train_dataset=train_sets, loss={name: loss for name in train_sets},
     )
     trainer.train()
     best = select_best(model)
@@ -102,18 +117,21 @@ def token_report(model) -> dict:
 
 
 def select_best(final_model) -> str:
-    """Kiekvienos epochos modelis įvertinamas validacijos aibėje pagal recall@10 (NI-25 1)."""
+    """Kiekvienos epochos modelis įvertinamas validacijos aibėje pagal recall@10 (NI-25 1); pataikymas –
+    bet kuris mokymo ar validacijos duomenyse žinomas teisingas atsakymas tai pačiai užklausai."""
     from sentence_transformers import SentenceTransformer
 
-    validation, texts = load_data()["validation"], corpus()
+    data, texts = load_data(), corpus()
+    validation = data["validation"]
+    known = known_positives(data["train"], validation)
     queries = [r["anchor"]["text"] for r in validation]
-    targets = [r["positive"]["text"] for r in validation]
+    targets = [known[q] for q in queries]
     scores = {}
     for path in sorted((config.MODEL_DIR / "checkpoints").glob("checkpoint-*"),
                        key=lambda p: int(p.name.split("-")[-1])):
-        scores[str(path)] = recall_at_k(encoder(SentenceTransformer(str(path))), queries, targets,
-                                        texts, config.RECALL_K)
-    scores["final"] = recall_at_k(encoder(final_model), queries, targets, texts, config.RECALL_K)
+        scores[str(path)] = recall_any_at_k(encoder(SentenceTransformer(str(path))), queries, targets,
+                                            texts, config.RECALL_K)
+    scores["final"] = recall_any_at_k(encoder(final_model), queries, targets, texts, config.RECALL_K)
     best = best_checkpoint(scores)
     for path, score in scores.items():
         LOG.info("Validacijos recall@%d: %.3f – %s", config.RECALL_K, score, path)
@@ -136,10 +154,12 @@ def run_evaluation() -> dict:
         "tuned": evaluate(encoder(tuned_model), data, texts, config.RECALL_K),
     }
     metrics["better_than_base"] = better_than_base(metrics["base"], metrics["tuned"], config.RECALL_K)
+    k = config.RECALL_K
     for name in ("base", "tuned"):
         m = metrics[name]
-        LOG.info("%s: recall@%d kombinacijos %.3f, rankinės poros %.3f, slenkstis %.3f (F1 %.3f)", name,
-                 config.RECALL_K, m[f"recall@{config.RECALL_K}_combos"], m[f"recall@{config.RECALL_K}_manual"],
+        LOG.info("%s: recall@%d kombinacijos %.3f (bet kuris teisingas %.3f), rankinės poros %.3f (%s), "
+                 "slenkstis %.3f (F1 %.3f)", name, k, m[f"recall@{k}_combos"], m[f"recall@{k}_combos_any"],
+                 m[f"recall@{k}_manual"], m[f"recall@{k}_manual_any"],
                  m["threshold"]["threshold"], m["threshold"]["f1"])
     LOG.info("Suderintas geresnis už bazinį: %s", metrics["better_than_base"])
     write_json(config.MODEL_DIR / "current" / "metrics.json", metrics)
