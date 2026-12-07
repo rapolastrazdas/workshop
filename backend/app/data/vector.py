@@ -76,7 +76,7 @@ class CardPoints:
         return result
 
     def scroll_matching(self, field: str, values: list[str], fields: list[str],
-                        chunk: int = 128) -> Iterator[dict]:
+                        chunk: int = 128, with_vector: bool = False) -> Iterator[dict]:
         """Visi taškai, kurių raktažodžio laukas sutampa su bent viena reikšme."""
         with connect(self.base_url) as client:
             for start in range(0, len(values), chunk):
@@ -85,7 +85,7 @@ class CardPoints:
                 while True:
                     body = {
                         "filter": {"must": [{"key": field, "match": {"any": requested}}]},
-                        "limit": PAGE_SIZE, "with_payload": fields, "with_vector": False,
+                        "limit": PAGE_SIZE, "with_payload": fields, "with_vector": with_vector,
                     }
                     if offset is not None:
                         body["offset"] = offset
