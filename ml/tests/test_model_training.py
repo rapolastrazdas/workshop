@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from model_training.evaluate import (
-    best_checkpoint, better_than_base, choose_threshold, evaluate, recall_at_k, share_over_limit,
-    threshold_pairs,
+    best_checkpoint, better_than_base, choose_threshold, clean_negative, evaluate, known_positives, recall_any_at_k,
+    recall_at_k, share_over_limit, threshold_pairs,
 )
 from training_data import config
 
@@ -56,7 +56,49 @@ def test_evaluate_reports_combos_manual_by_kind_and_threshold():
     assert result["recall@1_combos"] == 1.0
     assert result["recall@1_manual"] == 1.0
     assert result["recall@1_by_kind"] == {"dies_or_leaves": 1.0, "life": 1.0}
+    assert result["recall@1_combos_any"] == 1.0 and result["recall@1_manual_any"] == 1.0
     assert result["threshold"]["f1"] == 1.0
+
+
+# Ta pati užklausa, du teisingi atsakymai skirtingose eilutėse; antroje eilutėje neigiamas – pirmos teisingas.
+SAME_QUERY = [TRIPLET, {**TRIPLET, "positive": {"text": "Creates: Draw a card"},
+                        "negative": {"text": "Creates: Sacrifice a creature"}}]
+
+
+@pytest.mark.ta("TA-213")
+@pytest.mark.req("NI-25.2", "NFR-29")
+def test_recall_any_counts_any_known_correct_answer():
+    encode = encoder(VECTORS)
+    query = ["Requires: Whenever a creature dies"]
+    corpus = ["Creates: Draw a card", "Creates: Gain 1 life"]
+    assert recall_at_k(encode, query, ["Creates: Gain 1 life"], corpus, k=1) == 0.0
+    assert recall_any_at_k(encode, query, [{"Creates: Gain 1 life", "Creates: Sacrifice a creature"}],
+                           corpus, k=1) == 1.0
+    assert recall_any_at_k(encode, [], [], corpus, k=1) is None
+    known = known_positives(SAME_QUERY, [MANUAL])
+    assert known["Requires: Whenever a creature dies"] == {"Creates: Sacrifice a creature", "Creates: Draw a card"}
+    assert known["Requires: Whenever you gain life"] == {"Creates: Gain 1 life"}
+
+
+@pytest.mark.ta("TA-210")
+@pytest.mark.req("NI-25.1")
+def test_negative_equal_to_a_correct_answer_is_not_clean():
+    known = known_positives(SAME_QUERY)
+    assert clean_negative(TRIPLET, known_positives([TRIPLET]))
+    assert not clean_negative(SAME_QUERY[0], known)        # neigiamas – kitos eilutės teisingas atsakymas
+    same_text = {**TRIPLET, "negative": {"text": TRIPLET["positive"]["text"]}}
+    assert not clean_negative(same_text, known_positives([same_text]))   # pažodžiui lygus teigiamam
+
+
+@pytest.mark.ta("TA-215")
+@pytest.mark.req("NI-25.3", "NFR-30")
+def test_threshold_never_uses_a_correct_answer_as_negative():
+    positives, negatives = threshold_pairs(SAME_QUERY, CREATES, seed=24)
+    assert len(positives) == 2 and negatives == []        # abu sunkūs neigiami – teisingi atsakymai
+    known = known_positives(SAME_QUERY)
+    validation = [TRIPLET, {**TRIPLET, "negative": {"text": "Creates: Gain 1 life"}}]
+    _, negatives = threshold_pairs(validation, CREATES, seed=24, known=known)
+    assert negatives and all(pair[1] not in known[pair[0]] for pair in negatives)
 
 
 @pytest.mark.ta("TA-213")

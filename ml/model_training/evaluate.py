@@ -6,21 +6,53 @@ tripletams ir rankiniu būdu pažymėtoms poroms.
 """
 
 import random
+from collections import defaultdict
 
 import numpy as np
 
 
-def recall_at_k(encode, queries: list[str], relevant: list[str], corpus: list[str], k: int) -> float | None:
+def known_positives(*row_sets: list[dict]) -> dict[str, set[str]]:
+    """Visi žinomi teisingi atsakymai (kuriamų būsenų tekstai) kiekvienam reikalaujamos būsenos tekstui.
+
+    Daug kortų turi pažodžiui vienodas būsenas („When this card enters“), todėl vienai užklausai
+    duomenyse būna keli teisingi atsakymai. Eilutės – tripletai (anchor/positive) arba rankinės
+    poros (requires/creates)."""
+    known: dict[str, set[str]] = defaultdict(set)
+    for rows in row_sets:
+        for row in rows:
+            if "anchor" in row:
+                known[row["anchor"]["text"]].add(row["positive"]["text"])
+            else:
+                known[row["requires"]["text"]].add(row["creates"]["text"])
+    return known
+
+
+def clean_negative(row: dict, known: dict[str, set[str]]) -> bool:
+    """Ar tripleto neigiamas pavyzdys tikrai neigiamas: jo tekstas nesutampa su teisingu atsakymu ir
+    nėra žinomas teisingas atsakymas tai pačiai užklausai (`mine` kandidatus atmeta pagal kortą,
+    ne pagal tekstą, todėl neigiamas kartais pažodžiui lygus teigiamam)."""
+    negative = row["negative"]["text"]
+    return negative != row["positive"]["text"] and negative not in known.get(row["anchor"]["text"], ())
+
+
+def recall_any_at_k(encode, queries: list[str], relevant: list[set[str]], corpus: list[str],
+                    k: int) -> float | None:
+    """Dalis užklausų, kurių bent vienas teisingas atsakymas patenka tarp k artimiausių."""
     if not queries:
         return None
-    texts = sorted(set(corpus) | set(relevant))
+    texts = sorted(set(corpus).union(*relevant))
     position = {text: i for i, text in enumerate(texts)}
     corpus_vectors = np.asarray(encode(texts))
     query_vectors = np.asarray(encode(queries))
     scores = query_vectors @ corpus_vectors.T
     top = np.argsort(-scores, axis=1)[:, :k]
-    hits = [position[target] in row for target, row in zip(relevant, top, strict=True)]
+    hits = [any(position[target] in row for target in targets) for targets, row in zip(relevant, top, strict=True)]
     return float(np.mean(hits))
+
+
+def recall_at_k(encode, queries: list[str], relevant: list[str], corpus: list[str], k: int) -> float | None:
+    """Griežtas recall@k: kiekviena užklausa turi vieną teisingą atsakymą (tos pačios eilutės)."""
+    return recall_any_at_k(encode, queries, [{target} for target in relevant], corpus, k)
 
 
 def choose_threshold(encode, positive_pairs: list[tuple[str, str]],
@@ -47,18 +79,22 @@ def choose_threshold(encode, positive_pairs: list[tuple[str, str]],
     return {**best, "positive_pairs": len(pos), "negative_pairs": len(neg)}
 
 
-def threshold_pairs(validation: list[dict], corpus: list[str], seed: int):
+def threshold_pairs(validation: list[dict], corpus: list[str], seed: int,
+                    known: dict[str, set[str]] | None = None):
     """NFR-30: teigiami – LLM susietos būsenų poros; neigiami – patvirtinti sunkūs nepanašūs
-    ir tiek pat atsitiktinių kuriamų būsenų (ne tos pačios eilutės panaši būsena)."""
+    ir tiek pat atsitiktinių kuriamų būsenų. Neigiamu nelaikomas joks tai užklausai žinomas
+    teisingas atsakymas (`known`; numatytai – iš pačios validacijos aibės)."""
+    known = known if known is not None else known_positives(validation)
     rng = random.Random(seed)
     positives = [(r["anchor"]["text"], r["positive"]["text"]) for r in validation]
     hard = [(r["anchor"]["text"], r["negative"]["text"]) for r in validation
-            if r.get("negative_source") == "model"]
+            if r.get("negative_source") == "model" and clean_negative(r, known)]
     rows = list(validation)
     rng.shuffle(rows)
     randoms = []
     for row in rows[:len(hard)]:
-        options = [text for text in corpus if text != row["positive"]["text"]]
+        correct = known.get(row["anchor"]["text"], set()) | {row["positive"]["text"]}
+        options = [text for text in corpus if text not in correct]
         if options:
             randoms.append((row["anchor"]["text"], rng.choice(options)))
     return positives, hard + randoms
@@ -94,8 +130,13 @@ def recall_by_kind(encode, rows: list[dict], query, target, corpus: list[str], k
 
 
 def evaluate(encode, data: dict, corpus: list[str], k: int, seed: int = 24) -> dict:
-    test, manual, validation = data["test"], data["test_manual"], data["validation"]
-    positives, negatives = threshold_pairs(validation, corpus, seed)
+    """recall@k (griežtas ir „bet kuris teisingas“) testavimo aibėje ir slenkstis validacijos aibėje.
+
+    `_any` metrikose pataikymas – bet kuris duomenyse žinomas teisingas atsakymas tai pačiai
+    užklausai (iš visų aibių; tai tik vertinimas, mokymui šios žymės nenaudojamos)."""
+    train, test, manual, validation = data.get("train", []), data["test"], data["test_manual"], data["validation"]
+    positives, negatives = threshold_pairs(validation, corpus, seed, known_positives(train, validation))
+    known = known_positives(train, validation, test, manual)
     return {
         f"recall@{k}_by_kind": recall_by_kind(
             encode, test + [{"kind": r["kind"], "anchor": r["requires"], "positive": r["creates"]} for r in manual],
@@ -104,5 +145,9 @@ def evaluate(encode, data: dict, corpus: list[str], k: int, seed: int = 24) -> d
                                           [r["positive"]["text"] for r in test], corpus, k),
         f"recall@{k}_manual": recall_at_k(encode, [r["requires"]["text"] for r in manual],
                                           [r["creates"]["text"] for r in manual], corpus, k),
+        f"recall@{k}_combos_any": recall_any_at_k(encode, [r["anchor"]["text"] for r in test],
+                                                  [known[r["anchor"]["text"]] for r in test], corpus, k),
+        f"recall@{k}_manual_any": recall_any_at_k(encode, [r["requires"]["text"] for r in manual],
+                                                  [known[r["requires"]["text"]] for r in manual], corpus, k),
         "threshold": choose_threshold(encode, positives, negatives),
     }
