@@ -32,6 +32,7 @@ STEPS = {
     "report": (pipeline.report, "markdown ataskaita GitHub Actions santraukai ir eigos istorija"),
     "combo-notes": (pipeline.combo_notes, "kombinacijų aprašymai (Spellbook žingsniai) LLM užklausai"),
     "refresh-states": (pipeline.refresh_states, "perskaičiuoja kortų būsenas (tos pačios kortos ir poros)"),
+    "clean-negatives": (pipeline.clean_negatives, "pašalina tripletus, kurių neigiamas – teisingas atsakymas"),
     "relabel": (pipeline.relabel, "pirmąsias RELABEL_FIRST pažymėtų porų žymi iš naujo (kitos lieka)"),
     "reset-labels": (pipeline.reset_labels, "išvalo LLM žymėjimus, kad poros būtų žymimos iš naujo"),
 }

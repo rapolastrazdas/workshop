@@ -28,6 +28,7 @@ Visi paleidžiami iš `ml/` aplanko: `python -m training_data <žingsnis>`.
 | `review-apply` | pritaiko administratoriaus sprendimus, apskaičiuoja klaidų dalį | `review_decisions.json` |
 | `export` | rinkiniai JSONL formatu (NFR-13) | `data/processed/*.jsonl`, `summary.json` |
 | `extra` | papildoma mokymo porų imtis (`EXTRA_PAIRS`, numatytai 400) su kombinacijų ID | papildo `pairs.jsonl` |
+| `clean-negatives` | pašalina tripletus, kurių neigiamas – teisingas atsakymas | išvalo `triplets.jsonl` |
 | `relabel` | pirmąsias `RELABEL_FIRST` pažymėtų porų žymi iš naujo | išvalo jų ryšius ir tripletus |
 | `verify` | patikrina aibių taisykles, ≤ 10 porų kortai, rankines poras, JSONL schemą (NFR-13) ir ar yra administratoriaus peržiūra (NI-24 5 punktas) | – |
 | `status` | kiek porų, ryšių, tripletų, atmestų ir LLM sunaudojimas | – |
@@ -77,10 +78,26 @@ python -m model_training evaluate   # recall@10 bazinis ir suderintas, slenkstis
 python -m model_training package    # data/model/model.tar.gz ir versija VERSION
 ```
 
+Neigiami pavyzdžiai valomi prie šaltinio: `mine` neberodo kandidatų, kurių tekstas lygus teigiamam,
+yra kitas LLM susietas teisingas atsakymas tai pačiai užklausai ar kartojasi, o „confirm“ atsitiktinis
+neigiamas taip pat parenkamas be jų. Žingsnis `clean-negatives` (workflow – prieš `mine`) pašalina
+anksčiau sukurtus tokius tripletus, ir `confirm` juos patvirtina iš naujo. Mokymo aibėje (`export`)
+vienam reikalaujamos būsenos tekstui paliekama ne daugiau kaip `MAX_TRAIN_ROWS_PER_ANCHOR` (10) eilučių,
+pirmiausia su skirtingais teisingais atsakymais; validavimo ir testo aibės neribojamos.
+
 Treniruojama su tripletais ir pradedančiojo sakinio bei panašios būsenos poromis.
+Tripletas, kurio neigiamas tekstas lygus teigiamam arba yra kitas žinomas tos pačios
+užklausos teisingas atsakymas (`mine` kandidatus atmeta pagal kortą, o daug kortų turi
+pažodžiui vienodas būsenas), naudojamas be neigiamo – kaip pora (anchor, positive).
 `recall@10` skaičiuojamas testavimo aibėje atskirai kombinacijų tripletams ir
-rankinėms poroms, paieškos aibė – visų kombinacijų kortų kuriamos būsenos.
-Slenkstis parenkamas validacijos aibėje pagal didžiausią F1.
+rankinėms poroms, paieškos aibė – visų kombinacijų kortų kuriamos būsenos. Griežtas
+`recall@10_combos` / `_manual` pataikymu laiko tik tos pačios eilutės atsakymą,
+`recall@10_combos_any` / `_manual_any` – bet kurį duomenyse žinomą teisingą atsakymą tai
+pačiai užklausai (pvz., „When this card enters“ testavimo aibėje kartojasi 8 kartus su
+skirtingais atsakymais). Geriausia epocha renkama pagal `_any` validacijos aibėje,
+išleidimo sąlyga (NFR-29) nepakeista – griežtas recall.
+Slenkstis parenkamas validacijos aibėje pagal didžiausią F1; neigiamomis poromis
+nelaikomi žinomi teisingi atsakymai.
 
 ## Automatizavimas (GitHub Actions)
 

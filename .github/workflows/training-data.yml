@@ -222,6 +222,10 @@ jobs:
         working-directory: ml
         run: python -m training_data label
 
+      - name: Neigiamų pavyzdžių valymas (clean-negatives)
+        working-directory: ml
+        run: python -m training_data clean-negatives
+
       - name: Sunkūs nepanašūs kandidatai (mine, bazinis modelis)
         working-directory: ml
         run: python -m training_data mine
