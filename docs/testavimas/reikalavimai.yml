@@ -173,7 +173,17 @@ reikalavimai:
   pavadinimas: "Paveikslėliai rodomi pagal „Scryfall“ nuorodas ir sistemos serveryje nesaugomi."
 - id: NI-12
   pavadinimas: Kaladės eksportas į tekstą
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-12.1
+  pavadinimas: Kaladės nustatymuose yra mygtukas „Eksportuoti“
+- id: NI-12.2
+  pavadinimas: Eksporto eilutėse pateikiamas kiekis ir kortos pavadinimas redaktoriaus tvarka, žemės gale
+- id: NI-12.3
+  pavadinimas: Svarstomos kortos rodomos po tuščios eilutės ir antraštės „Svarstomos“, jei jų yra
+- id: NI-12.4
+  pavadinimas: Sąrašas nukopijuojamas mygtuku „Kopijuoti“
+- id: NI-12.5
+  pavadinimas: Importavus eksportuotą sąrašą išlieka ta pati kaladės sudėtis
 - id: NI-13
   pavadinimas: Kortų paieška pagal pavadinimą ir „Scryfall“ sintaksę
   busena: įgyvendinta

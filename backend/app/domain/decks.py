@@ -14,7 +14,10 @@ from ..data.database import Db
 from ..data.models import Deck, DeckCard, User
 from .auth import EXPIRED_SESSION, CurrentSession
 from .card_catalog import MANA_COLORS, CardCatalog, CardCatalogUnavailable, get_card_catalog
-from .card_list import ImportResult, UnrecognizedLine, parse_card_list
+from .card_list import (
+    MAX_IMPORT_LENGTH, MAX_IMPORT_LINES, MAX_LINE_QUANTITY,
+    ImportResult, UnrecognizedLine, parse_card_list,
+)
 
 router = APIRouter()
 MAIN_CARD_LIMIT = int(os.getenv("MAIN_CARD_LIMIT", "500"))
@@ -120,9 +123,9 @@ def deck_summaries(decks: list[Deck], main_cards: list[DeckCard], colors_by_card
 
 
 def import_cards(db: Session, deck_id: int, card_list: str, catalog: CardCatalog) -> ImportResult:
-    if len(card_list.splitlines()) > 1000:
+    if len(card_list.splitlines()) > MAX_IMPORT_LINES:
         raise HTTPException(422, {"errors": {"card_list": TOO_MANY_LINES}})
-    if len(card_list) > 200_000:
+    if len(card_list) > MAX_IMPORT_LENGTH:
         raise HTTPException(422, {"errors": {"card_list": "Kortų sąrašas per ilgas."}})
     lines, unrecognized = parse_card_list(card_list)
     try:
@@ -236,6 +239,44 @@ def deck(deck_id: str, session: CurrentSession, db: Db, catalog: Catalog):
     return deck_detail(owned, db, catalog)
 
 
+@router.get("/api/decks/{deck_id}/export")
+def export_deck(deck_id: str, session: CurrentSession, db: Db, catalog: Catalog) -> dict[str, str]:
+    detail = deck(deck_id, session, db, catalog)
+    return {"text": export_deck_text(detail)}
+
+
+def export_deck_text(detail: DeckDetailOut) -> str:
+    main = [card for group in detail.main_groups for card in group.cards]
+    maybeboard = [card for card in detail.cards if card.list_name == "maybeboard"]
+    cards = main + maybeboard
+    if any(not card.name for card in cards):
+        raise HTTPException(503, "Nepavyko gauti kortų duomenų. Bandykite dar kartą.")
+
+    section_lines = (2 if main else 1) if maybeboard else 0
+    line_count = section_lines + sum((card.quantity + MAX_LINE_QUANTITY - 1) // MAX_LINE_QUANTITY for card in cards)
+    if line_count > MAX_IMPORT_LINES:
+        raise HTTPException(422, TOO_MANY_LINES)
+
+    def lines(section: list[DeckCardOut]) -> list[str]:
+        result = []
+        for card in section:
+            full, remainder = divmod(card.quantity, MAX_LINE_QUANTITY)
+            result.extend([f"{MAX_LINE_QUANTITY} {card.name}"] * full)
+            if remainder:
+                result.append(f"{remainder} {card.name}")
+        return result
+
+    output = lines(main)
+    if maybeboard:
+        if output:
+            output.append("")
+        output.extend(["Svarstomos", *lines(maybeboard)])
+    text = "\n".join(output)
+    if len(text) > MAX_IMPORT_LENGTH:
+        raise HTTPException(422, "Kortų sąrašas per ilgas.")
+    return text
+
+
 def deck_detail(owned: Deck, db: Session, catalog: CardCatalog):
     cards = list(db.scalars(select(DeckCard).where(DeckCard.deck_id == owned.id)
                             .order_by(DeckCard.list_name, DeckCard.oracle_id)))
@@ -269,11 +310,12 @@ def deck_detail(owned: Deck, db: Session, catalog: CardCatalog):
             mana_value=mana_value if type(mana_value) in (int, float) and math.isfinite(mana_value) and mana_value >= 0 else None,
             is_land="Land" in front_types,
         ))
-    labels = ["0", "1", "2", "3", "4", "5", "6+", "Žemės", "Nežinoma manos vertė"]
+    details.sort(key=lambda card: ((card.name or "").casefold(), card.oracle_id))
+    labels = ["0", "1", "2", "3", "4", "5", "6+", "Nežinoma manos vertė", "Žemės"]
     groups = [DeckGroupOut(label=label, count=0, cards=[]) for label in labels]
     for card in details:
         if card.list_name == "main":
-            index = 7 if card.is_land else 8 if card.mana_value is None else min(6, int(card.mana_value))
+            index = 8 if card.is_land else 7 if card.mana_value is None else min(6, int(card.mana_value))
             groups[index].cards.append(card)
             groups[index].count += card.quantity
     return DeckDetailOut(**summary.model_dump(), cards=details, main_groups=[group for group in groups if group.cards])
