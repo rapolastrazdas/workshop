@@ -4,6 +4,9 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 PRINTING_SUFFIX = re.compile(r"\s+\([A-Za-z0-9]{2,8}\)(?:\s+[0-9][A-Za-z0-9★†/.\-]*)?$")
+MAX_IMPORT_LINES = 1000
+MAX_IMPORT_LENGTH = 200_000
+MAX_LINE_QUANTITY = 500
 
 
 def normalize_card_name(name: str) -> str:
@@ -55,7 +58,7 @@ def parse_card_list(card_list: str) -> tuple[list[ImportLine], list[Unrecognized
         if match:
             amount, name = match.groups()
             amount = amount.lstrip("0")
-            if not amount or len(amount) > 3 or int(amount) > 500:
+            if not amount or len(amount) > 3 or int(amount) > MAX_LINE_QUANTITY:
                 unrecognized.append(UnrecognizedLine(text=line, list_name=list_name))
                 continue
             quantity = int(amount)
