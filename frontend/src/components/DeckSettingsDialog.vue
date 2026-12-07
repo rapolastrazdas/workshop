@@ -110,10 +110,14 @@ async function save() {
         <button class="button button-primary" type="submit" :disabled="busy">{{ busy ? 'Saugoma…' : 'Išsaugoti' }}</button>
       </div>
     </form>
-    <div class="dialog-actions deck-export-actions">
+    <div class="deck-settings-section">
+      <div>
+        <h3>Kaladės eksportas</h3>
+        <p class="field-help">Kortų sąrašas tekstu, kurį galima perkelti į kitą įrankį.</p>
+      </div>
       <button ref="exportButton" class="button" type="button" :disabled="busy" @click="openDialog('export')">Eksportuoti</button>
     </div>
-    <div class="deck-deletion-section">
+    <div class="deck-settings-section">
       <div>
         <h3>Kaladės ištrynimas</h3>
         <p class="field-help">Ištrintos kaladės atkurti negalima.</p>
@@ -126,5 +130,5 @@ async function save() {
 </template>
 
 <style scoped>
-.deck-export-actions { margin-top: 16px; }
+.deck-settings-section .button { min-width: 144px; }
 </style>
