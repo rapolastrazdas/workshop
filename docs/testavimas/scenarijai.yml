@@ -1878,7 +1878,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-111
   ts: TS-17
   ivestis: Kaladė su 2 nesavarankiškomis kortomis ir kandidatų fiktūra
@@ -2191,7 +2191,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-137
   ts: TS-21
   ivestis: Korta, patenkinanti savo reikalaujamą būseną
@@ -2203,7 +2203,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-138
   ts: TS-21
   ivestis: Manos gamybos būsena patenkina vien manos reikalavimą
@@ -2214,7 +2214,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-139
   ts: TS-21
   ivestis: Kaladė su svarstomomis kortomis
@@ -2226,7 +2226,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-140
   ts: TS-21
   ivestis: Ta pati kaladė, kortų tvarka sumaišyta, skaičiuojama 2 kartus
@@ -2237,7 +2237,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-141
   ts: TS-21
   ivestis: Kortai reikia 2 būsenų, kaladėje patenkinama tik viena
@@ -2248,7 +2248,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-142
   ts: TS-21
   ivestis: „Mulch“
@@ -2259,7 +2259,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-143
   ts: TS-21
   ivestis: Du `GET /synergy` iš eilės; po to kortos pridėjimas ir `GET`
@@ -2270,7 +2270,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-144
   ts: TS-21
   ivestis: Grafo sudarymas

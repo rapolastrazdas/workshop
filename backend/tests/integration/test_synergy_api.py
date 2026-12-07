@@ -7,6 +7,16 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
     @pytest.mark.req("FR-xx", ...)   # tik iš atvejo reikalavimų
 """
 
+import pytest
+
+from app.data import vector
+from app.data.models import Deck, DeckCard
+from app.domain.card_catalog import get_card_catalog
+from app.domain.synergy_graph import GRAPHS
+from app.main import app
+from qdrant_fake import FakeQdrant
+from test_decks import COLORLESS, MULTI, RED, WHITE, Catalog, register
+
 
 # TA-093 · TS-13 · I + E · neįgyvendinta
 # Įvestis: Kaladė su žinomu sinergijų grafu
@@ -15,27 +25,154 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # @pytest.mark.ta("TA-093")
 # @pytest.mark.req("FR-12", "FR-29", "NFR-25")
 
-# TA-110 · TS-16 · I · neįgyvendinta
-# Įvestis: Atidaroma svarstoma arba paieškos korta redaktoriuje
-# Laukiama: `/synergy/cards/{id}` grąžina ryšius; kaladė ir atmintyje laikomas grafas nepakinta
-# @pytest.mark.ta("TA-110")
-# @pytest.mark.req("FR-21", "FR-22", "NFR-41")
-
 # TA-127 · TS-19 · I · neįgyvendinta
 # Įvestis: Paieška atlikta
 # Laukiama: Atmintyje laikomas kaladės grafas nepakito
 # @pytest.mark.ta("TA-127")
 # @pytest.mark.req("NFR-41")
 
-# TA-143 · TS-21 · I · neįgyvendinta
-# Įvestis: Du `GET /synergy` iš eilės; po to kortos pridėjimas ir `GET`
-# Laukiama: Antras kartas grafo nesudaro iš naujo (skaitiklis); po pakeitimo – sudaro
-# @pytest.mark.ta("TA-143")
-# @pytest.mark.req("NFR-41")
-
-# TA-144 · TS-21 · I · neįgyvendinta
+# TA-144 · TS-21 · I · neįgyvendinta (vektoriai pagal kaladės kortų ID jau tikrinami
+#   test_synergy_counts_relations_and_reads_vectors_of_deck_cards_only; spalvų filtras – su FR-23)
 # Įvestis: Grafo sudarymas
 # Laukiama: Vektoriai gaunami iš „Qdrant“ pagal kaladės kortų ID; artimiausių kaimynų paieška
 #   filtruoja pagal spalvas
 # @pytest.mark.ta("TA-144")
 # @pytest.mark.req("NFR-06", "FR-23")
+
+
+
+# --- TS-21 ir TS-16 API testai be išorinių paslaugų: SQLite (fiktūra client) ir FakeQdrant ---
+
+# Plains (WHITE) įgalina Multicolor card (MULTI); Lightning Bolt (RED) – svarstoma, jį įgalina MULTI.
+X, Y, Z = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]
+
+
+def state_point(n: int, card: str, ability: int, kind: str, vector_: list[float], mana_only=False) -> dict:
+    return {"id": f"00000000-0000-0000-0001-{n:012d}", "vector": vector_, "payload": {
+        "card_id": card, "key": f":{ability}:{kind[0]}", "kind": kind, "text": f"{kind} {n}",
+        "ability_text": f"ability {n}", "mana_only": mana_only, "rule_self_satisfied": False,
+        "model_version": "m1"}}
+
+
+@pytest.fixture
+def synergy_data(client, monkeypatch):
+    http, factory = client
+    owner, headers = register(http, "synergy@example.com")
+    _, other_headers = register(http, "stranger@example.com")
+    with factory() as db:
+        deck, empty = Deck(user_id=owner, name="Synergy"), Deck(user_id=owner, name="Empty")
+        db.add_all([deck, empty])
+        db.flush()
+        db.add_all([
+            DeckCard(deck_id=deck.id, oracle_id=WHITE, list_name="main", quantity=1),
+            DeckCard(deck_id=deck.id, oracle_id=MULTI, list_name="main", quantity=2),
+            DeckCard(deck_id=deck.id, oracle_id=RED, list_name="maybeboard", quantity=1),
+            DeckCard(deck_id=empty.id, oracle_id=RED, list_name="maybeboard", quantity=3),
+        ])
+        db.commit()
+        ids = deck.id, empty.id
+    qdrant = FakeQdrant()
+    qdrant.add("card_states__a", {"model_version": "m1", "threshold": 0.8}, [
+        state_point(1, WHITE, 1, "creates", X),
+        state_point(2, MULTI, 1, "requires", X),
+        state_point(3, MULTI, 1, "creates", Y),
+        state_point(4, RED, 1, "requires", Y),
+        state_point(5, RED, 1, "creates", Z),
+        state_point(6, COLORLESS, 1, "creates", Z),
+    ])
+    qdrant.aliases["card_states"] = "card_states__a"
+    monkeypatch.setattr(vector, "connect", lambda *args, **kwargs: qdrant.client())
+    monkeypatch.delenv("SYNERGY_THRESHOLD", raising=False)
+    app.dependency_overrides[get_card_catalog] = lambda: Catalog()
+    GRAPHS.clear()
+    yield http, headers, other_headers, ids, qdrant
+    GRAPHS.clear()
+
+
+def cards_by_id(response) -> dict[str, dict]:
+    return {card["oracle_id"]: card for card in response.json()["cards"]}
+
+
+@pytest.mark.ta("TA-143")
+@pytest.mark.req("NFR-41")
+def test_graph_is_kept_in_memory_until_the_deck_changes(synergy_data):
+    http, headers, _, (deck_id, _), _ = synergy_data
+    url = f"/api/decks/{deck_id}/synergy"
+    first = http.get(url, headers=headers)
+    assert first.status_code == 200
+    assert http.get(url, headers=headers).json() == first.json()
+    assert GRAPHS.builds == 1
+    moved = http.patch(f"/api/decks/{deck_id}/cards/{RED}", headers=headers,
+                       json={"list_name": "maybeboard", "action": "move"})
+    assert moved.status_code == 200
+    after = http.get(url, headers=headers)
+    assert GRAPHS.builds == 2
+    assert cards_by_id(after)[RED]["enabled_by_count"] == 1
+
+
+@pytest.mark.req("FR-22", "FR-29", "NFR-06")
+def test_synergy_counts_relations_and_reads_vectors_of_deck_cards_only(synergy_data):
+    http, headers, _, (deck_id, _), qdrant = synergy_data
+    response = http.get(f"/api/decks/{deck_id}/synergy", headers=headers)
+    body = response.json()
+    assert body["analyzable"] and body["model_version"] == "m1" and body["threshold"] == 0.8
+    cards = cards_by_id(response)
+    assert set(cards) == {WHITE, MULTI}                       # svarstoma korta grafe nedalyvauja
+    assert (cards[WHITE]["enables_count"], cards[WHITE]["enabled_by_count"]) == (1, 0)
+    assert (cards[MULTI]["enables_count"], cards[MULTI]["enabled_by_count"]) == (0, 1)
+    assert cards[MULTI]["enabled_by"] == [{"oracle_id": WHITE, "mana": False}]
+    detail = http.get(f"/api/decks/{deck_id}/synergy/cards/{MULTI}", headers=headers).json()
+    assert detail["enabled_by"][0]["pairs"][0]["source_ability"] == "ability 1"
+    assert detail["enabled_by"][0]["pairs"][0]["target_ability"] == "ability 2"
+    scroll = qdrant.scrolls[-1]
+    assert scroll["with_vector"] is True
+    assert scroll["filter"]["must"] == [{"key": "card_id", "match": {"any": sorted([WHITE, MULTI])}}]
+
+
+@pytest.mark.req("FR-22", "MSG-29", "NFR-08")
+def test_empty_deck_cannot_be_analyzed_and_other_users_deck_is_hidden(synergy_data):
+    http, headers, other_headers, (deck_id, empty_id), _ = synergy_data
+    empty = http.get(f"/api/decks/{empty_id}/synergy", headers=headers)
+    assert empty.status_code == 200
+    assert empty.json() == {"analyzable": False, "message": "Kaladės analizei reikia bent vienos pagrindinės kortos.",
+                            "cards": []}
+    assert http.get(f"/api/decks/{deck_id}/synergy", headers=other_headers).status_code == 404
+    assert http.get(f"/api/decks/{deck_id}/synergy").status_code == 401
+
+
+@pytest.mark.req("NFR-56")
+def test_threshold_can_be_changed_in_configuration(synergy_data, monkeypatch):
+    http, headers, _, (deck_id, _), _ = synergy_data
+    monkeypatch.setenv("SYNERGY_THRESHOLD", "1.01")
+    body = http.get(f"/api/decks/{deck_id}/synergy", headers=headers).json()
+    assert body["threshold"] == 1.01
+    assert all(card["enables_count"] == 0 for card in body["cards"])
+
+
+@pytest.mark.ta("TA-110")
+@pytest.mark.req("FR-21", "FR-22", "NFR-41")
+def test_card_relations_for_a_maybeboard_card_leave_the_deck_graph_unchanged(synergy_data):
+    http, headers, _, (deck_id, _), _ = synergy_data
+    http.get(f"/api/decks/{deck_id}/synergy", headers=headers)
+    cached = GRAPHS.peek(deck_id)
+    response = http.get(f"/api/decks/{deck_id}/synergy/cards/{RED}", headers=headers)
+    assert response.status_code == 200
+    card = response.json()
+    assert card["oracle_id"] == RED and card["enabled_by_count"] == 1
+    assert card["enabled_by"][0]["oracle_id"] == MULTI
+    assert GRAPHS.peek(deck_id) is cached and GRAPHS.builds == 1
+    assert RED not in cached.cards
+    deck = http.get(f"/api/decks/{deck_id}", headers=headers).json()
+    assert {(c["oracle_id"], c["list_name"]) for c in deck["cards"]} == {
+        (WHITE, "main"), (MULTI, "main"), (RED, "maybeboard")}
+    missing = "00000000-0000-0000-0000-00000000ffff"
+    assert http.get(f"/api/decks/{deck_id}/synergy/cards/{missing}", headers=headers).status_code == 404
+
+
+@pytest.mark.req("NFR-33")
+def test_missing_state_collection_returns_service_unavailable(synergy_data):
+    http, headers, _, (deck_id, _), qdrant = synergy_data
+    qdrant.collections.clear()
+    qdrant.aliases.clear()
+    response = http.get(f"/api/decks/{deck_id}/synergy", headers=headers)
+    assert response.status_code == 503

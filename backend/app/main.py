@@ -2,13 +2,14 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from .data.database import Db
-from .domain import accounts, decks
+from .domain import accounts, decks, synergy
 from .domain.syntax_search import router as search_router
 
 app = FastAPI(title="Urza's Workshop", version="0.1.0")
 app.include_router(search_router)
 app.include_router(accounts.router)
 app.include_router(decks.router)
+app.include_router(synergy.router)
 
 
 @app.middleware("http")
