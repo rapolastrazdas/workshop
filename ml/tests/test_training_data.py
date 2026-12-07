@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from training_data import config, llm, pipeline, sources, splits
-from training_data.jsonl import read_jsonl, write_json, write_jsonl
+from training_data.jsonl import read_json, read_jsonl, write_json, write_jsonl
 
 
 def uid(number: int) -> str:
@@ -268,6 +268,70 @@ def test_pipeline_from_pairs_to_jsonl(work):
     assert exported["sentence"] == "I want my creatures to die." and exported["reviewed"] == "fixed"
     assert {"anchor", "positive", "negative", "kind", "sentence"} <= exported.keys()
     assert summary["rejected_by_llm"] == 1
+
+
+def _state_id(cards: dict, number: int, text: str) -> str:
+    return next(st["id"] for st in cards[uid(number)]["states"] if st["text"] == text)
+
+
+def _links_row(cards: dict) -> dict:
+    return {"id": "p1", "pair": [uid(1), uid(2)], "split": "train", "links": [{
+        "requires": _state_id(cards, 2, "Requires: Whenever another creature dies"),
+        "creates": _state_id(cards, 1, "Creates: you sacrifice a creature"),
+        "kind": "dies_or_leaves", "sentence": "I need creatures to die."}]}
+
+
+@pytest.mark.ta("TA-201")
+@pytest.mark.req("NI-24.4")
+def test_mine_never_offers_a_correct_answer_or_the_same_text_as_a_negative(work):
+    cards = records()
+    twin = card(6, "Sacrifice a creature: Add {C}.", "Artifact", power=None, toughness=None)  # „you sacrifice a creature“
+    copy = card(7, "Sacrifice a creature: Add {B}.", "Artifact", power=None, toughness=None)
+    other = card(8, "{T}: Each player sacrifices a creature.", "Artifact", power=None, toughness=None)
+    cards |= {c["id"]: c for c in map(sources.card_record, (twin, copy, other))}
+    setup_work(cards)
+    write_json(pipeline.ASSIGNMENT, read_json(pipeline.ASSIGNMENT) | {uid(6): "train", uid(7): "train", uid(8): "train"})
+    write_jsonl(pipeline.LINKS, [_links_row(cards)])
+    pipeline.mine_candidates(fake_encoder)
+    (row,) = read_jsonl(pipeline.CANDIDATES)
+    texts = [c["text"] for c in row["candidates"]]
+    assert "Creates: you sacrifice a creature" not in texts        # pažodžiui lygus teigiamam (kortos 6, 7)
+    assert len(texts) == len(set(texts)) and texts                  # be pasikartojančių tekstų
+
+
+@pytest.mark.ta("TA-201")
+@pytest.mark.req("NI-24.4")
+def test_clean_negatives_removes_triplets_whose_negative_is_a_correct_answer(work):
+    cards = records()
+    setup_work(cards)
+    links = _links_row(cards)
+    links["links"].append({**links["links"][0], "creates": _state_id(cards, 1, "Creates: Add {C}{C}")})
+    write_jsonl(pipeline.LINKS, [links])
+    anchor = {"card_id": uid(2), "state_id": "a", "text": "Requires: Whenever another creature dies"}
+    positive = {"card_id": uid(1), "state_id": "b", "text": "Creates: you sacrifice a creature"}
+    row = {"split": "train", "pair_id": "p1", "anchor": anchor, "positive": positive, "kind": "x", "sentence": "s"}
+    write_jsonl(pipeline.TRIPLETS, [
+        {**row, "id": "same", "negative": {**positive, "card_id": uid(3)}},            # lygus teigiamam
+        {**row, "id": "known", "negative": {"card_id": uid(3), "text": "Creates: Add {C}{C}"}},  # kitas teisingas
+        {**row, "id": "ok", "negative": {"card_id": uid(3), "text": "Creates: Draw a card"}},
+    ])
+    assert pipeline.clean_negatives() == {"removed": {"train": 2}, "kept": 1}
+    assert [r["id"] for r in read_jsonl(pipeline.TRIPLETS)] == ["ok"]
+    assert pipeline.clean_negatives() == {"removed": {}, "kept": 1}
+
+
+@pytest.mark.ta("TA-202")
+@pytest.mark.req("NI-24.5")
+def test_train_rows_are_capped_per_anchor_text_keeping_different_answers():
+    def row(n, anchor, positive):
+        return {"id": f"{n:03}", "anchor": {"text": anchor}, "positive": {"text": positive}}
+    rows = [row(n, "Requires: {T}", f"Creates: untap {n % 3}") for n in range(15)] + [row(99, "Requires: rare", "x")]
+    kept, info = pipeline.cap_per_anchor(rows, 10)
+    assert len(kept) == 11 and kept[-1]["id"] == "099"                       # kiti užklausų tekstai lieka
+    assert {r["positive"]["text"] for r in kept[:-1]} == {f"Creates: untap {i}" for i in range(3)}
+    assert [r["id"] for r in kept] == sorted(r["id"] for r in kept)          # tvarka nesikeičia
+    assert info == {"limit": 10, "dropped": 5, "anchors_over_limit": 1, "largest": [["Requires: {T}", 15]]}
+    assert pipeline.cap_per_anchor(rows, 100)[1]["dropped"] == 0
 
 
 @pytest.mark.ta("TA-200")
@@ -614,6 +678,33 @@ def test_refresh_states_refuses_when_a_card_is_missing(work, monkeypatch, tmp_pa
     monkeypatch.setattr(sources, "download_scryfall_cards", lambda: dump)
     with pytest.raises(SystemExit, match="nerasta 4"):
         pipeline.refresh_states()
+
+
+@pytest.mark.ta("TA-203")
+@pytest.mark.req("NI-24.6")
+def test_relabel_clears_only_the_first_labelled_pairs_and_they_go_first(work):
+    setup_work(records())
+    write_jsonl(pipeline.LINKS, [{"id": "p1", "pair": [uid(1), uid(2)], "split": "train", "links": [{"x": 1}]},
+                                 {"id": "p2", "pair": [uid(4), uid(5)], "split": "test", "links": []}])
+    write_jsonl(pipeline.CANDIDATES, [{"id": "c1", "pair_id": "p1"}, {"id": "c2", "pair_id": "p2"}])
+    write_jsonl(pipeline.TRIPLETS, [{"id": "c1", "pair_id": "p1"}, {"id": "c2", "pair_id": "p2"}])
+    write_jsonl(pipeline.REJECTED, [{"id": "p1", "stage": "label"}, {"id": "c3", "pair_id": "p1", "stage": "confirm"},
+                                    {"id": "c4", "pair_id": "p2", "stage": "confirm"}])
+    assert pipeline.relabel(1) == {"pairs": 1, "pairs_with_links": 1,
+                                   "removed": {"links": 1, "candidates": 1, "triplets": 1, "rejected": 2}}
+    assert [r["id"] for r in read_jsonl(pipeline.LINKS)] == ["p2"]
+    assert [r["id"] for r in read_jsonl(pipeline.TRIPLETS)] == ["c2"]
+    assert [r["id"] for r in read_jsonl(pipeline.REJECTED)] == ["c4"]
+    sent = []
+
+    def transport(provider, body):
+        sent.append(body["messages"][1]["content"])
+        return {"choices": [{"message": {"content": '{"pairs": [{"n": 1, "links": []}]}'}}], "usage": {"total_tokens": 9}}
+
+    pipeline.label(llm.ProviderPool(config.LLM_PROVIDERS, transport=transport, sleep=lambda s: None))
+    rows = list(read_jsonl(pipeline.LINKS))
+    assert [r["id"] for r in rows] == ["p2", "p1"] and rows[1]["reasoning"] == config.LLM_REASONING
+    assert pipeline.relabel(0) == {"pairs": 0}                     # numatytai (RELABEL_FIRST=0) – nieko
 
 
 @pytest.mark.ta("TA-203")
