@@ -25,6 +25,8 @@ services:
       SESSION_SIGNING_KEY_FILE: /var/lib/workshop/session-key
       MAIN_CARD_LIMIT: ${MAIN_CARD_LIMIT:-500}
       SEARCH_REQUESTS_PER_MINUTE: ${SEARCH_REQUESTS_PER_MINUTE:-30}
+      # Sinergijos ryšio slenkstis (NFR-30, NFR-56); tuščias – parinktas kartu su modeliu
+      SYNERGY_THRESHOLD: ${SYNERGY_THRESHOLD:-}
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
       MODEL_VERSION: ${MODEL_VERSION:-}
