@@ -66,8 +66,8 @@ onBeforeUnmount(() => {
     </template>
     <template v-else-if="text !== null">
       <div class="field">
-        <label for="export-text">Kortų sąrašas</label>
-        <textarea id="export-text" :value="text" rows="10" readonly></textarea>
+        <p id="export-help" class="field-help">Nukopijuokite sąrašą ir įklijuokite jį į kitą įrankį.</p>
+        <textarea :value="text" aria-label="Kortų sąrašas" aria-describedby="export-help" readonly></textarea>
       </div>
       <p v-if="copyError" class="error-banner" role="alert">{{ copyError }}</p>
       <div class="dialog-actions">
@@ -76,3 +76,13 @@ onBeforeUnmount(() => {
     </template>
   </dialog>
 </template>
+
+<style scoped>
+.field textarea {
+  height: clamp(210px, 55dvh, 390px);
+  margin-top: 12px;
+  background: #f5f7fa;
+  border-color: #d7dfe8;
+}
+.dialog-actions .button { min-width: 120px; }
+</style>
