@@ -8,3 +8,6 @@ PyJWT>=2.10,<3
 email-validator>=2.2,<3
 httpx>=0.28,<1
 ijson>=3.4,<4
+# Sinergijų grafas (FR-22, NFR-24): panašumų matrica ir kryptinis grafas
+numpy>=2,<3
+networkx>=3.4,<4

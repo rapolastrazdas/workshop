@@ -14,6 +14,7 @@ class FakeQdrant:
         self.aliases: dict[str, str] = {}
         self.fail_upserts = False
         self.queries: list[dict] = []
+        self.scrolls: list[dict] = []
 
     def add(self, name: str, metadata: dict, points: list[dict], vectors: dict | None = None):
         self.collections[name] = {"metadata": metadata, "vectors": vectors or {},
@@ -73,7 +74,11 @@ class FakeQdrant:
                 self.collections[name]["points"].pop(point_id, None)
             return self.ok({})
         if rest == ["points", "scroll"]:
-            points = sorted(self.collections[name]["points"].values(), key=lambda p: p["id"])
+            self.scrolls.append(body)
+            must = (body.get("filter") or {}).get("must") or []
+            points = sorted((p for p in self.collections[name]["points"].values()
+                             if all(self.matches(p["payload"].get(m["key"]), m["match"]) for m in must)),
+                            key=lambda p: p["id"])
             start = body.get("offset") or 0
             page = points[start:start + body["limit"]]
             end = start + len(page)
@@ -89,6 +94,12 @@ class FakeQdrant:
             found.sort(key=lambda p: -p["score"])
             return self.ok({"points": found[:body["limit"]]})
         raise AssertionError(f"Unexpected Qdrant call {method} {path}")
+
+    @staticmethod
+    def matches(value, match: dict) -> bool:
+        values = value if isinstance(value, list) else [value]
+        wanted = match["any"] if "any" in match else [match["value"]]
+        return any(v in wanted for v in values)
 
     @staticmethod
     def ok(result):

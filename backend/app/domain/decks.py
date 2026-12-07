@@ -14,6 +14,8 @@ from ..data.database import Db
 from ..data.models import Deck, DeckCard, User
 from .auth import EXPIRED_SESSION, CurrentSession
 from .card_catalog import MANA_COLORS, CardCatalog, CardCatalogUnavailable, get_card_catalog
+from .card_list import ImportResult, UnrecognizedLine, parse_card_list
+from .synergy_graph import forget_deck
 from .card_list import (
     MAX_IMPORT_LENGTH, MAX_IMPORT_LINES, MAX_LINE_QUANTITY,
     ImportResult, UnrecognizedLine, parse_card_list,
@@ -215,6 +217,8 @@ def update_deck(deck_id: str, data: DeckSettings, session: CurrentSession, db: D
     db.flush()
     response = DeckWriteOut(deck=summarize_decks(db, [owned], catalog)[0], import_result=result)
     db.commit()
+    if result is not None:
+        forget_deck(owned.id)   # KD-12
     return response
 
 
@@ -228,6 +232,7 @@ def delete_deck(deck_id: str, data: DeckDeletion, session: CurrentSession, db: D
     # The existing foreign key removes main and maybeboard entries atomically.
     db.delete(owned)
     db.commit()
+    forget_deck(owned.id)
     return None
 
 
@@ -384,4 +389,5 @@ def edit_card(deck_id: str, data: CardEdit, session: CurrentSession, db: Db, cat
     db.flush()
     result = deck_detail(owned, db, catalog)
     db.commit()
+    forget_deck(owned.id)   # KD-12
     return result
