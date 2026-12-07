@@ -19,9 +19,13 @@ ALWAYS_TRAIN_TOP_CARDS = 10
 PAIR_TARGETS = {"train": 1400, "validation": 300, "test": 300}
 MAX_PAIRS_PER_CARD = 10
 MIN_TRAIN_PAIRS = 1000
-EXTRA_PAIRS = int(os.environ.get("EXTRA_PAIRS") or 400)  # „extra“: kiek mokymo porų pridėti vienu kartu
+EXTRA_PAIRS = int(os.environ.get("EXTRA_PAIRS") or 400)
+RELABEL_FIRST = int(os.environ.get("RELABEL_FIRST") or 0)  # „relabel“: kiek pirmų pažymėtų porų žymėti iš naujo  # „extra“: kiek mokymo porų pridėti vienu kartu
 
 HARD_NEGATIVE_CANDIDATES = 5
+# Mokymo eilučių su tuo pačiu reikalaujamos būsenos tekstu riba („Requires: {T}“ kartojosi 96 kartus iš 1164):
+# kitaip modelis daugiausia mokosi kelių bendrinių būsenų. Validavimo ir testo aibės neribojamos.
+MAX_TRAIN_ROWS_PER_ANCHOR = int(os.environ.get("MAX_TRAIN_ROWS_PER_ANCHOR") or 10)
 BASE_MODEL = "BAAI/bge-small-en-v1.5"
 LLM_RETRIES = 2
 PAIRS_PER_REQUEST = 5

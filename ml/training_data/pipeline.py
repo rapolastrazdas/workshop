@@ -221,7 +221,7 @@ def label(pool: llm.ProviderPool | None = None) -> None:
             return
         for index, row in enumerate(batch):
             if index in results:
-                append_jsonl(LINKS, {**row, "links": results[index]})
+                append_jsonl(LINKS, {**row, "links": results[index], "reasoning": config.LLM_REASONING})
             else:
                 append_jsonl(REJECTED, {**row, "stage": "label", "error": errors[index]})
         labelled += len(results)
@@ -245,6 +245,38 @@ def _pool_splits(split: str) -> set[str]:
     return {"train"} if split == "train" else {"train", split}
 
 
+def _known_answers(cards: dict, links_rows: list[dict] | None = None) -> dict[str, set[str]]:
+    """Visi LLM susieti teisingi atsakymai (kuriamų būsenų tekstai) kiekvienam reikalaujamos būsenos tekstui.
+    Daug kortų turi pažodžiui vienodas būsenas, todėl neigiamas negali būti nei toks pat tekstas kaip
+    teigiamas, nei kitas tai pačiai užklausai žinomas teisingas atsakymas."""
+    known: dict[str, set[str]] = defaultdict(set)
+    for row in read_jsonl(LINKS) if links_rows is None else links_rows:
+        for link in row["links"]:
+            known[_state(cards, link["requires"])["text"]].add(_state(cards, link["creates"])["text"])
+    return known
+
+
+def clean_negatives() -> dict:
+    """Pašalina tripletus, kurių neigiamas tekstas lygus teigiamam ar kitam žinomam tos pačios užklausos
+    teisingam atsakymui; kitas „mine“ ir „confirm“ jiems parenka tikrus sunkius neigiamus (tie patys ID)."""
+    cards = _cards()
+    known = _known_answers(cards)
+    kept, removed = [], Counter()
+    for row in read_jsonl(TRIPLETS):
+        correct = known.get(row["anchor"]["text"], set()) | {row["positive"]["text"]}
+        if row["negative"]["text"] in correct:
+            removed[row["split"]] += 1
+        else:
+            kept.append(row)
+    if removed:
+        write_jsonl(TRIPLETS, kept)
+        LOG.warning("clean-negatives: pašalinta %d tripletų su teisingu atsakymu kaip neigiamu %s – "
+                    "jie bus patvirtinti iš naujo", sum(removed.values()), dict(removed))
+    else:
+        LOG.info("clean-negatives: visi %d tripletų neigiami švarūs", len(kept))
+    return {"removed": dict(removed), "kept": len(kept)}
+
+
 def mine_candidates(encode=None) -> None:
     import numpy as np
 
@@ -264,19 +296,27 @@ def mine_candidates(encode=None) -> None:
     vectors = np.asarray(encode([state["text"] for _, state in pool]))
     LOG.info("mine: būsenos užkoduotos per %.0f s", _time.monotonic() - started)
     index = {state["id"]: i for i, (_, state) in enumerate(pool)}
+    known = _known_answers(cards, links_rows)
 
-    rows = []
+    rows, skipped = [], 0
     for row in links_rows:
         allowed = _pool_splits(row["split"])
         for link in row["links"]:
             anchor_card = link["requires"].split(":")[0]
             blocked = partners[anchor_card] | {anchor_card}
+            # Ne tik kitos kortos: ir ne tas pats tekstas kaip teigiamas, ne kitas žinomas teisingas
+            # atsakymas, be pasikartojančių tekstų (anksčiau ~1/3 neigiamų buvo lygūs teigiamam).
+            correct = known[_state(cards, link["requires"])["text"]] | {_state(cards, link["creates"])["text"]}
             scores = vectors @ vectors[index[link["creates"]]]
-            candidates = []
+            candidates, texts = [], set()
             for i in np.argsort(-scores):
                 card_id, state = pool[i]
                 if card_id in blocked or assignment.get(card_id) not in allowed:
                     continue
+                if state["text"] in correct or state["text"] in texts:
+                    skipped += 1
+                    continue
+                texts.add(state["text"])
                 candidates.append({"id": state["id"], "text": state["text"]})
                 if len(candidates) == config.HARD_NEGATIVE_CANDIDATES:
                     break
@@ -284,8 +324,9 @@ def mine_candidates(encode=None) -> None:
                          "pair_id": row["id"], "split": row["split"], "link": link,
                          "candidates": candidates})
     write_jsonl(CANDIDATES, rows)
-    LOG.info("mine: kandidatų eilučių %d (%s); be kandidatų %d", len(rows),
-             dict(Counter(r["split"] for r in rows)), sum(1 for r in rows if not r["candidates"]))
+    LOG.info("mine: kandidatų eilučių %d (%s); be kandidatų %d; praleista teisingų ar pasikartojančių "
+             "tekstų %d", len(rows), dict(Counter(r["split"] for r in rows)),
+             sum(1 for r in rows if not r["candidates"]), skipped)
 
 
 def _state(cards: dict, state_id: str) -> dict:
@@ -306,6 +347,7 @@ def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> No
     train_creates = [(card_id, s) for card_id, card in sorted(cards.items())
                      if assignment.get(card_id) == "train" for s in sources.states_of(card, "creates")]
     pending = [row for row in read_jsonl(CANDIDATES) if row["id"] not in done]
+    known = _known_answers(cards)
     LOG.info("confirm: %d kandidatų sąrašų dar nepatvirtinta", len(pending))
     processed = 0
     for batch in _batches(pending):
@@ -337,7 +379,9 @@ def confirm(pool: llm.ProviderPool | None = None, seed: int = config.SEED) -> No
                 negative = _state(cards, confirmed[index][0])
             else:
                 blocked = partners[anchor["card_id"]] | {anchor["card_id"]}
-                _, choice = rng.choice([item for item in train_creates if item[0] not in blocked])
+                correct = known[anchor["text"]] | {_state(cards, row["link"]["creates"])["text"]}
+                _, choice = rng.choice([item for item in train_creates
+                                        if item[0] not in blocked and item[1]["text"] not in correct])
                 negative, source = _state(cards, choice["id"]), "random"
             link = row["link"]
             append_jsonl(TRIPLETS, {
@@ -398,6 +442,28 @@ def review_apply() -> float:
     return rate
 
 
+def cap_per_anchor(rows: list[dict], limit: int) -> tuple[list[dict], dict]:
+    """Ne daugiau kaip `limit` eilučių vienam reikalaujamos būsenos tekstui. Pirmiausia paliekami skirtingi
+    teisingi atsakymai (įvairovė), toliau – pagal ID (tolygiai, atkartojamai); eilių tvarka nesikeičia."""
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for row in rows:
+        groups[row["anchor"]["text"]].append(row)
+    keep: set[str] = set()
+    for group in groups.values():
+        if len(group) <= limit:
+            keep.update(r["id"] for r in group)
+            continue
+        seen, first, rest = set(), [], []
+        for row in sorted(group, key=lambda r: r["id"]):
+            (rest if row["positive"]["text"] in seen else first).append(row)
+            seen.add(row["positive"]["text"])
+        keep.update(r["id"] for r in (first + rest)[:limit])
+    kept = [r for r in rows if r["id"] in keep]
+    over = sorted(((len(g), a) for a, g in groups.items() if len(g) > limit), reverse=True)
+    return kept, {"limit": limit, "dropped": len(rows) - len(kept),
+                  "anchors_over_limit": len(over), "largest": [[a, n] for n, a in over[:5]]}
+
+
 def export() -> dict:
     review = read_json(DECISIONS, {"decisions": {}, "error_rate": None})
     decisions = review["decisions"]
@@ -412,6 +478,7 @@ def export() -> dict:
         elif row["id"] in decisions:
             row = {**row, "reviewed": "ok"}
         out[row["split"]].append(row)
+    out["train"], capped = cap_per_anchor(out["train"], config.MAX_TRAIN_ROWS_PER_ANCHOR)
     counts = {name: write_jsonl(config.PROCESSED_DIR / f"{name}.jsonl", rows) for name, rows in out.items()}
     counts["test_manual"] = write_jsonl(config.PROCESSED_DIR / "test_manual.jsonl", read_jsonl(MANUAL_RESOLVED))
     summary = {
@@ -419,11 +486,13 @@ def export() -> dict:
         "kinds": {name: dict(Counter(r["kind"] for r in rows)) for name, rows in out.items()},
         "negative_sources": dict(Counter(r["negative_source"] for rows in out.values() for r in rows)),
         "rejected_by_llm": sum(1 for _ in read_jsonl(REJECTED)),
+        "train_capped_per_anchor": capped,
         "review_error_rate": review["error_rate"],
     }
     write_json(config.PROCESSED_DIR / "summary.json", summary)
-    LOG.info("export: tripletai %s, rankinių porų %d, neigiami %s", {k: v for k, v in counts.items()
-             if k != "test_manual"}, counts["test_manual"], summary["negative_sources"])
+    LOG.info("export: tripletai %s, rankinių porų %d, neigiami %s; mokymo eilučių virš %d vienam "
+             "užklausos tekstui praleista %d", {k: v for k, v in counts.items() if k != "test_manual"},
+             counts["test_manual"], summary["negative_sources"], config.MAX_TRAIN_ROWS_PER_ANCHOR, capped["dropped"])
     if counts["train"] < config.MIN_TRAIN_PAIRS:
         LOG.warning("Mokymo tripletų %d < %d: paleiskite „extra“, tada „label“, „mine“, „confirm“.",
                     counts["train"], config.MIN_TRAIN_PAIRS)
@@ -459,6 +528,30 @@ def refresh_states() -> dict:
               "cards_without_requires": {"before": sum(1 for c in old.values() if not sources.states_of(c, "requires")),
                                          "after": sum(1 for c in fresh.values() if not sources.states_of(c, "requires"))}}
     LOG.info("refresh-states: %s", result)
+    return result
+
+
+def relabel(first: int | None = None) -> dict:
+    """Pirmąsias `first` pažymėtų porų (žymėjimo eilės tvarka) grąžina žymėti iš naujo: pašalina jų ryšius,
+    kandidatus, tripletus ir atmetimus. Kitos poros ir jų tripletai lieka. Pvz., pirmosios 1060 porų buvo
+    pažymėtos su „low“ samprotavimu – jose ryšių dvigubai mažiau."""
+    first = first or config.RELABEL_FIRST
+    links = list(read_jsonl(LINKS))
+    chosen = {row["id"] for row in links[:first]}
+    if not chosen:
+        LOG.info("relabel: nėra ką žymėti iš naujo")
+        return {"pairs": 0}
+    kept = {"links": [r for r in links if r["id"] not in chosen],
+            "candidates": [r for r in read_jsonl(CANDIDATES) if r["pair_id"] not in chosen],
+            "triplets": [r for r in read_jsonl(TRIPLETS) if r["pair_id"] not in chosen],
+            "rejected": [r for r in read_jsonl(REJECTED) if r["id"] not in chosen and r.get("pair_id") not in chosen]}
+    before = {"links": len(links), "candidates": sum(1 for _ in read_jsonl(CANDIDATES)),
+              "triplets": sum(1 for _ in read_jsonl(TRIPLETS)), "rejected": sum(1 for _ in read_jsonl(REJECTED))}
+    for name, path in (("links", LINKS), ("candidates", CANDIDATES), ("triplets", TRIPLETS), ("rejected", REJECTED)):
+        write_jsonl(path, kept[name])
+    result = {"pairs": len(chosen), "pairs_with_links": sum(1 for r in links[:first] if r["links"]),
+              "removed": {name: before[name] - len(kept[name]) for name in before}}
+    LOG.warning("relabel: %s – šios poros bus pažymėtos pirmos", result)
     return result
 
 
