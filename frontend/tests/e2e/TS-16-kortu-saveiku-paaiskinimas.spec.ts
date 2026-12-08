@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { deckPath, existingCard, recommendationDeck } from '../fixtures/recommendation-deck'
 
-test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-109 FR-29 FR-30: ryšių kryptis, būsenos ir perskaičiavimas', async ({ page }) => {
+test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-109 TA-228 FR-29 FR-30 NI-11.4: ryšių kryptis, būsenos ir perskaičiavimas', async ({ page }) => {
   await recommendationDeck(page)
   const reader = { ...existingCard, oracle_id: 'reader', name: 'Clue Reader', quantity: 1 }
   const land = { ...reader, oracle_id: 'land', name: 'Mana Source' }

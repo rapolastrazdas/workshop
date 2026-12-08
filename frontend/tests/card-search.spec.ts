@@ -103,7 +103,7 @@ test('TA-029 TA-032 TA-230 NI-13.3 NI-13.4: guest searches Scryfall and expands 
   await expect(hits).toHaveCount(0)
 })
 
-test('TA-034 TA-062 TA-230 NI-13.3 NI-13.5 NI-13.6: deck list can hide results and displays a syntax error instead of empty results', async ({ page }) => {
+test('TA-029 TA-034 TA-062 TA-230 NI-13.3 NI-13.5 NI-13.6: deck list hides results, clears them explicitly and shows syntax errors', async ({ page }) => {
   const user = { id: 1, email: 'search@example.com' }
   await page.addInitScript(account => sessionStorage.setItem('workshop.session', JSON.stringify({
     access_token: 'test-token', expires_at: Date.now() / 1000 + 300, user: account,
@@ -139,6 +139,7 @@ test('TA-034 TA-062 TA-230 NI-13.3 NI-13.5 NI-13.6: deck list can hide results a
   await query.press('Backspace')
   await expect(query).toHaveValue('')
   await expect(page.getByText('Rodoma 1 iš 1 kortų')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ieškoti' })).toBeDisabled()
   await query.press('Enter')
   await expect(page.getByText('Rodoma 1 iš 1 kortų')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Ieškoti' })).toBeDisabled()
@@ -146,6 +147,25 @@ test('TA-034 TA-062 TA-230 NI-13.3 NI-13.5 NI-13.6: deck list can hide results a
   await query.press('Enter')
   await expect(page.getByText('Rodoma 1 iš 1 kortų')).toBeVisible()
   await query.fill('')
-  await page.getByRole('button', { name: 'Ieškoti' }).click()
+  await expect(page.getByRole('button', { name: 'Ieškoti' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Išvalyti paiešką' }).click()
   await expect(page.getByText('Rodoma 1 iš 1 kortų')).toHaveCount(0)
+})
+
+test('TA-035 TA-231 MSG-26 MSG-40: search displays unavailable and rate-limit messages', async ({ page }) => {
+  const rateLimitMessage = 'Per daug paieškų. Palaukite minutę.'
+  await page.route('**/api/cards/search?*', route => (
+    new URL(route.request().url()).searchParams.get('q') === 'limited'
+      ? route.fulfill({ status: 429, json: { detail: rateLimitMessage } })
+      : route.fulfill({ status: 503, json: {} })
+  ))
+  await page.goto('/')
+  const query = page.getByRole('searchbox')
+  await query.fill('limited')
+  await query.press('Enter')
+  await expect(page.getByText(rateLimitMessage, { exact: true })).toBeVisible()
+  await query.fill('unavailable')
+  await query.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Kortų paieška laikinai neveikia. Bandykite vėliau.')
+  await expect(page.getByText('Kortų nerasta.', { exact: true })).toHaveCount(0)
 })
