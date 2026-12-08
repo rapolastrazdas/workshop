@@ -56,6 +56,9 @@ test('TA-117 FR-27 NFR-75: rekomendacija pritaikoma tik paspaudus „Pridėti“
   const before = await read()
   await page.getByRole('button', { name: 'Siūlyti kortas' }).click()
   const panel = page.getByRole('complementary', { name: 'Siūlomos kortos' })
+  // Ryšių sąrašai paslėpti, kol nepaspaudžiamas „Rodyti ryšius“.
+  await expect(panel.getByText(/Įgalina:/)).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Rodyti ryšius' }).click()
   await expect(panel.getByText('Įgalina: Academy Manufactor')).toBeVisible()
   await expect(panel.getByText('Įgalinama: Thraben Inspector')).toBeVisible()
   await expect(panel.getByRole('button', { name: /atmesti/i })).toHaveCount(0)
