@@ -15,6 +15,9 @@ test('TA-123 FR-27 L-14: „Išimti“ pašalina tik vieną kortos kopiją', asy
   const panel = page.getByRole('complementary', { name: 'Siūlomi šalinimai' })
   await expect(panel).toHaveAccessibleDescription('Pirmiausia rodomos atsietos kortos. Žemės kortos nesiūlomos.')
   await expect(panel.getByText(reason)).toBeVisible()
+  // Ryšių sąrašai paslėpti, kol nepaspaudžiamas „Rodyti ryšius“.
+  await expect(panel.getByText(/Įgalina:/)).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Rodyti ryšius' }).click()
   await expect(panel.getByText('Įgalina: Bygone Bishop')).toBeVisible()
   await expect(panel.getByText('Įgalinama: Plains')).toBeVisible()
   expect((await read()).cards[0].quantity).toBe(3)

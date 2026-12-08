@@ -5,7 +5,7 @@ import type { DeckDetail } from '../decks'
 import type { CardSynergy } from '../synergy'
 
 const props = defineProps<{ deck: DeckDetail; cardId: string }>()
-defineEmits<{ suggest: [] }>()
+defineEmits<{ suggest: []; open: [oracleId: string] }>()
 const detail = ref<CardSynergy | null>(null)
 const message = ref('')
 const retry = ref(0)
@@ -60,7 +60,8 @@ watch(() => [props.deck, props.cardId, retry.value], async (_, __, cleanup) => {
         <p v-if="!section.cards.length" class="muted">Susijusių kortų nėra.</p>
         <ul v-else>
           <li v-for="card in section.cards" :key="card.oracle_id">
-            <strong>{{ names.get(card.oracle_id) || 'Nežinoma korta' }}</strong>
+            <strong><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
+              @click="$emit('open', card.oracle_id)">{{ names.get(card.oracle_id) || 'Nežinoma korta' }}</button></strong>
             <span v-if="card.mana"> · mana</span>
             <div v-for="(pair, index) in card.pairs" :key="index">
               {{ abilityLabel(pair.source_ability, pair.source_is_body ? 'Kortos savybės' : undefined) }} →

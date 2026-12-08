@@ -108,6 +108,19 @@ function openCard(card: DeckCardPreview, info?: CardInfo) {
   selectedCard.value = { card, info }
 }
 
+// Kortos langas atidaromas virš rekomendacijų, išgryninimo ar vietos paieškos lango; juos uždarius
+// niekas neprarandama, nes tų langų būsena lieka nepakitusi.
+function openCardByName(name: string) {
+  const row = deck.value?.cards?.find(card => card.name === name)
+    ?? recommendations.value?.recommendations.find(item => item.card.name === name)?.card
+  if (row) openCard(row)
+}
+
+function openCardById(oracleId: string) {
+  const row = deck.value?.cards?.find(card => card.oracle_id === oracleId)
+  openCard(row ?? { oracle_id: oracleId, name: null, mana_cost: null, mana_value: null, is_land: false })
+}
+
 function selectedQuantity(list: ListName) {
   return deck.value?.cards?.find(card => card.oracle_id === selectedCard.value?.card.oracle_id && card.list_name === list)?.quantity ?? 0
 }
@@ -298,13 +311,14 @@ watch(() => route.params.id, (id) => {
         </div>
         <template #analysis>
           <CardSynergyPanel v-if="savedDeck" :deck="savedDeck" :card-id="selectedCard.card.oracle_id"
-            @suggest="showCardSuggestions" />
+            @suggest="showCardSuggestions" @open="openCardById" />
         </template>
       </CardInfoDialog>
-      <FindSlotDialog v-if="slotCard" :deck-id="deck.id" :card="slotCard" @close="slotCard = null" @saved="slotSaved" />
+      <FindSlotDialog v-if="slotCard" :deck-id="deck.id" :card="slotCard" @close="slotCard = null" @saved="slotSaved"
+        @open="openCardById" />
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
       <DeckPurifyDialog v-if="purifyOpen" :deck="deck" :saving="saving || loading"
-        @close="purifyOpen = false" @apply="applyPurification" />
+        @close="purifyOpen = false" @apply="applyPurification" @open="openCardById" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
       <div class="editor-columns" :class="{ 'with-recommendations': recommendationKind }">
         <div class="editor-content">
@@ -352,7 +366,7 @@ watch(() => route.params.id, (id) => {
           :items="recommendations?.recommendations ?? []" :pending="recommendationsPending"
           :saving="saving || loading" :message="recommendationsMessage" :error="recommendationsError"
           @close="closeRecommendations" @retry="loadRecommendations(recommendationKind)"
-          @apply="applyRecommendation" />
+          @apply="applyRecommendation" @open="card => openCard(card)" @open-name="openCardByName" />
       </div>
     </template>
   </section>
