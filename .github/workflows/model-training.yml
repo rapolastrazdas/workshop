@@ -6,7 +6,9 @@
 #   - rankiniu būdu (Actions -> model-training -> Run workflow), su galimybe treniruoti priverstinai.
 # „workflow_run“ veikia tik tada, kai šis failas yra numatytojoje šakoje (main).
 #
-# LLM raktų nereikia. Geresnis už bazinį modelis įkeliamas į GitHub Releases, o paskutinio
+# LLM raktų nereikia. Naujas modelis įkeliamas į GitHub Releases tik jei praeina išleidimo vartus
+# (ml/model_training/evaluate.py `release_decision`): geresnis už bazinį IR statistiškai patikimai
+# geresnis už dabartinį (paskutinį išleistą) modelį, kitos metrikos nesuprastėja. Paskutinio
 # treniravimo būsena (model_state.json) išsaugoma ml-data šakoje.
 name: model-training
 
@@ -20,6 +22,10 @@ on:
         description: "Treniruoti modelį net jei tripletų pagausėjo nedaug (jei jų bent 100)"
         type: boolean
         default: false
+      champion:
+        description: "Su kuriuo išleistu modeliu lyginti (žyma, pvz. model-20261205-1417-t1180). Tuščia – paskutinis išleistas"
+        type: string
+        default: ""
 
 permissions:
   contents: write          # ml-data šaka ir GitHub Releases
@@ -92,19 +98,45 @@ jobs:
             echo "::notice::Modelis netreniruojamas: per mažai mokymo tripletų arba jų nepagausėjo."
           fi
 
+      - name: Dabartinis išleistas modelis (palyginimui)
+        id: champion
+        if: steps.decide.outputs.train == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.champion }}
+        run: |
+          tag="$REQUESTED"
+          if [ -z "$tag" ]; then
+            tag=$(gh release list --limit 100 --json tagName,createdAt,isDraft,isPrerelease \
+              --jq '[.[] | select((.tagName | startswith("model-")) and (.isDraft | not) and (.isPrerelease | not))]
+                    | sort_by(.createdAt) | last | .tagName // ""')
+          fi
+          if [ -z "$tag" ]; then
+            echo "::notice::Išleisto modelio dar nėra – naujas lyginamas tik su baziniu."
+            exit 0
+          fi
+          # Nepavykus parsisiųsti, darbas nutrūksta: geriau neišleisti, nei išleisti nepalyginus.
+          gh release download "$tag" --pattern model.tar.gz --dir "$RUNNER_TEMP/champion"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "archive=$RUNNER_TEMP/champion/model.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "Lyginama su $tag"
+
       - name: Treniravimas ir vertinimas (NI-25)
         id: model
         if: steps.decide.outputs.train == 'true'
         working-directory: ml
+        env:
+          CHAMPION: ${{ steps.champion.outputs.archive }}
         run: |
           echo "::group::Mokymo dūmų testas (TA-210)"
           pytest -q -m slow tests/test_model_training.py
           echo "::endgroup::"
           python -m model_training train
-          python -m model_training evaluate | tee data/model/evaluation.json
+          python -m model_training evaluate ${CHAMPION:+--champion "$CHAMPION"} > data/model/evaluation.json
           python -m model_training package | tee data/model/package.json
+          python -m model_training report > data/model/report.md
           echo "version=$(python -c "import json;print(json.load(open('data/model/package.json'))['version'])")" >> "$GITHUB_OUTPUT"
-          echo "better=$(python -c "import json;print(str(json.load(open('data/model/package.json'))['better_than_base']).lower())")" >> "$GITHUB_OUTPUT"
+          echo "release=$(python -c "import json;print(str(json.load(open('data/model/package.json'))['release']).lower())")" >> "$GITHUB_OUTPUT"
 
       - name: Modelis ir vertinimas kaip artefaktas (ir tada, kai nepralenkė bazinio)
         if: always() && steps.model.outcome != 'skipped'
@@ -115,19 +147,26 @@ jobs:
             ml/data/model/model.tar.gz
             ml/data/model/evaluation.json
             ml/data/model/selection.json
+            ml/data/model/report.md
           if-no-files-found: ignore
           retention-days: 14
 
       - name: Įkelti modelį į GitHub Releases
-        if: steps.model.outputs.better == 'true'
+        if: steps.model.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp ml/data/model/current/metrics.json metrics.json
+          {
+            echo "Automatiškai suderintas modelis (NI-25), praėjęs išleidimo vartus. Visas vertinimas – metrics.json."
+            echo "Duomenys nepatikrinti administratoriaus, kol nebaigta peržiūra (NI-24 5 kriterijus)."
+            echo
+            cat ml/data/model/report.md
+          } > notes.md
           gh release create "${{ steps.model.outputs.version }}" \
             ml/data/model/model.tar.gz metrics.json \
             --title "${{ steps.model.outputs.version }}" \
-            --notes "Automatiškai suderintas modelis (NI-25). Vertinimas – metrics.json. Duomenys nepatikrinti administratoriaus, kol nebaigta peržiūra (NI-24 5 kriterijus)."
+            --notes-file notes.md
           echo "::notice::Išleistas modelis ${{ steps.model.outputs.version }}"
 
       - name: Ataskaita
@@ -138,15 +177,13 @@ jobs:
             echo "## Treniravimas"
             echo
             echo "Treniruota: **${{ steps.decide.outputs.train || 'nenuspręsta' }}**"
-            if [ -f data/model/package.json ]; then
+            if [ -f data/model/report.md ]; then
               echo
               echo "### Modelis ${{ steps.model.outputs.version }}"
               echo
-              echo "Pralenkė bazinį: **${{ steps.model.outputs.better }}** (išleidžiamas tik tada)."
+              echo "Lyginta su: **${{ steps.champion.outputs.tag || 'tik baziniu (išleisto modelio nėra)' }}**"
               echo
-              echo '```json'
-              python -c "import json; m=json.load(open('data/model/current/metrics.json')); print(json.dumps({k: m[k] for k in ('counts', 'base', 'tuned', 'better_than_base')}, indent=2))"
-              echo '```'
+              cat data/model/report.md
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
