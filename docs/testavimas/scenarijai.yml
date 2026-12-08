@@ -1885,7 +1885,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-112
   ts: TS-17
   ivestis: 'Raudona-žalia kaladė; kandidatai: mėlyna, raudona, bespalvė, jau esanti pagrindinėse'
@@ -1896,7 +1896,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-113
   ts: TS-17
   ivestis: Kortai reikia tik manos
@@ -1907,7 +1907,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-114
   ts: TS-17
   ivestis: 15 tinkamų kandidatų
@@ -1919,7 +1919,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-115
   ts: TS-17
   ivestis: Kiekviena rekomendacija
@@ -1928,9 +1928,11 @@ atvejai:
   - FR-26
   budas:
   - V
+  - I
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_recommendations_api.py
+  busena: planuojamas
 - id: TA-116
   ts: TS-17
   ivestis: Kaladė be pagrindinių kortų; kaladė, kuriai nieko nerasta
@@ -1943,7 +1945,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_recommendations_api.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-117
   ts: TS-17
   ivestis: Gautos rekomendacijos, nieko nepaspaudžiama; po to spaudžiama „Pridėti“
@@ -1958,7 +1960,7 @@ atvejai:
   - backend/tests/integration/test_recommendations_api.py
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
   busena: planuojamas
-  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-17 API.
+  pastaba: Integracinis testas vykdo rekomendacijų API su testiniais „Qdrant“ duomenimis. Naršyklės testas imituoja API atsakymus.
 - id: TA-118
   ts: TS-17
   ivestis: Atidarytas skydelis
@@ -2279,8 +2281,8 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_recommendations_api.py
+  busena: planuojamas
 - id: TA-145
   ts: TS-22
   ivestis: Masinių duomenų fiktūra su žetonu, emblema, „Un“, „Alchemy“ ir 50 įprastų kortų
