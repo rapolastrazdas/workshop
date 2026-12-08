@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
 const name = 'Hues & Clues'
-const mismatch = 'Įvestas pavadinimas nesutampa su kaladės pavadinimu.'
 
 async function openDeck(page: Page) {
   await page.goto('/registracija')
@@ -23,26 +22,14 @@ async function openDelete(page: Page) {
   return page.getByRole('dialog', { name: 'Ištrinti kaladę?', exact: true })
 }
 
-test('TA-100 TA-101 NI-07.1 NI-07.2 NI-07.4: exact name is required and successful deletion returns to the updated list', async ({ page }) => {
+test('TA-100 TA-101 NI-07.1 NI-07.2 NI-07.4: deletion needs only a confirmation click and returns to the updated list', async ({ page }) => {
   await openDeck(page)
   const oldUrl = page.url()
-  let writes = 0
-  page.on('request', (request) => { if (request.method() === 'DELETE') writes++ })
   const dialog = await openDelete(page)
   await expect(dialog).toContainText('ir visos jos kortos bus ištrintos. Šio veiksmo atšaukti negalima.')
-  const input = dialog.getByLabel('Kaladės pavadinimas', { exact: true })
+  await expect(dialog.getByRole('textbox')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Atšaukti', exact: true })).toBeFocused()
   const confirm = dialog.getByRole('button', { name: 'Ištrinti', exact: true })
-  await expect(input).toBeFocused()
-  await expect(confirm).toBeDisabled()
-  await input.fill('Hues & Clue')
-  await expect(dialog.getByRole('alert')).toHaveText(mismatch)
-  await expect(confirm).toBeDisabled()
-  await input.press('Enter')
-  expect(writes).toBe(0)
-  await input.fill(name.toLowerCase())
-  await expect(confirm).toBeDisabled()
-  await input.fill(name)
-  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await expect(confirm).toBeEnabled()
   await confirm.click()
   await expect(page).toHaveURL(/\/mano-kalades$/)
@@ -66,8 +53,7 @@ test('TA-103 NI-07.5: cancel, close and Escape preserve the deck and unsaved set
     await expect(dialog.getByText(name, { exact: true })).toBeVisible()
     await expect(page.locator('dialog[open]')).toHaveCount(1)
     await expect(page.locator('dialog[aria-labelledby="settings-title"]')).toBeHidden()
-    await dialog.getByLabel('Kaladės pavadinimas', { exact: true }).fill('Unsaved name')
-    await expect(dialog.getByRole('button', { name: 'Ištrinti', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Ištrinti', exact: true })).toBeEnabled()
     if (action === 'Escape') await page.keyboard.press('Escape')
     else await dialog.getByRole('button', { name: action, exact: true }).click()
     await expect(dialog).toHaveCount(0)
@@ -92,10 +78,8 @@ test('failed deletion can be retried without losing the deck', async ({ page }) 
     return route.continue()
   })
   const dialog = await openDelete(page)
-  await dialog.getByLabel('Kaladės pavadinimas', { exact: true }).fill(name)
   await dialog.getByRole('button', { name: 'Ištrinti', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('Nepavyko ištrinti kaladės.')
-  await expect(dialog.getByLabel('Kaladės pavadinimas', { exact: true })).toHaveValue(name)
   await dialog.getByRole('button', { name: 'Ištrinti', exact: true }).click()
   await expect(page).toHaveURL(/\/mano-kalades$/)
   await expect(page.getByTestId('deck-count')).toHaveText('0 kaladžių')
