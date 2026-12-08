@@ -120,6 +120,7 @@ onBeforeUnmount(() => { controller?.abort(); dialog.value?.close(); previousFocu
           <li v-for="item in suggestions" :key="item.oracle_id">
             <label>
               <input v-model="checked" type="checkbox" :value="item.oracle_id" />
+              <img v-if="item.image" class="suggestion-image" :src="item.image" alt="" width="56" loading="lazy">
               <span><strong>{{ cardName(item.oracle_id) }}</strong>
                 <span class="reason">{{ item.reason }}</span></span>
             </label>
@@ -154,5 +155,7 @@ onBeforeUnmount(() => { controller?.abort(); dialog.value?.close(); previousFocu
 .suggestions-heading h3 { margin: 0; font-size: 17px; }
 .suggestion-list { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; list-style: none; margin: 0 0 20px; padding: 0; }
 .suggestion-list label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 4px; cursor: pointer; }
+.suggestion-list label { align-items: center; }
+.suggestion-image { display: block; flex-shrink: 0; width: 56px; height: auto; aspect-ratio: 488 / 680; object-fit: contain; border-radius: 4px; }
 .reason { display: block; color: #475569; font-size: 14px; }
 </style>

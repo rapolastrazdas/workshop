@@ -21,7 +21,7 @@ const twoCommunities: Communities = {
   analyzable: true, k: 3, communities: [
     { number: 1, size: 3, cards: ['alpha', 'beta', 'x'], top_cards: ['alpha', 'beta'], removals: [
       { oracle_id: 'lone', reason: 'Neturi ryšių su kitomis kaladės kortomis.' },
-      { oracle_id: 'gamma', reason: 'Priklauso potinkliui 2.' },
+      { oracle_id: 'gamma', reason: 'Priklauso potinkliui 2.', image: 'https://cards.scryfall.io/normal/front/gamma.jpg' },
     ] },
     { number: 2, size: 3, cards: ['gamma', 'beta', 'y'], top_cards: ['gamma', 'beta'], removals: [
       { oracle_id: 'lone', reason: 'Neturi ryšių su kitomis kaladės kortomis.' },
@@ -55,6 +55,9 @@ async function purificationDeck(page: Page, communities: Communities, cards: Dec
     }
     return route.fulfill({ json: deck })
   })
+  await page.route('https://cards.scryfall.io/**', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  }))
   await page.route('https://svgs.scryfall.io/card-symbols/*.svg', route => route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
   }))
@@ -73,6 +76,7 @@ test('TA-134 FR-28 MSG-29 MSG-31 MSG-41: vienas potinklis, nė vieno ir kaladė 
   await expect(dialog.getByRole('checkbox')).toHaveCount(2)
   await expect(dialog.getByText('Priklauso potinkliui 2.')).toBeVisible()
   await expect(dialog.getByText('Plains')).toHaveCount(0)
+  await expect(dialog.locator('.suggestion-image')).toHaveAttribute('src', 'https://cards.scryfall.io/normal/front/gamma.jpg')
 
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await purificationDeck(page, { analyzable: true, k: 3, communities: [],

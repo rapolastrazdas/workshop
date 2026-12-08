@@ -286,7 +286,8 @@ def test_slot_uses_removal_order_and_reasons_for_the_same_graph(synergy_data):
     assert added.status_code == 200
     removals = http.get(url + "/recommendations/removals", headers=headers).json()["recommendations"]
     expected = [
-        {"oracle_id": row["card"]["oracle_id"], "name": row["card"]["name"], "reason": row["reason"]}
+        {"oracle_id": row["card"]["oracle_id"], "name": row["card"]["name"], "image": row["image"],
+         "reason": row["reason"]}
         for row in removals if row["card"]["oracle_id"] != RED
     ][:3]
     assert expected
