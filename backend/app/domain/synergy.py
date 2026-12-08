@@ -197,11 +197,15 @@ def removal_reason(card: CardSynergy) -> str:
         return "Neturi ryšių su kitomis kaladės kortomis."
     if card.status == "useless":
         return "Kaladėje nėra kortų, kurios leistų jai veikti."
-    if card.status == "self_sufficient" and not card.enables and not card.enabled_by:
-        return "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
     total = card.enables_count + card.enabled_by_count
     connections = f"Ryšių su kitomis kaladės kortomis: {total} (įgalina {card.enables_count}, įgalinama {card.enabled_by_count})."
-    return f"Korta veikia savarankiškai. {connections}" if card.status == "self_sufficient" else connections
+    if card.status != "self_sufficient":
+        return connections
+    if not card.enables and not card.enabled_by:
+        return "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
+    if total == 0:
+        return "Korta veikia savarankiškai ir su kitomis kaladės kortomis sąveikauja tik per maną."
+    return f"Korta veikia savarankiškai. {connections}"
 
 
 def rank_removals(graph: SynergyGraph, eligible: dict[str, str], limit: int) -> list[CardSynergy]:
