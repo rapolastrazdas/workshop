@@ -218,6 +218,22 @@ def test_removal_recommendations_use_main_cards_and_keep_deck_until_confirmed(sy
         "analyzable": True, "recommendations": [], "message": "Kaladėje nėra kortų, kurias būtų verta išimti."}
 
 
+@pytest.mark.ta("TA-120")
+@pytest.mark.req("FR-24")
+def test_removal_recommendations_never_include_an_isolated_land(synergy_data):
+    http, headers, _, (deck_id, _), qdrant = synergy_data
+    land_state = state_point(1, WHITE, 1, "requires", Z)
+    qdrant.points("card_states")[land_state["id"]] = land_state
+    url = f"/api/decks/{deck_id}"
+
+    graph = http.get(url + "/synergy/cards/" + WHITE, headers=headers)
+    assert graph.status_code == 200
+    assert graph.json()["status"] == "isolated"
+    response = http.get(url + "/recommendations/removals", headers=headers)
+    assert response.status_code == 200
+    assert [row["card"]["oracle_id"] for row in response.json()["recommendations"]] == [MULTI]
+
+
 @pytest.mark.ta("TA-124", "TA-125", "TA-127")
 @pytest.mark.req("FR-25", "FR-27", "NFR-41")
 def test_find_slot_and_swap_one_copy(synergy_data):

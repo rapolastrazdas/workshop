@@ -1984,7 +1984,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_remove.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-120
   ts: TS-18
   ivestis: Kaladė, kurioje žemė neturi ryšių
@@ -1992,10 +1992,10 @@ atvejai:
   reikalavimai:
   - FR-24
   budas:
-  - V
+  - I
   failai:
-  - backend/tests/unit/test_recommend_remove.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  busena: planuojamas
 - id: TA-121
   ts: TS-18
   ivestis: 15 kandidatų
@@ -2007,7 +2007,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_remove.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-122
   ts: TS-18
   ivestis: Vientisa kaladė; kaladė be pagrindinių
@@ -2019,8 +2019,9 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/integration/test_recommendations_api.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  busena: planuojamas
+  pastaba: Tikrinama tuščia kaladė ir kaladė be tinkamų kandidatų. Reikia patikslinti, kada susijusių nežemės kortų kaladė laikoma vientisa ir rekomendacijų teikti nereikia.
 - id: TA-123
   ts: TS-18
   ivestis: Spaudžiama „Išimti“, kortos kiekis 3
@@ -2032,10 +2033,10 @@ atvejai:
   - I
   - E
   failai:
-  - backend/tests/integration/test_recommendations_api.py
+  - backend/tests/integration/test_synergy_api.py
   - frontend/tests/e2e/TS-18-kortu-salinimo-rekomendacijos.spec.ts
   busena: planuojamas
-  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-18 API.
+  pastaba: Integracinis testas vykdo rekomendacijų API su testiniais „Qdrant“ duomenimis. Naršyklės testas imituoja API atsakymus.
 - id: TA-124
   ts: TS-19
   ivestis: Svarstoma korta, kuri įgalina vieną atsietą kaladės kortą
