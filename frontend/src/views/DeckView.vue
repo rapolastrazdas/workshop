@@ -323,7 +323,7 @@ watch(() => route.params.id, (id) => {
             <button class="button ai-button" type="button" :aria-expanded="recommendationKind === 'removals'"
               :aria-controls="recommendationKind ? 'deck-recommendations' : undefined"
               @click="loadRecommendations('removals')"><span aria-hidden="true">✦</span> Siūlyti šalinimus</button>
-            <button class="button ai-button" type="button" aria-haspopup="dialog" :disabled="loading || saving"
+            <button class="button ai-button" type="button" aria-haspopup="dialog"
               @click="selectedCard = null; purifyOpen = true"><span aria-hidden="true">✦</span> Išgryninti kaladę</button>
           </div>
           <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
