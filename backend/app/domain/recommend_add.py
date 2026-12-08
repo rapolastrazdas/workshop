@@ -8,9 +8,10 @@ import httpx
 from ..data import vector
 from .card_catalog import MANA_COLORS
 from .decks import DeckCardPreviewOut
-from .mana_match import ManaCost, can_contribute_mana, mana_cost
+from .mana_match import mana_cost
+from .state_match import enables_requirement
 from .state_split import CREATES, REQUIRES
-from .synergy_graph import Related, SynergyGraph
+from .synergy_graph import SynergyGraph
 
 
 @dataclass
@@ -21,7 +22,7 @@ class AdditionLinks:
 
 def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGraph,
                         deck_colors: set[str]) -> dict[str, AdditionLinks]:
-    queries: dict[tuple[tuple[float, ...], ManaCost | None], set[str]] = defaultdict(set)
+    queries: dict[tuple[tuple[float, ...], str, bool], set[str]] = defaultdict(set)
     for index, state in enumerate(graph.states):
         if state.kind != REQUIRES:
             continue
@@ -31,7 +32,7 @@ def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGra
                 continue
         elif state.rule_self_satisfied or index in graph.self_matched:
             continue
-        key = (tuple(graph.vectors[index].tolist()), cost)
+        key = (tuple(graph.vectors[index].tolist()), state.text, state.mana_only)
         queries[key].add(state.card_id)
 
     excluded = [{"key": "card_id", "match": {"any": list(graph.card_ids)}}]
@@ -40,21 +41,19 @@ def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGra
         excluded.append({"key": "colors", "match": {"any": other_colors}})
     creations = {"key": "kind", "match": {"value": CREATES}}
     matches: dict[str, AdditionLinks] = defaultdict(AdditionLinks)
-    for (embedding, cost), card_ids in queries.items():
+    for (embedding, requirement, mana_only), card_ids in queries.items():
         must = [creations]
-        fields = ["card_id"]
-        if cost:
+        if mana_only:
             must.append({"key": "text", "match": {"text": "add"}})
-            fields.append("text")
         points = vector.matching_points(
-            client, collection, list(embedding), graph.threshold, {"must": must, "must_not": excluded}, fields,
+            client, collection, list(embedding), graph.threshold, {"must": must, "must_not": excluded},
+            ["card_id", "text"],
         )
         for point in points:
             payload = point["payload"]
-            if cost is None:
-                matches[payload["card_id"]].regular.update(card_ids)
-            elif can_contribute_mana(payload["text"], cost):
-                matches[payload["card_id"]].mana.update(card_ids)
+            if enables_requirement(payload["text"], requirement, mana_only):
+                links = matches[payload["card_id"]]
+                (links.mana if mana_only else links.regular).update(card_ids)
     return matches
 
 
@@ -68,15 +67,3 @@ def rank_additions(matches: dict[str, AdditionLinks], cards: dict[str, DeckCardP
 
     eligible = (key for key, card in cards.items() if matches[key].regular or (matches[key].mana and not card.is_land))
     return sorted(eligible, key=by_rank)[:10]
-
-
-def addition_enablers(links: tuple[Related, ...]) -> AdditionLinks:
-    result = AdditionLinks()
-    for link in links:
-        for pair in link.pairs:
-            cost = mana_cost(pair.target_state)
-            if cost is None:
-                result.regular.add(link.card_id)
-            elif can_contribute_mana(pair.source_state, cost):
-                result.mana.add(link.card_id)
-    return result
