@@ -46,6 +46,7 @@ test('TA-091 FR-16 MSG-21 NI-09.6: restores the previous count on save failure',
   })), user)
   await page.route('**/api/auth/me', route => route.fulfill({ json: user }))
   await page.route('**/api/decks/9', route => route.fulfill({ json: deck }))
+  await page.route('**/api/decks/9/synergy', route => route.fulfill({ json: { cards: [] } }))
   await page.route('**/api/decks/9/cards/sol-ring', async route => {
     expect(route.request().method()).toBe('PATCH')
     expect(route.request().postDataJSON()).toEqual({ list_name: 'main', action: 'decrease' })
