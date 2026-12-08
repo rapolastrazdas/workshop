@@ -18,7 +18,7 @@ from ..data.models import Deck, DeckCard
 from .auth import CurrentSession
 from .card_catalog import CardCatalog, CardCatalogUnavailable
 from .decks import Catalog, describe_card, parse_deck_id
-from .recommend_add import find_addition_links, rank_additions
+from .recommend_add import addition_enablers, find_addition_links, rank_additions
 from .synergy_graph import GRAPHS, STATE_FIELDS, CardSynergy, Related, SynergyGraph, build_graph
 
 router = APIRouter()
@@ -260,12 +260,11 @@ def recommend_additions(deck_id: str, session: CurrentSession, db: Db, states: S
     for key in ranked:
         card = cards[key]
         links = matches[key]
-        incoming = graph.with_card(key, candidate_states[key]).card(key).enabled_by
+        incoming = addition_enablers(graph.with_card(key, candidate_states[key]).card(key).enabled_by)
         recommendations.append({
             "card": card,
             "enables": recommendation_names(links.regular, set() if card.is_land else links.mana, names),
-            "enabled_by": recommendation_names({link.card_id for link in incoming if not link.mana},
-                                               {link.card_id for link in incoming if link.mana}, names),
+            "enabled_by": recommendation_names(incoming.regular, incoming.mana, names),
         })
     return {"analyzable": True, "recommendations": recommendations, "message": None if recommendations else MSG_27}
 

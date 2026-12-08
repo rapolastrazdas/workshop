@@ -11,7 +11,8 @@ import pytest
 
 from app.data import vector
 from app.domain.decks import describe_card
-from app.domain.recommend_add import find_addition_links, rank_additions
+from app.domain.mana_match import can_contribute_mana, mana_cost
+from app.domain.recommend_add import addition_enablers, find_addition_links, rank_additions
 from app.domain.synergy_graph import build_graph
 from qdrant_fake import FakeQdrant
 
@@ -31,7 +32,8 @@ def test_addition_matches_filter_colors_rank_distinct_cards_and_limit(monkeypatc
     monkeypatch.setattr(vector, "PAGE_SIZE", 3)
     main = [
         point("first", 1, "requires", X), point("first", 2, "requires", X),
-        point("second", 1, "requires", Y), point("second", 2, "requires", Z, mana=True),
+        point("second", 1, "requires", Y),
+        point("second", 2, "requires", Z, text="Requires: casting a creature spell with mana cost {G}", mana=True),
         point("first", 1, "creates", Z, text="Add {G}"),
     ]
     ordinary = [point(f"card-{index:02}", 1, "creates", X) for index in range(15)]
@@ -42,13 +44,14 @@ def test_addition_matches_filter_colors_rank_distinct_cards_and_limit(monkeypatc
         point("wrong-color", 1, "creates", X, colors=["G", "U"]),
         point("land", 1, "creates", Z, text="Add {G}"), point("mana", 1, "creates", Z, text="Add {G}"),
         point("not-mana", 1, "creates", Z, text="add a lore counter"),
+        point("colorless-mana", 1, "creates", Z, text="Add {C}"),
     ]
     qdrant = FakeQdrant()
     qdrant.add("states", {}, points)
     graph = build_graph(["first", "second"], main, 0.9, "test-model")
     with qdrant.client() as client:
         matches = find_addition_links(client, "states", graph, {"G", "R"})
-    assert not ({"first", "second", "wrong-color", "not-mana"} & matches.keys())
+    assert not ({"first", "second", "wrong-color", "not-mana", "colorless-mana"} & matches.keys())
     assert matches["best"].regular == {"first", "second"}
     assert matches["tie"].regular == {"first"} and matches["tie"].mana == {"second"}
     assert matches["card-14"].regular == {"first"}
@@ -59,3 +62,43 @@ def test_addition_matches_filter_colors_rank_distinct_cards_and_limit(monkeypatc
     ranked = rank_additions(matches, cards)
     assert len(ranked) == 10 and ranked[:2] == ["best", "tie"]
     assert rank_additions(matches, {key: cards[key] for key in ("land", "mana")}) == ["mana"]
+
+
+@pytest.mark.ta("TA-113")
+@pytest.mark.req("FR-23")
+@pytest.mark.parametrize(("effect", "requirement", "matches"), [
+    ("Add {C}", "{B}", False),
+    ("Add {C}", "{1}{B}", True),
+    ("Add {C}{C}", "{C}", True),
+    ("Add {W}, {B}, or {G}", "{B}", True),
+    ("Add {R}. Pay {B} to draw a card.", "{B}", False),
+    ("Add {G}", "{B/G}", True),
+    ("Add one mana of any color", "{C}", False),
+    ("Add one mana of any one type", "{C}", True),
+    ("Add three mana of any one color", "{B}, {T}", True),
+    ("Add {B}", "{0}", False),
+    ("Add {B}", "{T}", False),
+    ("Add {B}. Spend this mana only to cast creature spells", "casting a creature spell with mana cost {B}", True),
+    ("Add {B}. Spend this mana only to cast creature spells", "casting an enchantment spell with mana cost {B}", False),
+    ("Add two mana in any combination of colors. Spend this mana only to cast spells with flashback from a graveyard",
+     "casting a creature spell with mana cost {B}", False),
+])
+def test_mana_source_must_contribute_to_the_required_cost(effect, requirement, matches):
+    cost = mana_cost("Requires: " + requirement)
+    assert cost is not None
+    assert can_contribute_mana(effect, cost) is matches
+
+
+@pytest.mark.ta("TA-115")
+@pytest.mark.req("FR-26")
+def test_addition_explanation_ignores_incompatible_mana_links():
+    points = [
+        point("colorless", 1, "creates", X, text="Creates: Add {C}"),
+        point("black", 1, "creates", X, text="Creates: Add {B}"),
+        point("unrelated", 1, "creates", X, text="Creates: Draw a card"),
+        point("candidate", 0, "requires", X, text="Requires: casting a creature spell with mana cost {B}", mana=True),
+    ]
+    graph = build_graph(["colorless", "black", "unrelated", "candidate"], points, 0.9, "test-model")
+    links = addition_enablers(graph.card("candidate").enabled_by)
+    assert links.mana == {"black"}
+    assert not links.regular

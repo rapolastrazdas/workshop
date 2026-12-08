@@ -8,8 +8,9 @@ import httpx
 from ..data import vector
 from .card_catalog import MANA_COLORS
 from .decks import DeckCardPreviewOut
+from .mana_match import ManaCost, can_contribute_mana, mana_cost
 from .state_split import CREATES, REQUIRES
-from .synergy_graph import SynergyGraph, produces_mana
+from .synergy_graph import Related, SynergyGraph
 
 
 @dataclass
@@ -20,11 +21,17 @@ class AdditionLinks:
 
 def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGraph,
                         deck_colors: set[str]) -> dict[str, AdditionLinks]:
-    queries: dict[tuple[tuple[float, ...], bool], set[str]] = defaultdict(set)
+    queries: dict[tuple[tuple[float, ...], ManaCost | None], set[str]] = defaultdict(set)
     for index, state in enumerate(graph.states):
-        if state.kind != REQUIRES or state.rule_self_satisfied or index in graph.self_matched:
+        if state.kind != REQUIRES:
             continue
-        key = (tuple(graph.vectors[index].tolist()), state.mana_only)
+        cost = mana_cost(state.text) if state.mana_only else None
+        if state.mana_only:
+            if cost is None or not (cost.types or cost.generic):
+                continue
+        elif state.rule_self_satisfied or index in graph.self_matched:
+            continue
+        key = (tuple(graph.vectors[index].tolist()), cost)
         queries[key].add(state.card_id)
 
     excluded = [{"key": "card_id", "match": {"any": list(graph.card_ids)}}]
@@ -33,10 +40,10 @@ def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGra
         excluded.append({"key": "colors", "match": {"any": other_colors}})
     creations = {"key": "kind", "match": {"value": CREATES}}
     matches: dict[str, AdditionLinks] = defaultdict(AdditionLinks)
-    for (embedding, mana_only), card_ids in queries.items():
+    for (embedding, cost), card_ids in queries.items():
         must = [creations]
         fields = ["card_id"]
-        if mana_only:
+        if cost:
             must.append({"key": "text", "match": {"text": "add"}})
             fields.append("text")
         points = vector.matching_points(
@@ -44,9 +51,9 @@ def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGra
         )
         for point in points:
             payload = point["payload"]
-            if not mana_only:
+            if cost is None:
                 matches[payload["card_id"]].regular.update(card_ids)
-            elif produces_mana(payload["text"]):
+            elif can_contribute_mana(payload["text"], cost):
                 matches[payload["card_id"]].mana.update(card_ids)
     return matches
 
@@ -61,3 +68,15 @@ def rank_additions(matches: dict[str, AdditionLinks], cards: dict[str, DeckCardP
 
     eligible = (key for key, card in cards.items() if matches[key].regular or (matches[key].mana and not card.is_land))
     return sorted(eligible, key=by_rank)[:10]
+
+
+def addition_enablers(links: tuple[Related, ...]) -> AdditionLinks:
+    result = AdditionLinks()
+    for link in links:
+        for pair in link.pairs:
+            cost = mana_cost(pair.target_state)
+            if cost is None:
+                result.regular.add(link.card_id)
+            elif can_contribute_mana(pair.source_state, cost):
+                result.mana.add(link.card_id)
+    return result
