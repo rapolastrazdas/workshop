@@ -4,6 +4,7 @@ import ManaCost from './ManaCost.vue'
 
 defineProps<{ label: string; count: number; cards: DeckCard[]; disabled: boolean; maybeboard?: boolean }>()
 defineEmits<{
+  findSlot: [card: DeckCard]
   open: [card: DeckCard]
   edit: [card: DeckCard, action: DeckCardAction]
 }>()
@@ -30,6 +31,7 @@ defineEmits<{
             @click="$emit('edit', card, 'move')">{{ maybeboard ? '←' : '→' }}</button>
           <button type="button" :disabled="disabled" aria-label="Pašalinti" title="Pašalinti" @click="$emit('edit', card, 'remove')">×</button>
         </div>
+        <button v-if="maybeboard" class="button find-slot" :disabled="disabled" @click="$emit('findSlot', card)">Rasti vietą</button>
       </li>
     </ul>
   </section>
@@ -46,6 +48,7 @@ defineEmits<{
   align-items: center; gap: 7px; min-width: 0; padding: 5px 8px;
   border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-size: 14px;
 }
+.find-slot { grid-column: 1 / -1; justify-self: start; }
 .card-quantity { font-weight: 650; }
 .deck-card-name {
   min-width: 0; padding: 2px 0; border: 0; background: transparent; color: inherit;
