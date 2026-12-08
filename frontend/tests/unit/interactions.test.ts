@@ -24,10 +24,4 @@
 // Laukiama: MSG-37 su gebėjimo tekstu ir MSG-38
 // test('TA-107 FR-30 MSG-37 MSG-38: …')
 
-// TA-108 · TS-16 · V · neįgyvendinta
-// Įvestis: Visi paaiškinimų tekstai
-// Laukiama: Nėra statistinių terminų (draudžiamų žodžių sąrašas: „tikimybė“, „panašumas“,
-//   „koreliacija“, „%“, dešimtainiai skaičiai)
-// test('TA-108 NFR-52 UI-03: …')
-
 export {}
