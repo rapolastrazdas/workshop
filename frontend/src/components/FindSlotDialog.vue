@@ -4,7 +4,7 @@ import { api } from '../api'
 import type { DeckCard, DeckDetail } from '../decks'
 
 const props = defineProps<{ deckId: number; card: DeckCard }>()
-const emit = defineEmits<{ close: []; saved: [deck: DeckDetail] }>()
+const emit = defineEmits<{ close: []; saved: [deck: DeckDetail]; open: [oracleId: string] }>()
 const dialog = ref<HTMLDialogElement>()
 const candidates = ref<{ oracle_id: string; name: string; reason: string; image?: string | null }[]>([])
 const selected = ref('')
@@ -47,8 +47,10 @@ async function swap() {
     <p v-if="message" role="status">{{ message }}</p>
     <label v-for="candidate in candidates" :key="candidate.oracle_id" class="candidate">
       <input v-model="selected" type="radio" name="candidate" :value="candidate.oracle_id" :disabled="saving">
-      <img v-if="candidate.image" class="candidate-image" :src="candidate.image" :alt="candidate.name" width="72" loading="lazy">
-      <span><strong>{{ candidate.name }}</strong><br>{{ candidate.reason }}</span>
+      <img v-if="candidate.image" class="candidate-image" :src="candidate.image" :alt="candidate.name" width="488"
+        height="680" loading="lazy">
+      <span><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
+        @click.prevent.stop="emit('open', candidate.oracle_id)">{{ candidate.name }}</button><br>{{ candidate.reason }}</span>
     </label>
     <div class="dialog-actions">
       <button class="button" :disabled="saving" @click="emit('close')">Atšaukti</button>
@@ -58,6 +60,8 @@ async function swap() {
 </template>
 
 <style scoped>
-.candidate { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; }
-.candidate-image { display: block; flex-shrink: 0; width: 72px; height: auto; aspect-ratio: 488 / 680; object-fit: contain; border-radius: 4px; }
+/* Didelis paveikslėlis, kad kortos tekstą būtų galima perskaityti; siauruose ekranuose tekstas nukeliamas žemiau. */
+.candidate { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .8rem 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }
+.candidate span { flex: 1 1 180px; min-width: 0; line-height: 1.4; }
+.candidate-image { display: block; flex-shrink: 0; width: min(240px, 100%); height: auto; aspect-ratio: 488 / 680; object-fit: contain; border-radius: 10px; }
 </style>
