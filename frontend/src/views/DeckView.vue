@@ -33,6 +33,7 @@ type ListName = DeckCard['list_name']
 const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
 const saving = ref(false)
 const selectedCard = ref<{ card: DeckCardPreview; info?: CardInfo } | null>(null)
+const cardSearch = ref<InstanceType<typeof CardSearch>>()
 const recommendationKind = ref<RecommendationKind | null>(null)
 const recommendations = ref<Recommendations | null>(null)
 const recommendationsPending = ref(false)
@@ -219,7 +220,7 @@ watch(() => route.params.id, (id) => {
 
 <template>
   <section class="content-area deck-editor" :aria-busy="loading" aria-label="Kaladės redaktorius">
-    <CardSearch v-if="deck" editor @select="card => openCard(searchCard(card), card.info)">
+    <CardSearch v-if="deck" ref="cardSearch" editor @select="card => openCard(searchCard(card), card.info)">
       <template #actions="{ card }">
         <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'main', 'add')">+ Pagrindinis</button>
         <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'maybeboard', 'add')">+ Svarstomos</button>
@@ -236,7 +237,8 @@ watch(() => route.params.id, (id) => {
     </div>
     <template v-else-if="deck">
       <CardInfoDialog v-if="selectedCard" :key="selectedCard.card.oracle_id" :card-id="selectedCard.card.oracle_id"
-        :initial="selectedCard.info" editor @close="selectedCard = null">
+        :initial="selectedCard.info" editor @close="selectedCard = null"
+        @similar="name => cardSearch?.findSimilar(name)">
         <div class="card-info-list-actions">
           <div class="card-info-list-action" role="group" aria-label="Pagrindinių kortų kiekis">
             <span>Pagrindinės</span>
