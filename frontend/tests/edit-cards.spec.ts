@@ -82,6 +82,7 @@ test('TA-086 TA-088 TA-089 TA-090 TA-095 TA-226 FR-16 NI-09.1 NI-09.2 NI-09.3 NI
     const { deck } = await created.json()
     await page.addInitScript(value => sessionStorage.setItem('workshop.session', value), JSON.stringify(session))
     await page.goto(`/kalades/${deck.id}`)
+    await page.getByRole('button', { name: 'Sintaksė', exact: true }).click()
     await page.getByRole('searchbox').fill('Sol Ring')
     await page.getByRole('button', { name: 'Ieškoti' }).click()
     const hit = page.locator('.search-results li').filter({ has: page.getByText('Sol Ring', { exact: true }) })

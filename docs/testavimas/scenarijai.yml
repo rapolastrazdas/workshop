@@ -707,7 +707,6 @@ atvejai:
   failai:
   - backend/tests/test_scryfall_client.py
   - backend/tests/test_syntax_search.py
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-028
   ts: TS-05
@@ -717,10 +716,9 @@ atvejai:
   - NI-13.2
   - FR-18
   budas:
-  - I
+  - E
   failai:
   - frontend/tests/card-info.spec.ts
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-029
   ts: TS-05
@@ -732,12 +730,10 @@ atvejai:
   - UI-06
   budas:
   - I
-  - V
+  - E
   failai:
   - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
-  - frontend/tests/unit/search-bar.test.ts
   busena: planuojamas
 - id: TA-030
   ts: TS-05
@@ -751,7 +747,6 @@ atvejai:
   - I
   failai:
   - backend/tests/test_syntax_search.py
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-031
   ts: TS-05
@@ -779,8 +774,6 @@ atvejai:
   failai:
   - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
-  - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
 - id: TA-033
   ts: TS-05
@@ -795,9 +788,9 @@ atvejai:
   - I
   - E
   failai:
+  - backend/tests/test_scryfall_client.py
+  - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
-  - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
 - id: TA-034
   ts: TS-05
@@ -809,9 +802,11 @@ atvejai:
   - MSG-39
   budas:
   - I
+  - E
   failai:
+  - backend/tests/test_scryfall_client.py
+  - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-035
   ts: TS-05
@@ -823,9 +818,10 @@ atvejai:
   - MSG-26
   budas:
   - I
+  - E
   failai:
   - backend/tests/test_syntax_search.py
-  - backend/tests/integration/test_search_syntax.py
+  - frontend/tests/card-search.spec.ts
   busena: planuojamas
 - id: TA-036
   ts: TS-05
@@ -850,8 +846,8 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_rate_limit.py
-  busena: neįgyvendinta
-  pastaba: Visų režimų bendrai ribai reikia NI-14 ir NI-15. Sintaksės režimą tikrina TA-231.
+  busena: planuojamas
+  pastaba: Sintaksės ir natūralios kalbos režimus tikrina kartu; „Panašios kortos“ – su NI-15. Sintaksės režimą atskirai tikrina TA-231.
 - id: TA-038
   ts: TS-05
   ivestis: Svečias (be žetono) ieško visais trimis režimais
@@ -873,22 +869,24 @@ atvejai:
   reikalavimai:
   - FR-19
   - NFR-39
+  - NI-14.2
   budas:
   - I
   failai:
   - backend/tests/integration/test_search_semantic.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-040
   ts: TS-06
   ivestis: Korta su 3 užklausą atitinkančiomis būsenomis; dvipusė korta
   laukiama: Korta rezultatuose vieną kartą su didžiausiu panašumu; dvipusės kortos pusės sujungtos; rikiuojama mažėjančiai
   reikalavimai:
   - FR-19
+  - NI-14.3
   budas:
   - V
   failai:
   - backend/tests/unit/test_semantic_grouping.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-041
   ts: TS-06
   ivestis: Būsenos, kurių panašumas žemiau ir virš slenksčio; slenkstis pakeičiamas konfigūracijoje
@@ -896,11 +894,12 @@ atvejai:
   reikalavimai:
   - FR-19
   - NFR-56
+  - NI-14.2
   budas:
   - V
   failai:
   - backend/tests/unit/test_semantic_grouping.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-042
   ts: TS-06
   ivestis: Rezultato elementas
@@ -908,13 +907,14 @@ atvejai:
   reikalavimai:
   - FR-19
   - L-01
+  - NI-14.4
   budas:
   - I
   - E
   failai:
   - backend/tests/integration/test_search_semantic.py
   - frontend/tests/e2e/TS-06-semantine-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-043
   ts: TS-06
   ivestis: 200 ir 201 simbolio užklausa
@@ -922,13 +922,14 @@ atvejai:
   reikalavimai:
   - FR-19
   - UI-06
+  - NI-14.2
   budas:
   - I
   - V
   failai:
   - backend/tests/integration/test_search_semantic.py
   - frontend/tests/unit/search-bar.test.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-044
   ts: TS-06
   ivestis: Atidaromas L-01
@@ -936,11 +937,12 @@ atvejai:
   reikalavimai:
   - UI-06
   - UI-38
+  - NI-14.1
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-06-semantine-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-045
   ts: TS-06
   ivestis: Užklausa be rezultatų
@@ -952,7 +954,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_semantic.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-046
   ts: TS-07
   ivestis: Korta su 2 būsenomis, fiktyvūs vektoriai
@@ -963,7 +965,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_similarity.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-047
   ts: TS-07
   ivestis: Paieška pagal „Lightning Bolt“
@@ -976,7 +978,7 @@ atvejai:
   failai:
   - backend/tests/unit/test_similarity.py
   - backend/tests/integration/test_search_similar.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-048
   ts: TS-07
   ivestis: „ashnods altar“; neegzistuojantis pavadinimas; 150 ir 151 simbolio pavadinimas
@@ -988,7 +990,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_similar.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-049
   ts: TS-07
   ivestis: L-11 spaudžiama „Rasti panašias“ (taip pat svečiui)
@@ -1001,7 +1003,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-07-panasiu-kortu-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-050
   ts: TS-07
   ivestis: Redaktoriuje panašių kortų rezultatai
@@ -1013,7 +1015,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-07-panasiu-kortu-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-051
   ts: TS-08
   ivestis: '`GET /api/cards/{id}` būtybei'
@@ -1889,7 +1891,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-112
   ts: TS-17
   ivestis: 'Raudona-žalia kaladė; kandidatai: mėlyna, raudona, bespalvė, jau esanti pagrindinėse'
@@ -1900,7 +1902,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-113
   ts: TS-17
   ivestis: Kortai reikia tik manos
@@ -1911,7 +1913,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-114
   ts: TS-17
   ivestis: 15 tinkamų kandidatų
@@ -1923,7 +1925,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-115
   ts: TS-17
   ivestis: Kiekviena rekomendacija
@@ -1932,9 +1934,11 @@ atvejai:
   - FR-26
   budas:
   - V
+  - I
   failai:
   - backend/tests/unit/test_recommend_add.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_recommendations_api.py
+  busena: planuojamas
 - id: TA-116
   ts: TS-17
   ivestis: Kaladė be pagrindinių kortų; kaladė, kuriai nieko nerasta
@@ -1945,9 +1949,11 @@ atvejai:
   - MSG-29
   budas:
   - I
+  - E
   failai:
   - backend/tests/integration/test_recommendations_api.py
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
+  busena: planuojamas
 - id: TA-117
   ts: TS-17
   ivestis: Gautos rekomendacijos, nieko nepaspaudžiama; po to spaudžiama „Pridėti“
@@ -1962,7 +1968,7 @@ atvejai:
   - backend/tests/integration/test_recommendations_api.py
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
   busena: planuojamas
-  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-17 API.
+  pastaba: Integracinis testas vykdo rekomendacijų API su testiniais „Qdrant“ duomenimis. Naršyklės testas imituoja API atsakymus.
 - id: TA-118
   ts: TS-17
   ivestis: Atidarytas skydelis
@@ -1986,7 +1992,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_remove.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-120
   ts: TS-18
   ivestis: Kaladė, kurioje žemė neturi ryšių
@@ -1994,14 +2000,16 @@ atvejai:
   reikalavimai:
   - FR-24
   budas:
-  - V
+  - I
   failai:
-  - backend/tests/unit/test_recommend_remove.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  busena: planuojamas
 - id: TA-121
   ts: TS-18
   ivestis: 15 kandidatų
-  laukiama: Grąžinama 10, kiekvienas su tiksliu pagrindimo tekstu iš FR-24
+  laukiama: >-
+    Grąžinama 10 kandidatų su FR-24 pagrindimais. Savarankiškai kortai nurodoma,
+    ar ji neturi ryšių, sąveikauja tik per maną, ar turi kitų ryšių ir kiek jų yra.
   reikalavimai:
   - FR-24
   - FR-26
@@ -2009,7 +2017,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_recommend_remove.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-122
   ts: TS-18
   ivestis: Vientisa kaladė; kaladė be pagrindinių
@@ -2020,9 +2028,12 @@ atvejai:
   - MSG-29
   budas:
   - I
+  - E
   failai:
-  - backend/tests/integration/test_recommendations_api.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
+  busena: planuojamas
+  pastaba: Tikrinama tuščia kaladė ir kaladė be tinkamų kandidatų. Reikia patikslinti, kada susijusių nežemės kortų kaladė laikoma vientisa ir rekomendacijų teikti nereikia.
 - id: TA-123
   ts: TS-18
   ivestis: Spaudžiama „Išimti“, kortos kiekis 3
@@ -2034,10 +2045,10 @@ atvejai:
   - I
   - E
   failai:
-  - backend/tests/integration/test_recommendations_api.py
+  - backend/tests/integration/test_synergy_api.py
   - frontend/tests/e2e/TS-18-kortu-salinimo-rekomendacijos.spec.ts
   busena: planuojamas
-  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-18 API.
+  pastaba: Integracinis testas vykdo rekomendacijų API su testiniais „Qdrant“ duomenimis. Naršyklės testas imituoja API atsakymus.
 - id: TA-124
   ts: TS-19
   ivestis: Svarstoma korta, kuri įgalina vieną atsietą kaladės kortą
@@ -2108,7 +2119,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-130
   ts: TS-20
   ivestis: Grafas su 7 potinkliais
@@ -2119,7 +2130,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-131
   ts: TS-20
   ivestis: Du persidengiantys potinkliai, pasirenkamas vienas
@@ -2130,7 +2141,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-132
   ts: TS-20
   ivestis: Pasirinktas potinklis
@@ -2141,7 +2152,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-133
   ts: TS-20
   ivestis: Korta, nepriklausanti jokiai 3 klikai
@@ -2152,7 +2163,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-134
   ts: TS-20
   ivestis: Vienas potinklis; nė vieno; kaladė be pagrindinių
@@ -2168,7 +2179,7 @@ atvejai:
   failai:
   - backend/tests/integration/test_communities_api.py
   - frontend/tests/e2e/TS-20-kalades-isgryninimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-135
   ts: TS-20
   ivestis: Žymimieji langeliai; „Žymėti visas“; „Išimti“ ir „Perkelti į svarstomas“
@@ -2181,7 +2192,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-20-kalades-isgryninimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-136
   ts: TS-21
   ivestis: Būsenų poros su panašumu slenkstis − 0,01 ir + 0,01
@@ -2208,8 +2219,9 @@ atvejai:
   busena: planuojamas
 - id: TA-138
   ts: TS-21
-  ivestis: Manos gamybos būsena patenkina vien manos reikalavimą
-  laukiama: Ryšys pažymėtas kaip manos; žemės grafe dalyvauja
+  ivestis: Manos gamybos būsena patenkina vien manos reikalavimą (aktyvavimo kainą arba kortos manos kainą)
+  laukiama: Su aktyvavimo kaina iš manos ar burtu su {X} kaina ryšys pažymėtas kaip manos; kortos manos kaina
+    be {X} ryšio nesudaro; žemės grafe dalyvauja
   reikalavimai:
   - FR-22
   budas:
@@ -2283,8 +2295,8 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_recommendations_api.py
+  busena: planuojamas
 - id: TA-145
   ts: TS-22
   ivestis: Masinių duomenų fiktūra su žetonu, emblema, „Un“, „Alchemy“ ir 50 įprastų kortų
@@ -2780,6 +2792,7 @@ atvejai:
   laukiama: p95 ≤ 3 s
   reikalavimai:
   - NFR-38
+  - NI-14.5
   budas:
   - P
   failai:
@@ -3298,8 +3311,8 @@ atvejai:
   budas:
   - E
   failai:
-  - frontend/tests/card-info.spec.ts
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
+  busena: planuojamas
 - id: TA-229
   ts: TS-05
   ivestis: "Paieška atidaroma svečio puslapyje, „Mano kaladėse“ ir redaktoriuje"
@@ -3331,8 +3344,10 @@ atvejai:
   - MSG-40
   budas:
   - I
+  - E
   failai:
   - backend/tests/test_syntax_search.py
+  - frontend/tests/card-search.spec.ts
   busena: planuojamas
 - id: TA-232
   ts: TS-28

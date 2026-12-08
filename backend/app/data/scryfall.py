@@ -24,6 +24,12 @@ class InvalidSearch(Exception):
     pass
 
 
+def display_image(card: dict) -> str | None:
+    images = card.get("image_uris") or {}
+    return (images.get("display") or images.get("large") or images.get("grid")
+            or images.get("jpeg") or images.get("normal"))
+
+
 def _wait_for_turn() -> None:
     global _last_request
     with _lock:

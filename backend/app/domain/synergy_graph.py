@@ -4,10 +4,11 @@ Grafas sudaromas iš kortų būsenų, kurių vektoriai jau apskaičiuoti (NFR-39
 sudaromas, kai bent vienos A kuriamos ir bent vienos B reikalaujamos būsenos panašumas pasiekia
 slenkstį (NFR-30). Kortos ryšys su pačia savimi į grafą neįtraukiamas: jis naudojamas tik
 savarankiškumui nustatyti. Ryšys, kurį sudaro tik manos gamybos būsenos, patenkinančios vien manos
-reikalavimus, pažymimas kaip manos ryšys ir į ryšių skaičius neįskaičiuojamas (FR-29).
+reikalavimus, pažymimas kaip manos ryšys ir į ryšių skaičius neįskaičiuojamas (FR-29). Kortos manos
+kaina (be {X}) manos ryšio nesudaro: manos ryšys galimas tik su aktyvuojamo gebėjimo manos kaina ar burtu
+su {X} kaina (`is_mana_sink`).
 """
 
-import re
 import threading
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
@@ -16,21 +17,13 @@ from typing import Callable, Hashable, Iterable
 import networkx as nx
 import numpy as np
 
+from .mana_match import is_mana_sink
+from .state_match import enables_requirement
 from .state_split import BODY_ABILITY, CREATES, REQUIRES
 
 STATE_FIELDS = ["card_id", "key", "kind", "text", "ability_text", "mana_only", "rule_self_satisfied"]
 
-# Kuriama būsena gamina maną: „Add {G}“, „Add {C}{C}“, „Add one mana of any color“, „Add X mana …“.
-_MANA_PRODUCTION = re.compile(
-    r"\badd\s+(?:\{[^}]+\}|(?:one|two|three|four|five|x|that much|an amount of)\b[^.]*\bmana\b)",
-    re.IGNORECASE,
-)
-
 STATUSES = ("unknown", "self_sufficient", "isolated", "useless", "unenabled", "connected")
-
-
-def produces_mana(text: str) -> bool:
-    return bool(_MANA_PRODUCTION.search(text.removeprefix("Creates: ")))
 
 
 @dataclass(frozen=True)
@@ -47,10 +40,6 @@ class State:
     @property
     def is_body(self) -> bool:
         return self.ability.split(":")[1] == str(BODY_ABILITY)
-
-    @property
-    def mana_source(self) -> bool:
-        return self.kind == CREATES and produces_mana(self.text)
 
     @classmethod
     def from_point(cls, point: dict) -> "State":
@@ -73,6 +62,8 @@ class Pair:
     target_state: str
     similarity: float
     mana: bool
+    source_is_body: bool
+    target_is_casting_cost: bool
 
 
 @dataclass(frozen=True)
@@ -110,10 +101,23 @@ class SynergyGraph:
     states: tuple[State, ...]
     vectors: np.ndarray
     graph: nx.DiGraph
+    self_matched: frozenset[int] = frozenset()
     cards: dict[str, CardSynergy] = field(default_factory=dict)
+    _communities: dict[tuple[int, int, int], tuple["Community", ...]] = field(default_factory=dict, repr=False)
+    _communities_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def card(self, card_id: str) -> CardSynergy:
         return self.cards[card_id]
+
+    def communities(self, k: int = 3, limit: int = 5, top: int = 5,
+                    exclude: Iterable[str] = ()) -> tuple["Community", ...]:
+        """Sinergijų potinkliai (FR-28, SA-09); rezultatas laikomas kartu su grafu (NFR-41)."""
+        excluded = frozenset(exclude)
+        key = (k, limit, top, excluded)
+        with self._communities_lock:
+            if key not in self._communities:
+                self._communities[key] = find_communities(self.graph, k, limit, top, excluded)
+            return self._communities[key]
 
     def with_card(self, card_id: str, points: Iterable[dict]) -> "SynergyGraph":
         """Naujas grafas su papildoma korta (SA-10); šis grafas nekeičiamas."""
@@ -145,7 +149,8 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     vectors = np.array([vec for _, vec in ordered], dtype=np.float64) if ordered else np.empty((0, 0))
 
     creates = [i for i, s in enumerate(states) if s.kind == CREATES]
-    requires = [i for i, s in enumerate(states) if s.kind == REQUIRES]
+    requires = [i for i, s in enumerate(states)
+                if s.kind == REQUIRES and (not s.mana_only or is_mana_sink(s.text))]
     self_matched: set[int] = set()        # reikalaujamos būsenos, kurias patenkina pati korta
     deck_matched: set[int] = set()        # reikalaujamos būsenos, kurias patenkina kita kaladės korta
     best: dict[tuple[str, str], dict[tuple[str, str], Pair]] = defaultdict(dict)
@@ -153,13 +158,17 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
         similarity = vectors[creates] @ vectors[requires].T
         for row, column in np.argwhere(similarity >= threshold):
             source, target = states[creates[row]], states[requires[column]]
+            if not enables_requirement(source.text, target.text, target.mana_only):
+                continue
             if source.card_id == target.card_id:
                 self_matched.add(requires[column])
                 continue
             deck_matched.add(requires[column])
             score = round(float(similarity[row, column]), 6)
             pair = Pair(source.ability_text, target.ability_text, source.text, target.text, score,
-                        mana=source.mana_source and target.mana_only)
+                        mana=target.mana_only,
+                        source_is_body=source.is_body,
+                        target_is_casting_cost=target.is_body and target.mana_only)
             key = (source.ability, target.ability)
             links = best[(source.card_id, target.card_id)]
             old = links.get(key)
@@ -178,7 +187,7 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     for index, state in enumerate(states):
         by_card[state.card_id].append(index)
 
-    result = SynergyGraph(model_version, threshold, cards, states, vectors, graph)
+    result = SynergyGraph(model_version, threshold, cards, states, vectors, graph, frozenset(self_matched))
     for card_id in cards:
         result.cards[card_id] = _card_synergy(card_id, graph, states, by_card.get(card_id, []),
                                               self_matched, deck_matched)
@@ -230,6 +239,80 @@ def _card_synergy(card_id: str, graph: nx.DiGraph, states: tuple[State, ...], in
         enabled_by_count=sum(not r.mana for r in enabled_by), enables_count=sum(not r.mana for r in enables),
         enabled_by=enabled_by, enables=enables, abilities=tuple(ability_rows),
     )
+
+
+@dataclass(frozen=True)
+class Community:
+    """Sinergijų potinklis: numeris (pagal dydį, nuo 1), visos jo kortos ir labiausiai susijusios kortos."""
+    number: int
+    card_ids: tuple[str, ...]
+    top_card_ids: tuple[str, ...]
+
+
+def undirected_synergy(graph: nx.DiGraph) -> nx.Graph:
+    """FR-28: ryšys bet kuria kryptimi laikomas briauna; manos ryšiai ir ryšiai su pačia savimi neįskaičiuojami.
+
+    Briaunos svoris – didžiausias ne manos būsenų porų panašumas abiem kryptimis (be porų – 1).
+    """
+    result = nx.Graph()
+    result.add_nodes_from(sorted(graph.nodes))
+    for source, target, data in sorted(graph.edges(data=True), key=lambda edge: edge[:2]):
+        if source == target or data.get("mana"):
+            continue
+        weight = max((p.similarity for p in data.get("pairs", ()) if not p.mana), default=1.0)
+        if result.has_edge(source, target):
+            weight = max(weight, result[source][target]["weight"])
+        result.add_edge(source, target, weight=weight)
+    return result
+
+
+def find_communities(graph: nx.DiGraph, k: int = 3, limit: int = 5, top: int = 5,
+                     exclude: Iterable[str] = ()) -> tuple[Community, ...]:
+    """Iki `limit` didžiausių persidengiančių sinergijų potinklių (FR-28, SA-09).
+
+    Klikų perkoliacija tankiame kaladės grafe visą kaladę sujungia į vieną potinklį ir trunka per ilgai,
+    todėl potinklių branduoliai randami Louvain modularumo metodu (svertinis grafas, fiksuota pradinė
+    reikšmė, NFR-28). Persidengimas: korta priskiriama ir kitam potinkliui, jei bent pusė jos ryšių (ir ne
+    mažiau kaip k − 1) veda į jį. Iš potinklio šalinamos kortos, turinčios jame mažiau nei k − 1 ryšių,
+    o potinklis turi turėti bent k kortų (bent trys tarpusavyje susijusios kortos, kai k = 3).
+    `exclude` – kortos, kurios potinkliuose nedalyvauja (žemės: jų niekada nesiūloma išimti, o jų ryšiai,
+    pvz., „įeina į žaidimą“, sujungia visas temas į vieną).
+
+    Potinkliai rikiuojami pagal kortų skaičių (didžiausi – pirmi), o vienodo dydžio – pagal kortų ID,
+    todėl numeriai stabilūs. Kiekvienam parenkama `top` kortų, turinčių daugiausia ryšių potinklio viduje.
+    """
+    if k < 2:
+        raise ValueError("k must be at least 2")
+    undirected = undirected_synergy(graph)
+    undirected.remove_nodes_from([card for card in exclude if card in undirected])
+    undirected.remove_nodes_from([card for card in list(undirected) if not undirected.degree(card)])
+    if not undirected.number_of_edges():
+        return ()
+    parts = [set(part) for part in nx.community.louvain_communities(undirected, weight="weight", seed=0)]
+    grown = []
+    for part in parts:
+        members = set(part)
+        for card in undirected:
+            if card in part:
+                continue
+            inside = sum(1 for other in undirected[card] if other in part)
+            if inside >= max(k - 1, (undirected.degree(card) + 1) // 2):
+                members.add(card)
+        while True:   # branduolys: kiekviena korta turi bent k − 1 ryšių potinklio viduje
+            weak = {card for card in members if sum(1 for other in undirected[card] if other in members) < k - 1}
+            if not weak:
+                break
+            members -= weak
+        if len(members) >= k:
+            grown.append(tuple(sorted(members)))
+    found = sorted(set(grown), key=lambda members: (-len(members), members))
+    result = []
+    for number, members in enumerate(found[:limit], start=1):
+        inside = set(members)
+        degree = {card: sum(1 for other in undirected[card] if other in inside) for card in members}
+        ranked = sorted(members, key=lambda card: (-degree[card], card))
+        result.append(Community(number, members, tuple(ranked[:top])))
+    return tuple(result)
 
 
 class GraphCache:
