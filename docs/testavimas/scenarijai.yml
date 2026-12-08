@@ -707,7 +707,6 @@ atvejai:
   failai:
   - backend/tests/test_scryfall_client.py
   - backend/tests/test_syntax_search.py
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-028
   ts: TS-05
@@ -717,10 +716,9 @@ atvejai:
   - NI-13.2
   - FR-18
   budas:
-  - I
+  - E
   failai:
   - frontend/tests/card-info.spec.ts
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-029
   ts: TS-05
@@ -732,12 +730,10 @@ atvejai:
   - UI-06
   budas:
   - I
-  - V
+  - E
   failai:
   - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
-  - frontend/tests/unit/search-bar.test.ts
   busena: planuojamas
 - id: TA-030
   ts: TS-05
@@ -751,7 +747,6 @@ atvejai:
   - I
   failai:
   - backend/tests/test_syntax_search.py
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-031
   ts: TS-05
@@ -779,8 +774,6 @@ atvejai:
   failai:
   - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
-  - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
 - id: TA-033
   ts: TS-05
@@ -795,9 +788,9 @@ atvejai:
   - I
   - E
   failai:
+  - backend/tests/test_scryfall_client.py
+  - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
-  - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
 - id: TA-034
   ts: TS-05
@@ -809,9 +802,11 @@ atvejai:
   - MSG-39
   budas:
   - I
+  - E
   failai:
+  - backend/tests/test_scryfall_client.py
+  - backend/tests/test_syntax_search.py
   - frontend/tests/card-search.spec.ts
-  - backend/tests/integration/test_search_syntax.py
   busena: planuojamas
 - id: TA-035
   ts: TS-05
@@ -823,9 +818,10 @@ atvejai:
   - MSG-26
   budas:
   - I
+  - E
   failai:
   - backend/tests/test_syntax_search.py
-  - backend/tests/integration/test_search_syntax.py
+  - frontend/tests/card-search.spec.ts
   busena: planuojamas
 - id: TA-036
   ts: TS-05
@@ -3331,8 +3327,10 @@ atvejai:
   - MSG-40
   budas:
   - I
+  - E
   failai:
   - backend/tests/test_syntax_search.py
+  - frontend/tests/card-search.spec.ts
   busena: planuojamas
 - id: TA-232
   ts: TS-28

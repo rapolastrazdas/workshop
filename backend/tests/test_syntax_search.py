@@ -128,7 +128,7 @@ def test_search_distinguishes_invalid_empty_and_unavailable(client, monkeypatch,
 
 
 @pytest.mark.ta("TA-029", "TA-231")
-@pytest.mark.req("NI-13.3", "NI-13.6")
+@pytest.mark.req("NI-13.3", "NI-13.6", "MSG-40")
 def test_search_limit_is_per_ip_and_max_length_is_950(client, monkeypatch):
     http, _ = client
     now = [0]
