@@ -29,6 +29,8 @@ services:
       SYNERGY_THRESHOLD: ${SYNERGY_THRESHOLD:-}
       # Semantinės paieškos slenkstis (NI-14, NFR-56); tuščias – parinktas kartu su modeliu
       SEMANTIC_SEARCH_THRESHOLD: ${SEMANTIC_SEARCH_THRESHOLD:-}
+      # Panašių kortų paieškos slenkstis (NFR-56, NI-15); tuščias – parinktas kartu su modeliu
+      SIMILAR_CARDS_THRESHOLD: ${SIMILAR_CARDS_THRESHOLD:-}
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
       MODEL_VERSION: ${MODEL_VERSION:-}

@@ -33,7 +33,7 @@ export const searchModes: Record<SearchMode, { label: string; placeholder: strin
     label: 'Natūrali kalba', placeholder: 'Aprašykite efektą angliškai, pvz., draw a card when a creature dies', maxLength: 200, ai: true, available: true,
   },
   similar: {
-    label: 'Panašios kortos', placeholder: 'Įveskite kortos pavadinimą angliškai', maxLength: 150, ai: true, available: false,
+    label: 'Panašios kortos', placeholder: 'Įveskite kortos pavadinimą angliškai', maxLength: 150, ai: true, available: true,
   },
 }
 

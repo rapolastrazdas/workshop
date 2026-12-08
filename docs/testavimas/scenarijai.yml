@@ -965,7 +965,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_similarity.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-047
   ts: TS-07
   ivestis: Paieška pagal „Lightning Bolt“
@@ -978,7 +978,7 @@ atvejai:
   failai:
   - backend/tests/unit/test_similarity.py
   - backend/tests/integration/test_search_similar.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-048
   ts: TS-07
   ivestis: „ashnods altar“; neegzistuojantis pavadinimas; 150 ir 151 simbolio pavadinimas
@@ -990,7 +990,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_similar.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-049
   ts: TS-07
   ivestis: L-11 spaudžiama „Rasti panašias“ (taip pat svečiui)
@@ -1003,7 +1003,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-07-panasiu-kortu-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-050
   ts: TS-07
   ivestis: Redaktoriuje panašių kortų rezultatai
@@ -1015,7 +1015,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-07-panasiu-kortu-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-051
   ts: TS-08
   ivestis: '`GET /api/cards/{id}` būtybei'

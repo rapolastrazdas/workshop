@@ -195,13 +195,15 @@ def semantic_window(query: str, page: int, catalog: CardCatalog) -> dict:
 
 @router.get("/api/cards/search")
 def search(request: Request, q: str = Query(min_length=1, max_length=950),
-           page: int = Query(default=1, ge=1), mode: Literal["syntax", "natural"] = "syntax",
+           page: int = Query(default=1, ge=1), mode: Literal["syntax", "natural", "similar"] = "syntax",
            catalog: CardCatalog = Depends(get_card_catalog)):
     query = q.strip()
     if not query:
         raise HTTPException(422, "Įveskite paieškos užklausą.")
     if mode == "natural" and len(query) > semantic_search.MAX_QUERY_LENGTH:
         raise HTTPException(422, "Užklausa gali būti ne ilgesnė nei 200 simbolių.")
+    if mode == "similar":
+        return search_similar(request, query, page, catalog)
     limit_searches(request)
     if mode == "natural":
         try:
@@ -213,6 +215,19 @@ def search(request: Request, q: str = Query(min_length=1, max_length=950),
     except scryfall.InvalidSearch:
         raise HTTPException(400, "Užklausa neteisinga. Patikrinkite sintaksę.") from None
     except (httpx.HTTPError, ValueError, KeyError, CardCatalogUnavailable):
+        raise HTTPException(503, "Kortų paieška laikinai neveikia. Bandykite vėliau.") from None
+
+
+def search_similar(request: Request, name: str, page: int, catalog: CardCatalog) -> dict:
+    """Režimas „Panašios kortos“ (FR-20, NI-15); taikoma ta pati užklausų riba (NFR-68)."""
+    from . import similar_search
+
+    if len(name) > similar_search.NAME_LIMIT:
+        raise HTTPException(422, f"Kortos pavadinimas gali būti ne ilgesnis nei {similar_search.NAME_LIMIT} simbolių.")
+    limit_searches(request)
+    try:
+        return similar_search.search_page(name, page, catalog)
+    except (similar_search.SimilarUnavailable, CardCatalogUnavailable):
         raise HTTPException(503, "Kortų paieška laikinai neveikia. Bandykite vėliau.") from None
 
 
