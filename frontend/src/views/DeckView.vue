@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import CardSearch from "../components/CardSearch.vue"
 import CardInfoDialog from '../components/CardInfoDialog.vue'
+import CardSynergyPanel from '../components/CardSynergyPanel.vue'
+import { useDeckSynergy } from '../synergy'
 import DeckCardGroup from '../components/DeckCardGroup.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, ApiError } from '../api'
 import { dismissNotice, showNotice } from '../notices'
@@ -17,6 +19,8 @@ import type { RecommendationKind, Recommendations } from '../recommendations'
 
 const route = useRoute()
 const deck = ref<DeckDetail | null>(null)
+const savedDeck = ref<DeckDetail | null>(null)
+const { counts, error: synergyError, summaryReady } = useDeckSynergy(savedDeck)
 const loading = ref(true)
 const error = ref('')
 const notFound = ref(false)
@@ -51,7 +55,7 @@ async function loadRecommendations(kind: RecommendationKind, refreshGraph = fals
   recommendationsError.value = ''
   recommendationsPending.value = true
   try {
-    if (refreshGraph) await api(endpoint + '/synergy')
+    if (refreshGraph) await summaryReady()
     if (request !== latestRecommendationRequest) return
     const result = await api<Recommendations>(endpoint + '/recommendations/' + kind)
     if (request === latestRecommendationRequest) recommendations.value = result
@@ -64,6 +68,13 @@ async function loadRecommendations(kind: RecommendationKind, refreshGraph = fals
   } finally {
     if (request === latestRecommendationRequest) recommendationsPending.value = false
   }
+}
+
+async function showCardSuggestions() {
+  selectedCard.value = null
+  void loadRecommendations('additions')
+  await nextTick()
+  document.getElementById('recommendations-title')?.focus()
 }
 
 function closeRecommendations() {
@@ -111,7 +122,7 @@ async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCard
       body: JSON.stringify(action === 'add' ? { oracle_id: card.oracle_id, list_name, action } : { list_name, action }),
     })
     if (request === latestRequest) {
-      deck.value = updated
+      deck.value = savedDeck.value = updated
       if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
     }
   } catch (cause) {
@@ -167,7 +178,7 @@ async function load() {
   try {
     const result = await api<DeckDetail>(`/decks/${encodeURIComponent(String(route.params.id))}`)
     if (request === latestRequest) {
-      deck.value = result
+      deck.value = savedDeck.value = result
       if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
     }
   } catch (cause) {
@@ -186,7 +197,7 @@ async function load() {
 
 watch(() => route.params.id, (id) => {
   if (typeof id !== 'string') return
-  deck.value = null
+  deck.value = savedDeck.value = null
   report.value = consumeImport(Number(id))
   settingsOpen.value = false
   selectedCard.value = null
@@ -237,6 +248,10 @@ watch(() => route.params.id, (id) => {
             </div>
           </div>
         </div>
+        <template #analysis>
+          <CardSynergyPanel v-if="savedDeck" :deck="savedDeck" :card-id="selectedCard.card.oracle_id"
+            @suggest="showCardSuggestions" />
+        </template>
       </CardInfoDialog>
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
@@ -261,6 +276,7 @@ watch(() => route.params.id, (id) => {
               @click="loadRecommendations('removals')"><span aria-hidden="true">✦</span> Siūlyti šalinimus</button>
           </div>
           <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
+          <p v-if="synergyError" class="muted" role="status">{{ synergyError }}</p>
           <div class="deck-composition">
             <section class="editor-main">
               <h2>Pagrindinės kortos</h2>
@@ -269,12 +285,12 @@ watch(() => route.params.id, (id) => {
                 Ieškokite kortų arba importuokite kortų sąrašą.
               </p>
               <div v-if="mainGroups.length" class="editor-mana-groups">
-                <DeckCardGroup v-for="group in mainGroups" :key="group.label" v-bind="group"
+                <DeckCardGroup :counts="counts" v-for="group in mainGroups" :key="group.label" v-bind="group"
                   :disabled="saving || loading" @open="card => openCard(card)"
                   @edit="(card, action) => edit(card, card.list_name, action)" />
               </div>
             </section>
-            <DeckCardGroup label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
+            <DeckCardGroup :counts="counts" label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
               :disabled="saving || loading" maybeboard @open="card => openCard(card)"
               @edit="(card, action) => edit(card, card.list_name, action)" />
           </div>
