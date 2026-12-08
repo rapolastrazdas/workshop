@@ -1681,22 +1681,26 @@ atvejai:
   reikalavimai:
   - FR-17
   - NFR-11
+  - NI-12.2
   budas:
   - V
+  - I
   failai:
   - backend/tests/unit/test_card_list_export.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_deck_export.py
+  busena: planuojamas
 - id: TA-097
   ts: TS-14
   ivestis: Kaladė su svarstomomis ir be jų
   laukiama: Svarstomos po tuščios eilutės ir antraštės „Svarstomos“; jei jų nėra – dalies nėra
   reikalavimai:
   - FR-17
+  - NI-12.3
   budas:
   - V
   failai:
   - backend/tests/unit/test_card_list_export.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-098
   ts: TS-14
   ivestis: Atsitiktinės kaladės (hypothesis) eksportuojamos ir importuojamos į naują kaladę
@@ -1704,13 +1708,12 @@ atvejai:
   reikalavimai:
   - FR-17
   - FR-08
+  - NI-12.5
   budas:
-  - V
   - I
   failai:
-  - backend/tests/unit/test_card_list_export.py
   - backend/tests/integration/test_deck_export.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-099
   ts: TS-14
   ivestis: L-12 spaudžiama „Kopijuoti“
@@ -1719,11 +1722,12 @@ atvejai:
   - FR-17
   - MSG-22
   - L-12
+  - NI-12.4
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-14-kalades-eksportas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-100
   ts: TS-15
   ivestis: Spaudžiama „Ištrinti kaladę“
@@ -1874,7 +1878,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-111
   ts: TS-17
   ivestis: Kaladė su 2 nesavarankiškomis kortomis ir kandidatų fiktūra
@@ -1957,7 +1961,8 @@ atvejai:
   failai:
   - backend/tests/integration/test_recommendations_api.py
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
+  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-17 API.
 - id: TA-118
   ts: TS-17
   ivestis: Atidarytas skydelis
@@ -1970,7 +1975,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-119
   ts: TS-18
   ivestis: Kaladė su atsieta, nenaudinga, mažai ryšių turinčia ir savarankiška kortomis
@@ -2031,7 +2036,8 @@ atvejai:
   failai:
   - backend/tests/integration/test_recommendations_api.py
   - frontend/tests/e2e/TS-18-kortu-salinimo-rekomendacijos.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
+  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-18 API.
 - id: TA-124
   ts: TS-19
   ivestis: Svarstoma korta, kuri įgalina vieną atsietą kaladės kortą
@@ -2187,7 +2193,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-137
   ts: TS-21
   ivestis: Korta, patenkinanti savo reikalaujamą būseną
@@ -2199,7 +2205,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-138
   ts: TS-21
   ivestis: Manos gamybos būsena patenkina vien manos reikalavimą
@@ -2210,7 +2216,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-139
   ts: TS-21
   ivestis: Kaladė su svarstomomis kortomis
@@ -2222,7 +2228,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-140
   ts: TS-21
   ivestis: Ta pati kaladė, kortų tvarka sumaišyta, skaičiuojama 2 kartus
@@ -2233,7 +2239,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-141
   ts: TS-21
   ivestis: Kortai reikia 2 būsenų, kaladėje patenkinama tik viena
@@ -2244,7 +2250,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-142
   ts: TS-21
   ivestis: „Mulch“
@@ -2255,7 +2261,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_synergy_graph.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-143
   ts: TS-21
   ivestis: Du `GET /synergy` iš eilės; po to kortos pridėjimas ir `GET`
@@ -2266,7 +2272,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-144
   ts: TS-21
   ivestis: Grafo sudarymas
@@ -3243,11 +3249,12 @@ atvejai:
   laukiama: "Yra mygtukas „Eksportuoti“ pagal NI-12"
   reikalavimai:
   - NI-06.6
+  - NI-12.1
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-14-kalades-eksportas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-225
   ts: TS-13
   ivestis: "Kaladėje yra pagrindinių ir svarstomų kortų"
@@ -3326,4 +3333,32 @@ atvejai:
   - I
   failai:
   - backend/tests/test_syntax_search.py
+  busena: planuojamas
+- id: TA-232
+  ts: TS-28
+  ivestis: Bazinio, dabartinio išleisto ir naujo modelio rezultatai tais pačiais duomenimis
+  laukiama: Naujas išleidžiamas tik jei geresnis už bazinį ir patikimai geresnis už dabartinį (recall@10 bent +0,01, porinio bootstrap p ≤ 0,10), kitos metrikos ir sąveikų rūšys nenukrito daugiau nei leidžiama, testo aibė pakankama, artefaktas tvarkingas
+  reikalavimai:
+  - NI-25.2
+  - NI-25.4
+  - NFR-29
+  budas:
+  - V
+  failai:
+  - ml/tests/test_model_training.py
+  busena: planuojamas
+- id: TA-233
+  ts: TS-28
+  ivestis: Žinomi vektoriai; mokymo aibėje pasitaikančios ir nematytos užklausos; netinkami modelio vektoriai
+  laukiama: Ataskaitoje yra MRR, recall@1, recall nematytoms užklausoms, slenksčio F1 testavimo aibėje ir kiekvienos užklausos pataikymai; lygūs balai skaičiuojami prieš modelį; nenormuoti ar kitos dimensijos vektoriai aptinkami
+  reikalavimai:
+  - NI-25.1
+  - NI-25.2
+  - NI-25.4
+  - NFR-29
+  - NFR-55
+  budas:
+  - V
+  failai:
+  - ml/tests/test_model_training.py
   busena: planuojamas

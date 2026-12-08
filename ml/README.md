@@ -94,8 +94,11 @@ rankinėms poroms, paieškos aibė – visų kombinacijų kortų kuriamos būsen
 `recall@10_combos` / `_manual` pataikymu laiko tik tos pačios eilutės atsakymą,
 `recall@10_combos_any` / `_manual_any` – bet kurį duomenyse žinomą teisingą atsakymą tai
 pačiai užklausai (pvz., „When this card enters“ testavimo aibėje kartojasi 8 kartus su
-skirtingais atsakymais). Geriausia epocha renkama pagal `_any` validacijos aibėje,
-išleidimo sąlyga (NFR-29) nepakeista – griežtas recall.
+skirtingais atsakymais). Geriausia epocha renkama pagal `_any` validacijos aibėje.
+Be recall@10 ataskaitoje dar: `recall@1_combos`, `mrr_combos` / `mrr_manual`,
+`recall@10_combos_unseen` (tik testo užklausos, kurių teksto mokymo aibėje nėra),
+slenksčio F1 testavimo aibėje (`threshold.test_f1`) ir kiekvienos užklausos pataikymai (`hits@10`).
+Lygūs balai su neteisingais tekstais skaičiuojami prieš modelį.
 Slenkstis parenkamas validacijos aibėje pagal didžiausią F1; neigiamomis poromis
 nelaikomi žinomi teisingi atsakymai.
 
@@ -116,9 +119,25 @@ sėkmingo `training-data` paleidimo (`workflow_run`) arba rankiniu būdu
 (Actions → model-training → Run workflow; pažymėjus „Treniruoti…“ – priverstinai):
 
 1. paima rinkinius iš šakos `ml-data`;
-2. jei mokymo tripletų pagausėjo bent 200 (`RETRAIN_EVERY_TRIPLETS`), treniruoja,
-   vertina ir, jei suderintas modelis ne blogesnis už bazinį, įkelia jį į
-   GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
+2. jei mokymo tripletų pagausėjo bent 200 (`RETRAIN_EVERY_TRIPLETS`), parsisiunčia paskutinį
+   išleistą modelį (arba rankiniame paleidime nurodytą `champion` žymą), treniruoja, įvertina
+   bazinį, dabartinį ir naują modelius tais pačiais duomenimis ir, jei naujas praeina išleidimo
+   vartus, įkelia jį į GitHub Releases (`model-YYYYMMDD-HHMM-tN`, `model.tar.gz` ir `metrics.json`);
+
+   **Išleidimo vartai** (`evaluate.release_decision`, ribos – `config.RELEASE_RULES`), turi praeiti visi:
+   - testo aibėje ≥ 50 užklausų; modelio vektoriai baigtiniai, normuoti, pastovūs, tos pačios
+     dimensijos kaip bazinio, išsaugota 128 žetonų riba;
+   - geresnis už bazinį: griežtas recall@10 kombinacijoms ir rankinėms poroms (NFR-29);
+   - geresnis už dabartinį: `recall@10_combos_any` bent +0,02 ir porinio bootstrap
+     (10 000 imčių, tos pačios užklausos) vienpusė p ≤ 0,10 – pagerėjimas ne atsitiktinis.
+     Lyginama pagal „bet kuris teisingas“, nes griežtas recall@10 yra ~4 %: su 111 testo užklausų
+     tai 4–5 pataikymai, ir modelių skirtumas būna viena užklausa (triukšmas);
+   - kitos metrikos, palyginti su dabartiniu, nukrito ne daugiau nei leidžiama (griežtas recall 0,02,
+     rankinės poros 0,04, nematytos užklausos 0,03, MRR 0,02, slenksčio F1 teste 0,03);
+     nė viena sąveikos rūšis su ≥ 10 testo užklausų nenukrito daugiau nei 0,10.
+
+   Kai išleisto modelio dar nėra, lyginama tik su baziniu. Patikrų lentelė (`python -m model_training report`)
+   rodoma paleidimo „Summary“ ir išleidimo apraše;
 3. paskutinio treniravimo būseną (`work/model_state.json`) išsaugo šakoje `ml-data`.
 
 LLM žingsniai baigia darbą tarp užklausų paketų: `label` – po `LABEL_MINUTES` (150 min.,

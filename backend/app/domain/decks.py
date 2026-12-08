@@ -15,6 +15,11 @@ from ..data.models import Deck, DeckCard, User
 from .auth import EXPIRED_SESSION, CurrentSession
 from .card_catalog import MANA_COLORS, CardCatalog, CardCatalogUnavailable, get_card_catalog
 from .card_list import ImportResult, UnrecognizedLine, parse_card_list
+from .synergy_graph import forget_deck
+from .card_list import (
+    MAX_IMPORT_LENGTH, MAX_IMPORT_LINES, MAX_LINE_QUANTITY,
+    ImportResult, UnrecognizedLine, parse_card_list,
+)
 
 router = APIRouter()
 MAIN_CARD_LIMIT = int(os.getenv("MAIN_CARD_LIMIT", "500"))
@@ -40,14 +45,17 @@ class DeckListOut(BaseModel):
     decks: list[DeckOut]
 
 
-class DeckCardOut(BaseModel):
+class DeckCardPreviewOut(BaseModel):
     oracle_id: str
-    list_name: Literal["main", "maybeboard"]
-    quantity: int
     name: str | None
     mana_cost: str | None
     mana_value: float | None
     is_land: bool
+
+
+class DeckCardOut(DeckCardPreviewOut):
+    list_name: Literal["main", "maybeboard"]
+    quantity: int
 
 
 class DeckGroupOut(BaseModel):
@@ -120,9 +128,9 @@ def deck_summaries(decks: list[Deck], main_cards: list[DeckCard], colors_by_card
 
 
 def import_cards(db: Session, deck_id: int, card_list: str, catalog: CardCatalog) -> ImportResult:
-    if len(card_list.splitlines()) > 1000:
+    if len(card_list.splitlines()) > MAX_IMPORT_LINES:
         raise HTTPException(422, {"errors": {"card_list": TOO_MANY_LINES}})
-    if len(card_list) > 200_000:
+    if len(card_list) > MAX_IMPORT_LENGTH:
         raise HTTPException(422, {"errors": {"card_list": "Kortų sąrašas per ilgas."}})
     lines, unrecognized = parse_card_list(card_list)
     try:
@@ -212,6 +220,8 @@ def update_deck(deck_id: str, data: DeckSettings, session: CurrentSession, db: D
     db.flush()
     response = DeckWriteOut(deck=summarize_decks(db, [owned], catalog)[0], import_result=result)
     db.commit()
+    if result is not None:
+        forget_deck(owned.id)   # KD-12
     return response
 
 
@@ -225,6 +235,7 @@ def delete_deck(deck_id: str, data: DeckDeletion, session: CurrentSession, db: D
     # The existing foreign key removes main and maybeboard entries atomically.
     db.delete(owned)
     db.commit()
+    forget_deck(owned.id)
     return None
 
 
@@ -234,6 +245,63 @@ def deck(deck_id: str, session: CurrentSession, db: Db, catalog: Catalog):
     if owned is None:
         raise HTTPException(404, "Kaladė nerasta.")
     return deck_detail(owned, db, catalog)
+
+
+@router.get("/api/decks/{deck_id}/export")
+def export_deck(deck_id: str, session: CurrentSession, db: Db, catalog: Catalog) -> dict[str, str]:
+    detail = deck(deck_id, session, db, catalog)
+    return {"text": export_deck_text(detail)}
+
+
+def export_deck_text(detail: DeckDetailOut) -> str:
+    main = [card for group in detail.main_groups for card in group.cards]
+    maybeboard = [card for card in detail.cards if card.list_name == "maybeboard"]
+    cards = main + maybeboard
+    if any(not card.name for card in cards):
+        raise HTTPException(503, "Nepavyko gauti kortų duomenų. Bandykite dar kartą.")
+
+    section_lines = (2 if main else 1) if maybeboard else 0
+    line_count = section_lines + sum((card.quantity + MAX_LINE_QUANTITY - 1) // MAX_LINE_QUANTITY for card in cards)
+    if line_count > MAX_IMPORT_LINES:
+        raise HTTPException(422, TOO_MANY_LINES)
+
+    def lines(section: list[DeckCardOut]) -> list[str]:
+        result = []
+        for card in section:
+            full, remainder = divmod(card.quantity, MAX_LINE_QUANTITY)
+            result.extend([f"{MAX_LINE_QUANTITY} {card.name}"] * full)
+            if remainder:
+                result.append(f"{remainder} {card.name}")
+        return result
+
+    output = lines(main)
+    if maybeboard:
+        if output:
+            output.append("")
+        output.extend(["Svarstomos", *lines(maybeboard)])
+    text = "\n".join(output)
+    if len(text) > MAX_IMPORT_LENGTH:
+        raise HTTPException(422, "Kortų sąrašas per ilgas.")
+    return text
+
+
+def describe_card(oracle_id: str, payload: dict) -> DeckCardPreviewOut:
+    name = payload.get("name")
+    mana_cost = payload.get("mana_cost")
+    faces = payload.get("card_faces") or []
+    if not mana_cost and faces:
+        mana_cost = faces[0].get("mana_cost")
+    mana_value = payload.get("mana_value", payload.get("cmc"))
+    type_line = payload.get("type_line")
+    # Use the front face's card types, without subtypes such as Land in a name.
+    front_types = type_line.split("//", 1)[0].split("—", 1)[0].split() if isinstance(type_line, str) else []
+    return DeckCardPreviewOut(
+        oracle_id=oracle_id,
+        name=name if isinstance(name, str) and name.strip() else None,
+        mana_cost=mana_cost if isinstance(mana_cost, str) else None,
+        mana_value=mana_value if type(mana_value) in (int, float) and math.isfinite(mana_value) and mana_value >= 0 else None,
+        is_land="Land" in front_types,
+    )
 
 
 def deck_detail(owned: Deck, db: Session, catalog: CardCatalog):
@@ -250,30 +318,17 @@ def deck_detail(owned: Deck, db: Session, catalog: CardCatalog):
     summary = deck_summaries(
         [owned], [card for card in cards if card.list_name == "main"], CardCatalog.colors_from(payloads),
     )[0]
-    details = []
-    for card in cards:
-        payload = payloads.get(card.oracle_id, {})
-        name = payload.get("name")
-        mana_cost = payload.get("mana_cost")
-        faces = payload.get("card_faces") or []
-        if not mana_cost and faces:
-            mana_cost = faces[0].get("mana_cost")
-        mana_value = payload.get("mana_value", payload.get("cmc"))
-        type_line = payload.get("type_line")
-        # Use the front face's card types, without subtypes such as Land in a name.
-        front_types = type_line.split("//", 1)[0].split("—", 1)[0].split() if isinstance(type_line, str) else []
-        details.append(DeckCardOut(
-            oracle_id=card.oracle_id, list_name=card.list_name, quantity=card.quantity,
-            name=name if isinstance(name, str) and name.strip() else None,
-            mana_cost=mana_cost if isinstance(mana_cost, str) else None,
-            mana_value=mana_value if type(mana_value) in (int, float) and math.isfinite(mana_value) and mana_value >= 0 else None,
-            is_land="Land" in front_types,
-        ))
-    labels = ["0", "1", "2", "3", "4", "5", "6+", "Žemės", "Nežinoma manos vertė"]
+    details = [
+        DeckCardOut(**describe_card(card.oracle_id, payloads.get(card.oracle_id, {})).model_dump(),
+                    list_name=card.list_name, quantity=card.quantity)
+        for card in cards
+    ]
+    details.sort(key=lambda card: ((card.name or "").casefold(), card.oracle_id))
+    labels = ["0", "1", "2", "3", "4", "5", "6+", "Nežinoma manos vertė", "Žemės"]
     groups = [DeckGroupOut(label=label, count=0, cards=[]) for label in labels]
     for card in details:
         if card.list_name == "main":
-            index = 7 if card.is_land else 8 if card.mana_value is None else min(6, int(card.mana_value))
+            index = 8 if card.is_land else 7 if card.mana_value is None else min(6, int(card.mana_value))
             groups[index].cards.append(card)
             groups[index].count += card.quantity
     return DeckDetailOut(**summary.model_dump(), cards=details, main_groups=[group for group in groups if group.cards])
@@ -342,4 +397,5 @@ def edit_card(deck_id: str, data: CardEdit, session: CurrentSession, db: Db, cat
     db.flush()
     result = deck_detail(owned, db, catalog)
     db.commit()
+    forget_deck(owned.id)   # KD-12
     return result

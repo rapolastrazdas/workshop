@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from model_training.evaluate import (
-    best_checkpoint, better_than_base, choose_threshold, clean_negative, evaluate, known_positives, recall_any_at_k,
-    recall_at_k, share_over_limit, threshold_pairs,
+    best_checkpoint, better_than_base, choose_threshold, clean_negative, evaluate, known_positives, paired_bootstrap,
+    ranks, recall_any_at_k, recall_at_k, release_decision, share_over_limit, threshold_pairs,
 )
 from training_data import config
 
@@ -221,3 +221,167 @@ def test_training_smoke_with_tiny_model(tmp_path, monkeypatch):
     assert (output / "config.json").exists()
     selection = json.loads((config.MODEL_DIR / "selection.json").read_text())
     assert selection["best"] in selection["validation_recall"]
+
+
+# --- Išleidimo vartai: naujas modelis turi pralenkti ir bazinį, ir dabartinį išleistą (TA-232, TA-233) ---
+
+RULES = {"min_test_queries": 10, "primary": "combos", "min_gain": 0.01, "max_p": 0.10,
+         "tolerance": {"recall@10_manual": 0.04, "threshold.test_f1": 0.03},
+         "min_kind_queries": 10, "kind_tolerance": 0.10}
+
+
+def scored(hits: list[int], manual: float = 0.5, f1: float = 0.8, by_kind: dict | None = None) -> dict:
+    """Vertinimo rezultatas su žinomais kiekvienos užklausos pataikymais."""
+    return {"recall@10_combos": sum(hits) / len(hits), "recall@10_manual": manual,
+            "threshold": {"threshold": 0.7, "f1": f1, "test_f1": f1},
+            "recall@10_by_kind": by_kind or {"tokens": 0.5}, "recall@10_by_kind_n": {"tokens": len(hits)},
+            "hits@10": {"combos": hits, "manual": []}}
+
+
+BASE = scored([0] * 70 + [1] * 30, manual=0.3)
+CHAMPION = {"version": "model-20261205-1417-t1180", **scored([0] * 60 + [1] * 40)}
+
+
+def checks(decision: dict) -> dict[str, bool]:
+    return {c["check"]: c["passed"] for c in decision["checks"]}
+
+
+@pytest.mark.ta("TA-232")
+@pytest.mark.req("NI-25.2", "NFR-29")
+def test_paired_bootstrap_detects_real_improvement_but_not_noise():
+    old = [0] * 60 + [1] * 40
+    clear = paired_bootstrap(old, [0] * 45 + [1] * 55)            # +15 užklausų iš 100
+    assert clear["diff"] == 0.15 and clear["p"] < 0.01 and clear["ci90"][0] > 0
+    noise = paired_bootstrap(old, [0] * 59 + [1] * 41)            # +1 užklausa – atsitiktinumas
+    assert noise["diff"] == 0.01 and noise["p"] > 0.10
+    assert paired_bootstrap(old, old)["p"] == 1.0                  # tas pats modelis – ne geresnis
+    assert paired_bootstrap([], []) is None and paired_bootstrap([1], [1, 0]) is None
+
+
+@pytest.mark.ta("TA-232")
+@pytest.mark.req("NI-25.2", "NFR-29")
+def test_model_is_released_only_when_clearly_better_than_the_current_one():
+    better = scored([0] * 45 + [1] * 55)
+    decision = release_decision(BASE, better, 10, RULES, champion=CHAMPION)
+    assert decision["release"] and decision["champion"] == CHAMPION["version"]
+    assert checks(decision)["beats_champion"] and checks(decision)["better_than_base"]
+
+    slightly = scored([0] * 59 + [1] * 41)                          # geresnis už bazinį, bet ne už dabartinį
+    decision = release_decision(BASE, slightly, 10, RULES, champion=CHAMPION)
+    assert not decision["release"] and checks(decision) == {**checks(decision), "beats_champion": False}
+    assert checks(decision)["better_than_base"]
+
+    worse = scored([0] * 65 + [1] * 35)
+    assert not release_decision(BASE, worse, 10, RULES, champion=CHAMPION)["release"]
+    # Be dabartinio modelio (pirmas išleidimas) užtenka pralenkti bazinį.
+    assert release_decision(BASE, slightly, 10, RULES)["release"]
+
+
+@pytest.mark.ta("TA-232")
+@pytest.mark.req("NI-25.2", "NI-25.4", "NFR-29")
+def test_release_is_blocked_by_regressions_small_test_set_and_broken_artifact():
+    better = [0] * 45 + [1] * 55
+    manual_drop = scored(better, manual=0.40)                       # dabartinis 0.50, leidžiama -0.04
+    assert checks(release_decision(BASE, manual_drop, 10, RULES, champion=CHAMPION))[
+        "no_regression:recall@10_manual"] is False
+    f1_drop = scored(better, f1=0.70)
+    assert not release_decision(BASE, f1_drop, 10, RULES, champion=CHAMPION)["release"]
+    kind_drop = scored(better, by_kind={"tokens": 0.30})            # 100 užklausų rūšis nukrito 0.20
+    decision = release_decision(BASE, kind_drop, 10, RULES, champion=CHAMPION)
+    assert not checks(decision)["no_regression:by_kind"] and "tokens" in decision["checks"][-1]["detail"]
+
+    tiny = {**RULES, "min_test_queries": 500}
+    assert not checks(release_decision(BASE, scored(better), 10, tiny, champion=CHAMPION))["test_size"]
+    broken = release_decision(BASE, scored(better), 10, RULES, champion=CHAMPION,
+                              sanity={"finite": True, "dimension": False})
+    assert not broken["release"] and checks(broken)["sanity:dimension"] is False
+
+
+@pytest.mark.ta("TA-233")
+@pytest.mark.req("NI-25.2", "NI-25.4", "NFR-55")
+def test_evaluation_reports_mrr_unseen_queries_test_threshold_and_hits():
+    seen = {**TRIPLET, "anchor": {"text": "Requires: Whenever you gain life"}, "kind": "life",
+            "positive": {"text": "Creates: Gain 1 life"}}
+    data = {"train": [seen], "test": [TRIPLET, seen], "test_manual": [MANUAL], "validation": [TRIPLET]}
+    result = evaluate(encoder(VECTORS), data, CREATES, k=1)
+    assert result["hits@1"] == {"combos": [1, 1], "combos_any": [1, 1], "manual": [1]}
+    assert result["unseen_queries"] == 1 and result["recall@1_combos_unseen"] == 1.0   # tik TRIPLET
+    assert result["mrr_combos"] == 1.0 and result["mrr_manual"] == 1.0
+    assert result["recall@1_by_kind_n"] == {"dies_or_leaves": 1, "life": 2}
+    # Slenkstis parinktas validacijoje (tik TRIPLET); teste „gain life“ pora jo nepasiekia: F1 = 2/3.
+    assert result["threshold"]["f1"] == 1.0 and result["threshold"]["test_f1"] == 0.6667
+
+
+@pytest.mark.ta("TA-233")
+@pytest.mark.req("NI-25.2", "NFR-29")
+def test_ranks_count_ties_against_the_model():
+    encode = encoder(VECTORS)
+    corpus = ["Creates: Draw a card", "Creates: Gain 1 life"]       # abu statmeni užklausai – lygūs balai
+    assert ranks(encode, ["Requires: Whenever a creature dies"], [{"Creates: Gain 1 life"}], corpus) == [2]
+    assert ranks(encode, ["Requires: Whenever a creature dies"], [{"Creates: Sacrifice a creature"}],
+                 corpus) == [1]
+
+
+@pytest.mark.ta("TA-233")
+@pytest.mark.req("NI-25.1", "NFR-29")
+def test_sanity_checks_catch_unnormalized_or_wrong_size_vectors(monkeypatch):
+    import model_training.__main__ as cli
+
+    class Model:
+        max_seq_length = config.MAX_SEQ_TOKENS
+
+        def __init__(self, vectors):
+            self.vectors = np.asarray(vectors, float)
+
+        def encode(self, texts, **_):
+            return self.vectors[:len(texts)]
+
+    monkeypatch.setattr(cli, "corpus", lambda: ["a", "b"])
+    assert all(cli.sanity(Model([[1, 0, 0], [0, 1, 0]]), 3).values())
+    result = cli.sanity(Model([[2, 0], [0, 1]]), 3)
+    assert not result["normalized"] and not result["dimension"] and result["finite"]
+
+
+@pytest.mark.ta("TA-232")
+@pytest.mark.req("NI-25.2", "NFR-29")
+def test_champion_archive_is_unpacked_and_compared_in_report(tmp_path, monkeypatch):
+    import model_training.__main__ as cli
+
+    monkeypatch.setattr(config, "MODEL_DIR", tmp_path / "model")
+    source = tmp_path / "src" / "model"
+    source.mkdir(parents=True)
+    (source / "config.json").write_text("{}")
+    (source / "VERSION").write_text(CHAMPION["version"] + "\n")
+    archive = tmp_path / "model.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(source, arcname="model")
+    path, version = cli.load_champion(archive)
+    assert version == CHAMPION["version"] and (path / "config.json").exists()
+
+    tuned = scored([0] * 45 + [1] * 55)
+    metrics = {"base": BASE, "champion": CHAMPION, "tuned": tuned,
+               "release": release_decision(BASE, tuned, 10, RULES, champion=CHAMPION)}
+    (config.MODEL_DIR / "current").mkdir(parents=True)
+    (config.MODEL_DIR / "current" / "metrics.json").write_text(json.dumps(metrics))
+    text = cli.report()
+    assert text.startswith("Išleidžiamas: **taip**")
+    assert f"dabartinis `{CHAMPION['version']}`" in text and "| beats_champion | ✅ |" in text
+    assert "| recall@10 kombinacijos | 0.300 | 0.400 | 0.550 |" in text
+
+
+@pytest.mark.ta("TA-232")
+@pytest.mark.req("NI-25.2", "NFR-29")
+def test_champion_comparison_uses_configured_primary_metric():
+    """Numatytai lyginama pagal „bet kuris teisingas“: griežto recall skirtumas – viena užklausa (triukšmas)."""
+    def model(strict, any_hits):
+        return {**scored(strict), "recall@10_combos_any": sum(any_hits) / len(any_hits),
+                "hits@10": {"combos": strict, "combos_any": any_hits, "manual": []}}
+    champion = {"version": "model-a", **model([0] * 96 + [1] * 4, [0] * 78 + [1] * 22)}
+    tuned = model([0] * 95 + [1] * 5, [0] * 67 + [1] * 33)
+    strict_rules = RULES
+    any_rules = {**RULES, "primary": "combos_any"}
+    assert not checks(release_decision(BASE, tuned, 10, strict_rules, champion=champion))["beats_champion"]
+    decision = release_decision(BASE, tuned, 10, any_rules, champion=champion)
+    beats = next(c for c in decision["checks"] if c["check"] == "beats_champion")
+    assert beats["passed"] and beats["detail"].startswith("recall@10_combos_any 0.220 → 0.330")
+    assert config.RELEASE_RULES["primary"] == "combos_any"
