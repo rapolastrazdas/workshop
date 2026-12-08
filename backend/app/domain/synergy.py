@@ -448,6 +448,7 @@ def deck_communities(deck_id: str, session: CurrentSession, db: Db, states: Stat
     except CardCatalogUnavailable:
         raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
     eligible = {}
+    lands = {key for key in main if describe_card(key, metadata.get(key, {})).is_land}
     images = {key: card_image(payload) for key, payload in metadata.items()}
     for key in main:
         card = describe_card(key, metadata.get(key, {}))
@@ -456,7 +457,7 @@ def deck_communities(deck_id: str, session: CurrentSession, db: Db, states: Stat
     graph = deck_graph(owned, main, states)
     if all(graph.card(card_id).status == "unknown" for card_id in graph.card_ids):
         raise HTTPException(503, UNAVAILABLE)
-    found = graph.communities(k, MAX_COMMUNITIES, TOP_COMMUNITY_CARDS)
+    found = graph.communities(k, MAX_COMMUNITIES, TOP_COMMUNITY_CARDS, lands)
     message = MSG_41 if not found else MSG_31 if len(found) == 1 else None
     return CommunitiesOut(analyzable=True, message=message, k=k, communities=[
         CommunityOut(number=c.number, size=len(c.card_ids), cards=list(c.card_ids), top_cards=list(c.top_card_ids),
