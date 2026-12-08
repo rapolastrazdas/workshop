@@ -174,9 +174,27 @@ def delete_points(client: httpx.Client, name: str, ids: list[str]) -> None:
 
 
 def search(client: httpx.Client, name: str, query: list[float], limit: int,
-           must: list[dict] | None = None) -> list[dict]:
-    """Artimiausi taškai pagal vektorių (kosinusinis panašumas), su naudingąja informacija."""
-    body = {"query": query, "limit": limit, "with_payload": True}
-    if must:
-        body["filter"] = {"must": must}
+           must: list[dict] | None = None, score_threshold: float | None = None,
+           must_not: list[dict] | None = None, with_payload: bool | list[str] = True) -> list[dict]:
+    """Artimiausi taškai pagal vektorių (kosinusinis panašumas), su naudingąja informacija.
+    Nurodžius slenkstį, grąžinami tik taškai, kurių panašumas jį pasiekia (VD-04)."""
+    body = {"query": query, "limit": limit, "with_payload": with_payload}
+    if score_threshold is not None:
+        body["score_threshold"] = score_threshold
+    if must or must_not:
+        body["filter"] = {key: value for key, value in (("must", must), ("must_not", must_not)) if value}
     return request(client, "POST", f"{collection_path(name)}/points/query", json=body)["points"]
+
+
+def matching_points(client: httpx.Client, name: str, query: list[float], threshold: float,
+                    filters: dict, fields: list[str]) -> Iterator[dict]:
+    """Perskaito visus slenkstį pasiekiančius taškus dalimis."""
+    offset = 0
+    while True:
+        body = {"query": query, "score_threshold": threshold, "filter": filters,
+                "params": {"exact": True}, "with_payload": fields, "limit": PAGE_SIZE, "offset": offset}
+        points = request(client, "POST", f"{collection_path(name)}/points/query", json=body)["points"]
+        yield from points
+        if len(points) < PAGE_SIZE:
+            return
+        offset += len(points)

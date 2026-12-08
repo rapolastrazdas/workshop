@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -78,10 +78,6 @@ class DeckCreate(BaseModel):
 class DeckSettings(BaseModel):
     name: str | None = None
     card_list: str = ""
-
-
-class DeckDeletion(BaseModel):
-    name: str
 
 
 class CardListImport(BaseModel):
@@ -226,12 +222,10 @@ def update_deck(deck_id: str, data: DeckSettings, session: CurrentSession, db: D
 
 
 @router.delete("/api/decks/{deck_id}")
-def delete_deck(deck_id: str, data: DeckDeletion, session: CurrentSession, db: Db):
+def delete_deck(deck_id: str, session: CurrentSession, db: Db):
     owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id), Deck.user_id == session.user_id).with_for_update())
     if owned is None:
         raise HTTPException(404, "Kaladė nerasta.")
-    if data.name != owned.name:
-        raise HTTPException(422, {"errors": {"name": "Įvestas pavadinimas nesutampa su kaladės pavadinimu."}})
     # The existing foreign key removes main and maybeboard entries atomically.
     db.delete(owned)
     db.commit()
@@ -394,6 +388,83 @@ def edit_card(deck_id: str, data: CardEdit, session: CurrentSession, db: Db, cat
         card.quantity -= 1
     if any(row and row.quantity > MAX_CARD_QUANTITY for row in (card, target)):
         raise HTTPException(409, "Per didelis vienos kortos kiekis svarstomų kortų sąraše.")
+    db.flush()
+    result = deck_detail(owned, db, catalog)
+    db.commit()
+    forget_deck(owned.id)   # KD-12
+    return result
+
+class SlotSwap(BaseModel):
+    incoming: UUID
+    outgoing: UUID
+
+
+@router.post("/api/decks/{deck_id}/swap", response_model=DeckDetailOut)
+def swap_cards(deck_id: str, data: SlotSwap, session: CurrentSession, db: Db, catalog: Catalog):
+    owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id),
+                                         Deck.user_id == session.user_id).with_for_update())
+    if owned is None:
+        raise HTTPException(404, "Kaladė nerasta.")
+    incoming, outgoing = str(data.incoming), str(data.outgoing)
+    before = deck_detail(owned, db, catalog)
+    if incoming == outgoing or not any(card.oracle_id == outgoing and card.list_name == "main"
+                                       and card.name and not card.is_land for card in before.cards):
+        raise HTTPException(409, "Pasirinkta korta nebetinka pakeitimui.")
+    for card_id, source, destination in [(incoming, "maybeboard", "main"), (outgoing, "main", "maybeboard")]:
+        row = db.get(DeckCard, (owned.id, card_id, source))
+        if row is None:
+            raise HTTPException(409, "Kortos sąraše nebėra.")
+        target = db.get(DeckCard, (owned.id, card_id, destination))
+        if target is None:
+            db.add(DeckCard(deck_id=owned.id, oracle_id=card_id, list_name=destination, quantity=1))
+        elif target.quantity >= MAX_CARD_QUANTITY:
+            raise HTTPException(409, "Per didelis vienos kortos kiekis.")
+        else:
+            target.quantity += 1
+        if row.quantity == 1:
+            db.delete(row)
+        else:
+            row.quantity -= 1
+    db.flush()
+    result = deck_detail(owned, db, catalog)
+    db.commit()
+    forget_deck(owned.id)
+    return result
+
+
+class CardsChange(BaseModel):
+    """KD-13: kelių pagrindinių kortų pakeitimas viena užklausa (kaladės išgryninimas, FR-28)."""
+    action: Literal["remove", "move"]
+    oracle_ids: list[UUID] = Field(min_length=1, max_length=1000)
+
+
+@router.patch("/api/decks/{deck_id}/cards", response_model=DeckDetailOut)
+def change_cards(deck_id: str, data: CardsChange, session: CurrentSession, db: Db, catalog: Catalog):
+    """Visos nurodytų pagrindinių kortų kopijos išimamos arba perkeliamos į svarstomas vienoje transakcijoje."""
+    owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id),
+                                         Deck.user_id == session.user_id).with_for_update())
+    if owned is None:
+        raise HTTPException(404, "Kaladė nerasta.")
+    oracle_ids = sorted({str(oracle_id) for oracle_id in data.oracle_ids})
+    main = {row.oracle_id: row for row in db.scalars(select(DeckCard).where(
+        DeckCard.deck_id == owned.id, DeckCard.list_name == "main", DeckCard.oracle_id.in_(oracle_ids)))}
+    if len(main) != len(oracle_ids):
+        db.rollback()
+        raise HTTPException(409, "Kortos sąraše nėra.")
+    maybeboard = {oracle_id: db.get(DeckCard, (owned.id, oracle_id, "maybeboard")) for oracle_id in oracle_ids} \
+        if data.action == "move" else {}
+    for oracle_id in oracle_ids:
+        card, target = main[oracle_id], maybeboard.get(oracle_id)
+        if data.action == "remove":
+            db.delete(card)
+        elif target is None:
+            card.list_name = "maybeboard"
+        else:
+            if target.quantity + card.quantity > MAX_CARD_QUANTITY:
+                db.rollback()
+                raise HTTPException(409, "Per didelis vienos kortos kiekis svarstomų kortų sąraše.")
+            target.quantity += card.quantity
+            db.delete(card)
     db.flush()
     result = deck_detail(owned, db, catalog)
     db.commit()

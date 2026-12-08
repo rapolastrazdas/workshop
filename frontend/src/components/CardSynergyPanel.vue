@@ -5,7 +5,7 @@ import type { DeckDetail } from '../decks'
 import type { CardSynergy } from '../synergy'
 
 const props = defineProps<{ deck: DeckDetail; cardId: string }>()
-defineEmits<{ suggest: [] }>()
+defineEmits<{ suggest: []; open: [oracleId: string] }>()
 const detail = ref<CardSynergy | null>(null)
 const message = ref('')
 const retry = ref(0)
@@ -16,6 +16,10 @@ const sections = computed(() => [
 ])
 const missingEnablers = computed(() => detail.value && detail.value.enabled_by_count === 0 &&
   detail.value.abilities.some(ability => ability.needs_other_cards && !ability.works))
+
+function abilityLabel(text: string, fallback = 'Gebėjimo tekstas nepateiktas') {
+  return text.trim() ? `„${text}“` : fallback
+}
 
 watch(() => [props.deck, props.cardId, retry.value], async (_, __, cleanup) => {
   const controller = new AbortController()
@@ -46,7 +50,7 @@ watch(() => [props.deck, props.cardId, retry.value], async (_, __, cleanup) => {
       </p>
       <ul v-if="detail.abilities.length > 1">
         <li v-for="(ability, index) in detail.abilities" :key="index">
-          „{{ ability.ability_text }}“ –
+          {{ abilityLabel(ability.ability_text) }} –
           {{ !ability.needs_other_cards ? 'veikia savarankiškai.' : ability.works
             ? 'reikia kitų kortų ir kaladėje jų yra.' : 'reikia kitų kortų ir kaladėje jų trūksta.' }}
         </li>
@@ -56,10 +60,12 @@ watch(() => [props.deck, props.cardId, retry.value], async (_, __, cleanup) => {
         <p v-if="!section.cards.length" class="muted">Susijusių kortų nėra.</p>
         <ul v-else>
           <li v-for="card in section.cards" :key="card.oracle_id">
-            <strong>{{ names.get(card.oracle_id) || 'Nežinoma korta' }}</strong>
+            <strong><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
+              @click="$emit('open', card.oracle_id)">{{ names.get(card.oracle_id) || 'Nežinoma korta' }}</button></strong>
             <span v-if="card.mana"> · mana</span>
             <div v-for="(pair, index) in card.pairs" :key="index">
-              „{{ pair.source_ability }}“ → „{{ pair.target_ability }}“<span v-if="pair.mana && !card.mana"> · mana</span>
+              {{ abilityLabel(pair.source_ability, pair.source_is_body ? 'Kortos savybės' : undefined) }} →
+              {{ pair.target_is_casting_cost ? 'Kortos manos kaina' : abilityLabel(pair.target_ability) }}<span v-if="pair.mana && !card.mana"> · mana</span>
             </div>
           </li>
         </ul>

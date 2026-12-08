@@ -3,6 +3,7 @@ import CardSearch from "../components/CardSearch.vue"
 import CardInfoDialog from '../components/CardInfoDialog.vue'
 import CardSynergyPanel from '../components/CardSynergyPanel.vue'
 import { useDeckSynergy } from '../synergy'
+import FindSlotDialog from '../components/FindSlotDialog.vue'
 import DeckCardGroup from '../components/DeckCardGroup.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -16,6 +17,8 @@ import ImportResultDialog from '../components/ImportResultDialog.vue'
 import DeckSettingsDialog from '../components/DeckSettingsDialog.vue'
 import DeckRecommendations from '../components/DeckRecommendations.vue'
 import type { RecommendationKind, Recommendations } from '../recommendations'
+import DeckPurifyDialog from '../components/DeckPurifyDialog.vue'
+import type { PurificationAction } from '../purification'
 
 const route = useRoute()
 const deck = ref<DeckDetail | null>(null)
@@ -26,11 +29,14 @@ const error = ref('')
 const notFound = ref(false)
 const report = ref<ImportResult | null>(null)
 const settingsOpen = ref(false)
+const slotCard = ref<DeckCard | null>(null)
+const purifyOpen = ref(false)
 let latestRequest = 0
 type ListName = DeckCard['list_name']
 const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
 const saving = ref(false)
 const selectedCard = ref<{ card: DeckCardPreview; info?: CardInfo } | null>(null)
+const cardSearch = ref<InstanceType<typeof CardSearch>>()
 const recommendationKind = ref<RecommendationKind | null>(null)
 const recommendations = ref<Recommendations | null>(null)
 const recommendationsPending = ref(false)
@@ -102,6 +108,19 @@ function openCard(card: DeckCardPreview, info?: CardInfo) {
   selectedCard.value = { card, info }
 }
 
+// Kortos langas atidaromas virš rekomendacijų, išgryninimo ar vietos paieškos lango; juos uždarius
+// niekas neprarandama, nes tų langų būsena lieka nepakitusi.
+function openCardByName(name: string) {
+  const row = deck.value?.cards?.find(card => card.name === name)
+    ?? recommendations.value?.recommendations.find(item => item.card.name === name)?.card
+  if (row) openCard(row)
+}
+
+function openCardById(oracleId: string) {
+  const row = deck.value?.cards?.find(card => card.oracle_id === oracleId)
+  openCard(row ?? { oracle_id: oracleId, name: null, mana_cost: null, mana_value: null, is_land: false })
+}
+
 function selectedQuantity(list: ListName) {
   return deck.value?.cards?.find(card => card.oracle_id === selectedCard.value?.card.oracle_id && card.list_name === list)?.quantity ?? 0
 }
@@ -138,6 +157,37 @@ async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCard
   } finally { saving.value = false }
 }
 
+// NI-20, AL-07: visos pažymėtų pagrindinių kortų kopijos išimamos arba perkeliamos į svarstomas viena
+// užklausa; pakeitimas parodomas iš karto ir atšaukiamas, jei jo išsaugoti nepavyksta.
+async function applyPurification(action: PurificationAction, oracleIds: string[]) {
+  const current = deck.value
+  if (!current || saving.value || loading.value || !oracleIds.length) return
+  purifyOpen.value = false
+  dismissNotice()
+  let preview = current
+  for (const id of oracleIds) {
+    const card = current.cards?.find(row => row.oracle_id === id && row.list_name === 'main')
+    if (card) preview = previewDeckEdit(preview, card, 'main', action)
+  }
+  saving.value = true
+  const request = ++latestRequest
+  deck.value = preview
+  try {
+    const updated = await api<DeckDetail>('/decks/' + current.id + '/cards', {
+      method: 'PATCH', body: JSON.stringify({ action, oracle_ids: oracleIds }),
+    })
+    if (request === latestRequest) {
+      deck.value = savedDeck.value = updated
+      if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
+    }
+  } catch (cause) {
+    if (request === latestRequest) {
+      deck.value = current
+      if (!(cause instanceof ApiError && cause.status === 401)) showNotice(SAVE_ERROR, route.path, 'error')
+    }
+  } finally { saving.value = false }
+}
+
 function byCardName(left: DeckCard, right: DeckCard) {
   return (left.name ?? '').localeCompare(right.name ?? '', 'lt') || left.oracle_id.localeCompare(right.oracle_id)
 }
@@ -158,6 +208,13 @@ const mainGroups = computed(() => {
   }
   return groups.filter(group => group.count > 0)
 })
+
+function slotSaved(updated: DeckDetail) {
+  if (deck.value?.id !== updated.id) return
+  slotCard.value = null
+  deck.value = savedDeck.value = updated
+  if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
+}
 
 function settingsSaved(result: DeckWrite) {
   settingsOpen.value = false
@@ -201,7 +258,9 @@ watch(() => route.params.id, (id) => {
   deck.value = savedDeck.value = null
   report.value = consumeImport(Number(id))
   settingsOpen.value = false
+  purifyOpen.value = false
   selectedCard.value = null
+  slotCard.value = null
   closeRecommendations()
   void load()
 }, { immediate: true })
@@ -209,7 +268,7 @@ watch(() => route.params.id, (id) => {
 
 <template>
   <section class="content-area deck-editor" :aria-busy="loading" aria-label="Kaladės redaktorius">
-    <CardSearch v-if="deck" editor @select="card => openCard(searchCard(card), card.info)">
+    <CardSearch v-if="deck" ref="cardSearch" editor @select="card => openCard(searchCard(card), card.info)">
       <template #actions="{ card }">
         <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'main', 'add')">+ Pagrindinis</button>
         <button class="button" :disabled="saving || loading" @click="edit(searchCard(card), 'maybeboard', 'add')">+ Svarstomos</button>
@@ -226,7 +285,8 @@ watch(() => route.params.id, (id) => {
     </div>
     <template v-else-if="deck">
       <CardInfoDialog v-if="selectedCard" :key="selectedCard.card.oracle_id" :card-id="selectedCard.card.oracle_id"
-        :initial="selectedCard.info" editor @close="selectedCard = null">
+        :initial="selectedCard.info" editor @close="selectedCard = null"
+        @similar="name => cardSearch?.findSimilar(name)">
         <div class="card-info-list-actions">
           <div class="card-info-list-action" role="group" aria-label="Pagrindinių kortų kiekis">
             <span>Pagrindinės</span>
@@ -251,10 +311,14 @@ watch(() => route.params.id, (id) => {
         </div>
         <template #analysis>
           <CardSynergyPanel v-if="savedDeck" :deck="savedDeck" :card-id="selectedCard.card.oracle_id"
-            @suggest="showCardSuggestions" />
+            @suggest="showCardSuggestions" @open="openCardById" />
         </template>
       </CardInfoDialog>
+      <FindSlotDialog v-if="slotCard" :deck-id="deck.id" :card="slotCard" @close="slotCard = null" @saved="slotSaved"
+        @open="openCardById" />
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
+      <DeckPurifyDialog v-if="purifyOpen" :deck="deck" :saving="saving || loading"
+        @close="purifyOpen = false" @apply="applyPurification" @open="openCardById" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
       <div class="editor-columns" :class="{ 'with-recommendations': recommendationKind }">
         <div class="editor-content">
@@ -275,6 +339,8 @@ watch(() => route.params.id, (id) => {
             <button class="button ai-button" type="button" :aria-expanded="recommendationKind === 'removals'"
               :aria-controls="recommendationKind ? 'deck-recommendations' : undefined"
               @click="loadRecommendations('removals')"><span aria-hidden="true">✦</span> Siūlyti šalinimus</button>
+            <button class="button ai-button" type="button" aria-haspopup="dialog"
+              @click="selectedCard = null; purifyOpen = true"><span aria-hidden="true">✦</span> Išgryninti kaladę</button>
           </div>
           <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
           <p v-if="synergyError" class="muted" role="status">{{ synergyError }}</p>
@@ -292,7 +358,7 @@ watch(() => route.params.id, (id) => {
               </div>
             </section>
             <DeckCardGroup :counts="counts" label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
-              :disabled="saving || loading" maybeboard @open="card => openCard(card)"
+              :disabled="saving || loading" maybeboard @find-slot="slotCard = $event" @open="card => openCard(card)"
               @edit="(card, action) => edit(card, card.list_name, action)" />
           </div>
         </div>
@@ -300,7 +366,7 @@ watch(() => route.params.id, (id) => {
           :items="recommendations?.recommendations ?? []" :pending="recommendationsPending"
           :saving="saving || loading" :message="recommendationsMessage" :error="recommendationsError"
           @close="closeRecommendations" @retry="loadRecommendations(recommendationKind)"
-          @apply="applyRecommendation" />
+          @apply="applyRecommendation" @open="card => openCard(card)" @open-name="openCardByName" />
       </div>
     </template>
   </section>

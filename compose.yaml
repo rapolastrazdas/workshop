@@ -27,6 +27,12 @@ services:
       SEARCH_REQUESTS_PER_MINUTE: ${SEARCH_REQUESTS_PER_MINUTE:-30}
       # Sinergijos ryšio slenkstis (NFR-30, NFR-56); tuščias – parinktas kartu su modeliu
       SYNERGY_THRESHOLD: ${SYNERGY_THRESHOLD:-}
+      # Semantinės paieškos slenkstis (NI-14, NFR-56); tuščias – parinktas kartu su modeliu
+      SEMANTIC_SEARCH_THRESHOLD: ${SEMANTIC_SEARCH_THRESHOLD:-}
+      # Bendruomenių aptikimo parametras k – klikos dydis (FR-28, NFR-56)
+      COMMUNITY_K: ${COMMUNITY_K:-3}
+      # Panašių kortų paieškos slenkstis (NFR-56, NI-15); tuščias – parinktas kartu su modeliu
+      SIMILAR_CARDS_THRESHOLD: ${SIMILAR_CARDS_THRESHOLD:-}
       QDRANT_URL: http://qdrant:6333
       QDRANT_CARDS_COLLECTION: ${QDRANT_CARDS_COLLECTION:-cards}
       MODEL_VERSION: ${MODEL_VERSION:-}

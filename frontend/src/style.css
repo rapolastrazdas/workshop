@@ -95,3 +95,10 @@ main { flex: 1; display: flex; flex-direction: column; }
   .content-area { padding: 28px 16px; }
   .deck-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Kortos pavadinimas, kurį paspaudus atidaromas kortos informacijos langas. */
+.card-name-link {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650;
+  text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.card-name-link:hover, .card-name-link:focus-visible { color: #781ba1; text-decoration: underline; }

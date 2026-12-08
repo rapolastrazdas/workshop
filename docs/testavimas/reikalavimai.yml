@@ -203,7 +203,17 @@ reikalavimai:
   pavadinimas: "Laikomasi „Scryfall“ API taisyklių: siunčiamos antraštės „User-Agent“ ir „Accept“, ne daugiau kaip 10 užklausų per sekundę, atsakymai 24 valandas saugomi talpykloje."
 - id: NI-14
   pavadinimas: Semantinė kortų paieška pagal efektą (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-14.1
+  pavadinimas: "Paieškos lauke yra režimų perjungiklis „Sintaksė“ / „Natūrali kalba“ / „Panašios kortos“."
+- id: NI-14.2
+  pavadinimas: "Režimu „Natūrali kalba“ užklausa anglų kalba suderintu teksto įterpimo modeliu paverčiama vektoriumi, o „Qdrant“ duomenų bazėje randamos visos kortų būsenos, kurių panašumas į užklausą viršija paieškos slenkstį (gali keistis). Užklausa gali būti ne ilgesnė nei 200 simbolių."
+- id: NI-14.3
+  pavadinimas: "Kiekviena korta rodoma vieną kartą (kelių pusių korta – kaip viena korta), o rezultatai rikiuojami pagal artimiausios kortos būsenos panašumą."
+- id: NI-14.4
+  pavadinimas: "Prie kiekvieno rezultato nurodoma, kodėl jis atitinka užklausą: parodomas kortos gebėjimo, kuriam priklauso artimiausia užklausai būsena, originalus tekstas."
+- id: NI-14.5
+  pavadinimas: "Rezultatai pateikiami per 3 sekundes."
 - id: NI-15
   pavadinimas: Panašių kortų paieška (DI)
   busena: neįgyvendinta

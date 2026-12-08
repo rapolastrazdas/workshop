@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { candidate, deckPath, recommendationDeck } from '../fixtures/recommendation-deck'
 
@@ -5,6 +6,45 @@ const additions = '**' + deckPath + '/recommendations/additions'
 const result = { analyzable: true, recommendations: [{
   card: candidate, enables: ['Academy Manufactor'], enabled_by: ['Thraben Inspector'],
 }] }
+
+test('TA-116 TA-122 TA-118 FR-23 FR-24 MSG-29 L-13: tuščios kaladės skydeliai naudoja serverio rekomendacijas', async ({ page, request }) => {
+  const password = randomUUID()
+  const registration = await request.post('/api/auth/register', { data: {
+    email: `ni16-${randomUUID()}@example.com`, password, password_confirmation: password,
+  } })
+  expect(registration.status()).toBe(201)
+  const session = await registration.json()
+  const headers = { Authorization: `Bearer ${session.access_token}` }
+  try {
+    const creation = await request.post('/api/decks', { headers, data: { name: 'NI-16 patikra' } })
+    expect(creation.status()).toBe(201)
+    const { deck } = await creation.json()
+    const path = `/api/decks/${deck.id}`
+    const before = await (await request.get(path, { headers })).json()
+    await page.addInitScript(value => sessionStorage.setItem('workshop.session', value), JSON.stringify(session))
+    await page.goto(`/kalades/${deck.id}`)
+
+    for (const [kind, button, heading] of [
+      ['additions', 'Siūlyti kortas', 'Siūlomos kortos'],
+      ['removals', 'Siūlyti šalinimus', 'Siūlomi šalinimai'],
+    ]) {
+      const response = page.waitForResponse(resp => new URL(resp.url()).pathname === `${path}/recommendations/${kind}`)
+      const trigger = page.getByRole('button', { name: button })
+      await expect(trigger).toBeEnabled()
+      await trigger.click()
+      expect((await response).ok()).toBe(true)
+      const panel = page.getByRole('complementary', { name: heading })
+      await expect(panel.getByRole('status')).toHaveText('Kaladės analizei reikia bent vienos pagrindinės kortos.')
+      await expect(panel.getByRole('button', { name: /^(Pridėti|Išimti)$/ })).toHaveCount(0)
+      await panel.getByRole('button', { name: 'Uždaryti rekomendacijas' }).click()
+      await expect(panel).toHaveCount(0)
+    }
+
+    expect(await (await request.get(path, { headers })).json()).toEqual(before)
+  } finally {
+    expect((await request.delete('/api/auth/account', { headers, data: { password } })).status()).toBe(204)
+  }
+})
 
 test('TA-117 FR-27 NFR-75: rekomendacija pritaikoma tik paspaudus „Pridėti“', async ({ page }) => {
   const { events, read } = await recommendationDeck(page)
@@ -16,6 +56,9 @@ test('TA-117 FR-27 NFR-75: rekomendacija pritaikoma tik paspaudus „Pridėti“
   const before = await read()
   await page.getByRole('button', { name: 'Siūlyti kortas' }).click()
   const panel = page.getByRole('complementary', { name: 'Siūlomos kortos' })
+  // Ryšių sąrašai paslėpti, kol nepaspaudžiamas „Rodyti ryšius“.
+  await expect(panel.getByText(/Įgalina:/)).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Rodyti ryšius' }).click()
   await expect(panel.getByText('Įgalina: Academy Manufactor')).toBeVisible()
   await expect(panel.getByText('Įgalinama: Thraben Inspector')).toBeVisible()
   await expect(panel.getByRole('button', { name: /atmesti/i })).toHaveCount(0)

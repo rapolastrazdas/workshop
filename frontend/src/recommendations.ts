@@ -5,6 +5,7 @@ export type RecommendationKind = 'additions' | 'removals'
 // NI-17 ir NI-18 atsakymai pateikia jau surikiuotus pasiūlymus su kortų duomenimis.
 export type Recommendation = {
   card: DeckCardPreview
+  image?: string | null
   reason?: string
   enables?: string[]
   enabled_by?: string[]

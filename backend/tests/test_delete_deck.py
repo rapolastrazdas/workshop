@@ -9,15 +9,14 @@ from app.main import app
 from app.data.models import Deck, DeckCard
 
 NAME = "Hues & Clues"
-MISMATCH = "Įvestas pavadinimas nesutampa su kaladės pavadinimu."
 
 
 def auth(account):
     return {"Authorization": f"Bearer {account['access_token']}"}
 
 
-def remove(http, deck_id, account, name=NAME):
-    return http.request("DELETE", f"/api/decks/{deck_id}", headers=auth(account), json={"name": name})
+def remove(http, deck_id, account):
+    return http.delete(f"/api/decks/{deck_id}", headers=auth(account))
 
 
 @pytest.fixture
@@ -47,15 +46,12 @@ def deck_data(client):
     return http, factory, owner, other, ids
 
 
-@pytest.mark.parametrize("name", ["", "Hues & Clue", "hues & clues", " Hues & Clues "])
-def test_mismatch_does_not_change_deck_or_cards(deck_data, name):
+def test_deletion_needs_only_confirmation_without_name(deck_data):
     http, factory, owner, _, ids = deck_data
-    response = remove(http, ids[0], owner, name)
-    assert response.status_code == 422
-    assert response.json() == {"detail": {"errors": {"name": MISMATCH}}}
+    response = remove(http, ids[0], owner)
+    assert response.status_code == 200
     with factory() as db:
-        assert db.get(Deck, ids[0]).name == NAME
-        assert len(db.scalars(select(DeckCard)).all()) == 6
+        assert db.get(Deck, ids[0]) is None
 
 
 @pytest.mark.ta("TA-101")
@@ -78,7 +74,7 @@ def test_deletes_selected_deck_and_both_lists_but_keeps_other_decks_and_session(
 
 @pytest.mark.ta("TA-102")
 @pytest.mark.req("NI-07.3")
-def test_foreign_and_missing_decks_return_same_error_even_with_correct_name(deck_data):
+def test_foreign_and_missing_decks_return_same_error(deck_data):
     http, factory, owner, _, ids = deck_data
     foreign = remove(http, ids[2], owner)
     missing = remove(http, 2147483647, owner)
@@ -98,19 +94,10 @@ def test_deletion_requires_valid_session(deck_data, credential):
         headers = {"Authorization": "Bearer fake"}
     else:
         headers = header(expired_token(owner["access_token"]))
-    response = http.request("DELETE", f"/api/decks/{ids[0]}", headers=headers, json={"name": NAME})
+    response = http.delete(f"/api/decks/{ids[0]}", headers=headers)
     assert response.status_code == 401
     with factory() as db:
         assert db.get(Deck, ids[0]) is not None
-
-
-def test_name_is_checked_again_after_concurrent_rename(deck_data):
-    http, factory, owner, _, ids = deck_data
-    with factory() as db:
-        db.get(Deck, ids[0]).name = "Renamed"
-        db.commit()
-    assert remove(http, ids[0], owner).status_code == 422
-    assert remove(http, ids[0], owner, "Renamed").status_code == 200
 
 
 @pytest.mark.ta("TA-092")
