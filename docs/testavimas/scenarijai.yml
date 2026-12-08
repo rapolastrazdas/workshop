@@ -3298,8 +3298,8 @@ atvejai:
   budas:
   - E
   failai:
-  - frontend/tests/card-info.spec.ts
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
+  busena: planuojamas
 - id: TA-229
   ts: TS-05
   ivestis: "Paieška atidaroma svečio puslapyje, „Mano kaladėse“ ir redaktoriuje"
