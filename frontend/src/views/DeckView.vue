@@ -12,6 +12,8 @@ import { consumeImport, previewDeckEdit, type DeckCard, type DeckCardAction, typ
 import DeckColors from '../components/DeckColors.vue'
 import ImportResultDialog from '../components/ImportResultDialog.vue'
 import DeckSettingsDialog from '../components/DeckSettingsDialog.vue'
+import DeckRecommendations from '../components/DeckRecommendations.vue'
+import type { RecommendationKind, Recommendations } from '../recommendations'
 
 const route = useRoute()
 const deck = ref<DeckDetail | null>(null)
@@ -25,6 +27,55 @@ type ListName = DeckCard['list_name']
 const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
 const saving = ref(false)
 const selectedCard = ref<{ card: DeckCardPreview; info?: CardInfo } | null>(null)
+const recommendationKind = ref<RecommendationKind | null>(null)
+const recommendations = ref<Recommendations | null>(null)
+const recommendationsPending = ref(false)
+const recommendationsError = ref('')
+let latestRecommendationRequest = 0
+
+const recommendationsMessage = computed(() => {
+  if (!recommendations.value) return ''
+  if (!recommendations.value.analyzable) return 'Kaladės analizei reikia bent vienos pagrindinės kortos.'
+  if (recommendations.value.recommendations.length) return ''
+  return recommendationKind.value === 'additions'
+    ? 'Šiuo metu tinkamų kortų pasiūlyti nepavyko.'
+    : 'Kaladėje nėra kortų, kurias būtų verta išimti.'
+})
+
+async function loadRecommendations(kind: RecommendationKind, refreshGraph = false) {
+  if (!deck.value) return
+  const endpoint = '/decks/' + deck.value.id
+  const request = ++latestRecommendationRequest
+  recommendationKind.value = kind
+  recommendations.value = null
+  recommendationsError.value = ''
+  recommendationsPending.value = true
+  try {
+    if (refreshGraph) await api(endpoint + '/synergy')
+    if (request !== latestRecommendationRequest) return
+    const result = await api<Recommendations>(endpoint + '/recommendations/' + kind)
+    if (request === latestRecommendationRequest) recommendations.value = result
+  } catch (cause) {
+    if (request === latestRecommendationRequest && !(cause instanceof ApiError && cause.status === 401)) {
+      recommendationsError.value = cause instanceof ApiError && cause.status === 404
+        ? 'Rekomendacijos šiuo metu nepasiekiamos.'
+        : 'Nepavyko gauti rekomendacijų. Bandykite dar kartą.'
+    }
+  } finally {
+    if (request === latestRecommendationRequest) recommendationsPending.value = false
+  }
+}
+
+function closeRecommendations() {
+  ++latestRecommendationRequest
+  recommendationKind.value = null
+}
+
+function applyRecommendation(card: DeckCardPreview) {
+  const kind = recommendationKind.value
+  if (!kind || recommendationsPending.value) return
+  void edit(card, 'main', kind === 'additions' ? 'add' : 'decrease')
+}
 
 function searchCard(hit: SearchHit): DeckCardPreview {
   return {
@@ -59,7 +110,10 @@ async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCard
       method: action === 'add' ? 'POST' : 'PATCH',
       body: JSON.stringify(action === 'add' ? { oracle_id: card.oracle_id, list_name, action } : { list_name, action }),
     })
-    if (request === latestRequest) deck.value = updated
+    if (request === latestRequest) {
+      deck.value = updated
+      if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
+    }
   } catch (cause) {
     if (request === latestRequest) {
       deck.value = current
@@ -112,7 +166,10 @@ async function load() {
   notFound.value = false
   try {
     const result = await api<DeckDetail>(`/decks/${encodeURIComponent(String(route.params.id))}`)
-    if (request === latestRequest) deck.value = result
+    if (request === latestRequest) {
+      deck.value = result
+      if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
+    }
   } catch (cause) {
     if (request !== latestRequest) return
     if (cause instanceof ApiError && cause.status === 404) {
@@ -133,6 +190,7 @@ watch(() => route.params.id, (id) => {
   report.value = consumeImport(Number(id))
   settingsOpen.value = false
   selectedCard.value = null
+  closeRecommendations()
   void load()
 }, { immediate: true })
 </script>
@@ -182,33 +240,50 @@ watch(() => route.params.id, (id) => {
       </CardInfoDialog>
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
-      <header class="editor-heading">
-        <div>
-          <h1>{{ deck.name }}</h1>
-          <div class="editor-summary">
-            <DeckColors v-if="deck.card_count" :colors="deck.colors" :known="deck.colors_known" :card-count="deck.card_count" />
-            <p class="muted">Kortų: <strong>{{ deck.card_count }}</strong></p>
+      <div class="editor-columns" :class="{ 'with-recommendations': recommendationKind }">
+        <div class="editor-content">
+          <header class="editor-heading">
+            <div>
+              <h1>{{ deck.name }}</h1>
+              <div class="editor-summary">
+                <DeckColors v-if="deck.card_count" :colors="deck.colors" :known="deck.colors_known" :card-count="deck.card_count" />
+                <p class="muted">Kortų: <strong>{{ deck.card_count }}</strong></p>
+              </div>
+            </div>
+            <button class="button" :disabled="loading || saving" @click="settingsOpen = true">Nustatymai</button>
+          </header>
+          <div class="recommendation-actions">
+            <button class="button ai-button" type="button" :aria-expanded="recommendationKind === 'additions'"
+              :aria-controls="recommendationKind ? 'deck-recommendations' : undefined"
+              @click="loadRecommendations('additions')"><span aria-hidden="true">✦</span> Siūlyti kortas</button>
+            <button class="button ai-button" type="button" :aria-expanded="recommendationKind === 'removals'"
+              :aria-controls="recommendationKind ? 'deck-recommendations' : undefined"
+              @click="loadRecommendations('removals')"><span aria-hidden="true">✦</span> Siūlyti šalinimus</button>
           </div>
-        </div>
-        <button class="button" :disabled="loading || saving" @click="settingsOpen = true">Nustatymai</button>
-      </header>
-      <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
-      <div class="deck-composition">
-        <section class="editor-main">
-          <h2>Pagrindinės kortos</h2>
-          <p v-if="!loading && !error && mainGroups.length === 0" class="editor-empty muted">
-            {{ cards.length === 0 ? 'Kaladėje dar nėra kortų.' : 'Pagrindinių kortų dar nėra.' }}
-            Ieškokite kortų arba importuokite kortų sąrašą.
-          </p>
-          <div v-if="mainGroups.length" class="editor-mana-groups">
-            <DeckCardGroup v-for="group in mainGroups" :key="group.label" v-bind="group"
-              :disabled="saving || loading" @open="card => openCard(card)"
+          <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
+          <div class="deck-composition">
+            <section class="editor-main">
+              <h2>Pagrindinės kortos</h2>
+              <p v-if="!loading && !error && mainGroups.length === 0" class="editor-empty muted">
+                {{ cards.length === 0 ? 'Kaladėje dar nėra kortų.' : 'Pagrindinių kortų dar nėra.' }}
+                Ieškokite kortų arba importuokite kortų sąrašą.
+              </p>
+              <div v-if="mainGroups.length" class="editor-mana-groups">
+                <DeckCardGroup v-for="group in mainGroups" :key="group.label" v-bind="group"
+                  :disabled="saving || loading" @open="card => openCard(card)"
+                  @edit="(card, action) => edit(card, card.list_name, action)" />
+              </div>
+            </section>
+            <DeckCardGroup label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
+              :disabled="saving || loading" maybeboard @open="card => openCard(card)"
               @edit="(card, action) => edit(card, card.list_name, action)" />
           </div>
-        </section>
-        <DeckCardGroup label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
-          :disabled="saving || loading" maybeboard @open="card => openCard(card)"
-          @edit="(card, action) => edit(card, card.list_name, action)" />
+        </div>
+        <DeckRecommendations v-if="recommendationKind" :kind="recommendationKind"
+          :items="recommendations?.recommendations ?? []" :pending="recommendationsPending"
+          :saving="saving || loading" :message="recommendationsMessage" :error="recommendationsError"
+          @close="closeRecommendations" @retry="loadRecommendations(recommendationKind)"
+          @apply="applyRecommendation" />
       </div>
     </template>
   </section>
@@ -221,6 +296,11 @@ watch(() => route.params.id, (id) => {
 .editor-heading h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.15; }
 .editor-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .editor-summary p { margin: 0; }
+.recommendation-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.button.ai-button { gap: 6px; color: #781ba1; border-color: #781ba1; }
+.ai-button[aria-expanded="true"] { background: #f5eafa; }
+.editor-columns { display: grid; align-items: start; gap: 24px; }
+.editor-content { min-width: 0; }
 .deck-composition { display: grid; align-items: start; gap: 20px; }
 .editor-main { min-width: 0; }
 .editor-main > h2 { margin: 0 0 12px; font-size: 19px; }
@@ -232,6 +312,10 @@ watch(() => route.params.id, (id) => {
 }
 @media (min-width: 1440px) {
   .editor-mana-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1050px) {
+  .with-recommendations { grid-template-columns: minmax(0, 1fr) minmax(285px, 27%); }
+  .with-recommendations .editor-mana-groups { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
 }
 .card-info-list-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 18px; }
 .card-info-list-action, .card-info-quantity { display: flex; align-items: center; gap: 6px; }
