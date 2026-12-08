@@ -8,7 +8,7 @@ import httpx
 from ..data import vector
 from .card_catalog import MANA_COLORS
 from .decks import DeckCardPreviewOut
-from .mana_match import mana_cost
+from .mana_match import is_mana_sink, mana_cost
 from .state_match import enables_requirement
 from .state_split import CREATES, REQUIRES
 from .synergy_graph import SynergyGraph
@@ -28,7 +28,7 @@ def find_addition_links(client: httpx.Client, collection: str, graph: SynergyGra
             continue
         cost = mana_cost(state.text) if state.mana_only else None
         if state.mana_only:
-            if cost is None or not (cost.types or cost.generic):
+            if cost is None or not (cost.types or cost.generic) or not is_mana_sink(state.text):
                 continue
         elif state.rule_self_satisfied or index in graph.self_matched:
             continue
