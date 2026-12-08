@@ -121,7 +121,10 @@ def test_only_the_query_is_encoded_once_and_states_come_from_qdrant(semantic):
     assert natural(http, QUERY, page=2).status_code == 200      # „Rodyti daugiau“ – be naujo vektoriaus
     assert encoder.queries == [QUERY]
     query, = qdrant.queries
-    assert query["query"] == QUERY_VECTOR and query["score_threshold"] == 0.6
+    # Kandidatės ieškomos su sumažintu slenksčiu (kelių būsenų derinys), jų būsenos skaitomos su vektoriais.
+    assert query["query"] == QUERY_VECTOR and query["score_threshold"] == pytest.approx(0.45)
+    scroll, = qdrant.scrolls
+    assert scroll["with_vector"] is True and scroll["filter"]["must"][0]["key"] == "card_id"
 
 
 @pytest.mark.ta("TA-042")

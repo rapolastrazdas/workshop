@@ -41,7 +41,7 @@ def test_syntax_and_natural_language_searches_share_one_limit(client, monkeypatc
     monkeypatch.setattr(syntax_search, "RATE_LIMIT", 30)        # SEARCH_REQUESTS_PER_MINUTE
     monkeypatch.setattr(scryfall, "search_cards", lambda query, page: {"data": [], "has_more": False})
     monkeypatch.setattr(vectorizer, "get_encoder", lambda: Encoder())
-    monkeypatch.setattr(semantic_search, "find_states", lambda query, threshold, encoder: [])
+    monkeypatch.setattr(semantic_search, "find_states", lambda query, threshold, encoder: ([1.0], []))
     app.dependency_overrides[get_card_catalog] = Catalog
     for state in (syntax_search.cache, syntax_search.recent_searches, semantic_search.cache):
         state.clear()
