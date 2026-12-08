@@ -16,7 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.synergy_graph import build_graph, produces_mana
+from app.domain.mana_match import produces_mana
+from app.domain.synergy_graph import build_graph
 
 THRESHOLD = 0.8
 X, Y, Z, W = [1.0, 0, 0, 0], [0, 1.0, 0, 0], [0, 0, 1.0, 0], [0, 0, 0, 1.0]
@@ -124,16 +125,31 @@ def test_mana_production_is_recognized_from_the_state_text():
 
 @pytest.mark.ta("TA-138")
 @pytest.mark.req("FR-22")
-def test_non_mana_effect_matching_a_mana_cost_is_a_normal_link():
+def test_mana_cost_only_accepts_a_compatible_source():
     points = [state("Maker", 1, "creates", "create an artifact token", X),
               state("Artifact", 0, "creates", "Artifact, mana value 1", X),
-              state("Altar", 0, "requires", "casting an artifact spell with mana cost {3}", X, mana_only=True)]
+              state("Colorless", 1, "creates", "Add {C}", X),
+              state("Black", 1, "creates", "Add {B}", X),
+              state("Altar", 0, "requires", "casting an artifact spell with mana cost {B}", X, mana_only=True)]
     result = graph(points)
-    assert result.graph.edges[card_id("Maker"), card_id("Altar")]["mana"] is False
     altar = result.card(card_id("Altar"))
-    assert altar.enabled_by_count == 2
-    pair = next(link.pairs[0] for link in altar.enabled_by if link.card_id == card_id("Artifact"))
-    assert pair.source_is_body and pair.target_is_casting_cost
+    assert altar.enabled_by_count == 0
+    assert [link.card_id for link in altar.enabled_by] == [card_id("Black")]
+    assert altar.enabled_by[0].pairs[0].target_is_casting_cost
+
+
+@pytest.mark.parametrize(("effect", "requirement", "matches"), [
+    ('Enchanted land has "{T}: Add one mana of any color."',
+     "Whenever you cast a creature spell with mana value 3 or less", False),
+    ("Add {U}. Spend this mana only to cast creature spells", "Whenever you cast a creature spell", False),
+    ("You may cast a creature spell", "Whenever you cast a creature spell", True),
+    ("Copy target instant spell", "Whenever you cast or copy an instant spell", True),
+    ("you sacrifice a Treasure", "Whenever this card or another creature dies", False),
+    ("you sacrifice a creature", "Whenever this card or another creature dies", True),
+])
+def test_known_incompatible_events_do_not_form_a_link(effect, requirement, matches):
+    result = graph([state("Source", 1, "creates", effect, X), state("Target", 1, "requires", requirement, X)])
+    assert result.graph.has_edge(card_id("Source"), card_id("Target")) is matches
 
 
 @pytest.mark.ta("TA-139")
