@@ -3,6 +3,7 @@ import CardSearch from "../components/CardSearch.vue"
 import CardInfoDialog from '../components/CardInfoDialog.vue'
 import CardSynergyPanel from '../components/CardSynergyPanel.vue'
 import { useDeckSynergy } from '../synergy'
+import FindSlotDialog from '../components/FindSlotDialog.vue'
 import DeckCardGroup from '../components/DeckCardGroup.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -26,6 +27,7 @@ const error = ref('')
 const notFound = ref(false)
 const report = ref<ImportResult | null>(null)
 const settingsOpen = ref(false)
+const slotCard = ref<DeckCard | null>(null)
 let latestRequest = 0
 type ListName = DeckCard['list_name']
 const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
@@ -159,6 +161,13 @@ const mainGroups = computed(() => {
   return groups.filter(group => group.count > 0)
 })
 
+function slotSaved(updated: DeckDetail) {
+  if (deck.value?.id !== updated.id) return
+  slotCard.value = null
+  deck.value = savedDeck.value = updated
+  if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
+}
+
 function settingsSaved(result: DeckWrite) {
   settingsOpen.value = false
   imported(result)
@@ -202,6 +211,7 @@ watch(() => route.params.id, (id) => {
   report.value = consumeImport(Number(id))
   settingsOpen.value = false
   selectedCard.value = null
+  slotCard.value = null
   closeRecommendations()
   void load()
 }, { immediate: true })
@@ -254,6 +264,7 @@ watch(() => route.params.id, (id) => {
             @suggest="showCardSuggestions" />
         </template>
       </CardInfoDialog>
+      <FindSlotDialog v-if="slotCard" :deck-id="deck.id" :card="slotCard" @close="slotCard = null" @saved="slotSaved" />
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
       <div class="editor-columns" :class="{ 'with-recommendations': recommendationKind }">
@@ -292,7 +303,7 @@ watch(() => route.params.id, (id) => {
               </div>
             </section>
             <DeckCardGroup :counts="counts" label="Svarstomos kortos" :count="maybeboardCount" :cards="maybeboard"
-              :disabled="saving || loading" maybeboard @open="card => openCard(card)"
+              :disabled="saving || loading" maybeboard @find-slot="slotCard = $event" @open="card => openCard(card)"
               @edit="(card, action) => edit(card, card.list_name, action)" />
           </div>
         </div>

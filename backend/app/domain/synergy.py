@@ -233,3 +233,45 @@ def recommend_removals(deck_id: str, session: CurrentSession, db: Db, states: St
         for card in rank_removals(graph, eligible, 10)
     ]
     return {"analyzable": True, "recommendations": recommendations, "message": None if recommendations else MSG_28}
+
+
+@router.get("/api/decks/{deck_id}/recommendations/slot")
+def slot_candidates(deck_id: str, card_id: UUID, session: CurrentSession, db: Db, states: States, catalog: Catalog):
+    owned, main = owned_main_cards(deck_id, session, db)
+    incoming = str(card_id)
+    if not db.get(DeckCard, (owned, incoming, "maybeboard")):
+        raise HTTPException(409, "Kortos nėra svarstomų kortų sąraše.")
+    db.rollback()
+    if not main:
+        return {"candidates": [], "message": MSG_29}
+    try:
+        metadata = catalog.payloads_for(set(main), ["name", "type_line"])
+    except CardCatalogUnavailable:
+        raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
+    if any(not metadata.get(key, {}).get("type_line") for key in main):
+        raise HTTPException(503, "Trūksta kaladės kortų duomenų.")
+    previews = [describe_card(key, metadata[key]) for key in main]
+    nonlands = {card.oracle_id: card.name for card in previews if card.name and not card.is_land}
+    eligible = {key: name for key, name in nonlands.items() if key != incoming}
+    if not eligible:
+        message = "Nėra tinkamos kortos pakeitimui." if nonlands else "Tinkamų išimti kortų nerasta: kaladėje yra tik žemės kortos."
+        return {"candidates": [], "message": message}
+    ids = sorted(set(main) | {incoming})
+    try:
+        version, threshold = states.model()
+        points = states.states_for(ids)
+        if not points:
+            raise StatesUnavailable
+        graph = build_graph(ids, points, configured_threshold(threshold), version)
+    except StatesUnavailable:
+        raise HTTPException(503, UNAVAILABLE) from None
+    if graph.card(incoming).status == "unknown":
+        raise HTTPException(503, "Trūksta svarstomos kortos sąveikų duomenų.")
+    ranked = rank_removals(graph, eligible, 3)
+    return {
+        "candidates": [
+            {"oracle_id": card.card_id, "name": eligible[card.card_id], "reason": removal_reason(card)}
+            for card in ranked
+        ],
+        "message": None if ranked else "Trūksta kortų sąveikų duomenų.",
+    }
