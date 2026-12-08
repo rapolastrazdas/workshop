@@ -40,7 +40,7 @@ async function load() {
 
 onMounted(() => {
   dialog.value?.showModal()
-  void load()
+  if (!images.value.length) void load()
 })
 
 onBeforeUnmount(() => {

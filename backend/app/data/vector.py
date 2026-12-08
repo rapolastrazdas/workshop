@@ -180,3 +180,17 @@ def search(client: httpx.Client, name: str, query: list[float], limit: int,
     if must:
         body["filter"] = {"must": must}
     return request(client, "POST", f"{collection_path(name)}/points/query", json=body)["points"]
+
+
+def matching_points(client: httpx.Client, name: str, query: list[float], threshold: float,
+                    filters: dict, fields: list[str]) -> Iterator[dict]:
+    """Perskaito visus slenkstį pasiekiančius taškus dalimis."""
+    offset = 0
+    while True:
+        body = {"query": query, "score_threshold": threshold, "filter": filters,
+                "params": {"exact": True}, "with_payload": fields, "limit": PAGE_SIZE, "offset": offset}
+        points = request(client, "POST", f"{collection_path(name)}/points/query", json=body)["points"]
+        yield from points
+        if len(points) < PAGE_SIZE:
+            return
+        offset += len(points)

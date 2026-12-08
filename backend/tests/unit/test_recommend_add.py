@@ -7,34 +7,98 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
     @pytest.mark.req("FR-xx", ...)   # tik iš atvejo reikalavimų
 """
 
+import pytest
 
-# TA-111 · TS-17 · V · neįgyvendinta
-# Įvestis: Kaladė su 2 nesavarankiškomis kortomis ir kandidatų fiktūra
-# Laukiama: Siūlomos kortos, kurių kuriama būsena atitinka reikalaujamą; rikiuojama pagal įgalinamų
-#   kortų skaičių be manos ryšių; esant lygybei – pagal manos ryšius
-# @pytest.mark.ta("TA-111")
-# @pytest.mark.req("FR-23")
+from app.data import vector
+from app.domain.decks import describe_card
+from app.domain.mana_match import can_contribute_mana, mana_cost
+from app.domain.recommend_add import addition_enablers, find_addition_links, rank_additions
+from app.domain.synergy_graph import build_graph
+from qdrant_fake import FakeQdrant
 
-# TA-112 · TS-17 · V · neįgyvendinta
-# Įvestis: Raudona-žalia kaladė; kandidatai: mėlyna, raudona, bespalvė, jau esanti pagrindinėse
-# Laukiama: Siūlomos tik raudona ir bespalvė; esanti pagrindinėse atmesta
-# @pytest.mark.ta("TA-112")
-# @pytest.mark.req("FR-23")
+X, Y, Z = [[float(i == j) for j in range(3)] for i in range(3)]
 
-# TA-113 · TS-17 · V · neįgyvendinta
-# Įvestis: Kortai reikia tik manos
-# Laukiama: Siūlomi manos šaltiniai, bet ne žemės
-# @pytest.mark.ta("TA-113")
-# @pytest.mark.req("FR-23")
 
-# TA-114 · TS-17 · V · neįgyvendinta
-# Įvestis: 15 tinkamų kandidatų
-# Laukiama: Grąžinama 10
-# @pytest.mark.ta("TA-114")
-# @pytest.mark.req("FR-23", "L-13")
+def point(card, ability, kind, embedding, *, colors=(), text="", mana=False):
+    return {"id": f"{card}:{ability}:{kind}", "vector": embedding, "payload": {
+        "card_id": card, "key": f":{ability}:{kind}", "kind": kind, "colors": list(colors),
+        "text": text, "mana_only": mana,
+    }}
 
-# TA-115 · TS-17 · V · neįgyvendinta
-# Įvestis: Kiekviena rekomendacija
-# Laukiama: Pagrindime – kurias kaladės kortas siūloma korta įgalina ir kuriomis įgalinama
-# @pytest.mark.ta("TA-115")
-# @pytest.mark.req("FR-26")
+
+@pytest.mark.ta("TA-111", "TA-112", "TA-113", "TA-114")
+@pytest.mark.req("FR-23", "L-13")
+def test_addition_matches_filter_colors_rank_distinct_cards_and_limit(monkeypatch):
+    monkeypatch.setattr(vector, "PAGE_SIZE", 3)
+    main = [
+        point("first", 1, "requires", X), point("first", 2, "requires", X),
+        point("second", 1, "requires", Y),
+        point("second", 2, "requires", Z, text="Requires: casting a creature spell with mana cost {G}", mana=True),
+        point("first", 1, "creates", Z, text="Add {G}"),
+    ]
+    ordinary = [point(f"card-{index:02}", 1, "creates", X) for index in range(15)]
+    points = main + ordinary + [
+        point("best", 1, "creates", X, colors=["G"]), point("best", 2, "creates", Y, colors=["G"]),
+        point("tie", 1, "creates", X), point("tie", 2, "creates", Z, text="Add {G}"),
+        point("red", 1, "creates", X, colors=["R"]),
+        point("wrong-color", 1, "creates", X, colors=["G", "U"]),
+        point("land", 1, "creates", Z, text="Add {G}"), point("mana", 1, "creates", Z, text="Add {G}"),
+        point("not-mana", 1, "creates", Z, text="add a lore counter"),
+        point("colorless-mana", 1, "creates", Z, text="Add {C}"),
+    ]
+    qdrant = FakeQdrant()
+    qdrant.add("states", {}, points)
+    graph = build_graph(["first", "second"], main, 0.9, "test-model")
+    with qdrant.client() as client:
+        matches = find_addition_links(client, "states", graph, {"G", "R"})
+    assert not ({"first", "second", "wrong-color", "not-mana", "colorless-mana"} & matches.keys())
+    assert matches["best"].regular == {"first", "second"}
+    assert matches["tie"].regular == {"first"} and matches["tie"].mana == {"second"}
+    assert matches["card-14"].regular == {"first"}
+    assert matches["mana"].mana == {"second"}
+
+    cards = {key: describe_card(key, {"name": key, "type_line": "Land" if key == "land" else "Artifact"})
+             for key in matches}
+    ranked = rank_additions(matches, cards)
+    assert len(ranked) == 10 and ranked[:2] == ["best", "tie"]
+    assert rank_additions(matches, {key: cards[key] for key in ("land", "mana")}) == ["mana"]
+
+
+@pytest.mark.ta("TA-113")
+@pytest.mark.req("FR-23")
+@pytest.mark.parametrize(("effect", "requirement", "matches"), [
+    ("Add {C}", "{B}", False),
+    ("Add {C}", "{1}{B}", True),
+    ("Add {C}{C}", "{C}", True),
+    ("Add {W}, {B}, or {G}", "{B}", True),
+    ("Add {R}. Pay {B} to draw a card.", "{B}", False),
+    ("Add {G}", "{B/G}", True),
+    ("Add one mana of any color", "{C}", False),
+    ("Add one mana of any one type", "{C}", True),
+    ("Add three mana of any one color", "{B}, {T}", True),
+    ("Add {B}", "{0}", False),
+    ("Add {B}", "{T}", False),
+    ("Add {B}. Spend this mana only to cast creature spells", "casting a creature spell with mana cost {B}", True),
+    ("Add {B}. Spend this mana only to cast creature spells", "casting an enchantment spell with mana cost {B}", False),
+    ("Add two mana in any combination of colors. Spend this mana only to cast spells with flashback from a graveyard",
+     "casting a creature spell with mana cost {B}", False),
+])
+def test_mana_source_must_contribute_to_the_required_cost(effect, requirement, matches):
+    cost = mana_cost("Requires: " + requirement)
+    assert cost is not None
+    assert can_contribute_mana(effect, cost) is matches
+
+
+@pytest.mark.ta("TA-115")
+@pytest.mark.req("FR-26")
+def test_addition_explanation_ignores_incompatible_mana_links():
+    points = [
+        point("colorless", 1, "creates", X, text="Creates: Add {C}"),
+        point("black", 1, "creates", X, text="Creates: Add {B}"),
+        point("unrelated", 1, "creates", X, text="Creates: Draw a card"),
+        point("candidate", 0, "requires", X, text="Requires: casting a creature spell with mana cost {B}", mana=True),
+    ]
+    graph = build_graph(["colorless", "black", "unrelated", "candidate"], points, 0.9, "test-model")
+    links = addition_enablers(graph.card("candidate").enabled_by)
+    assert links.mana == {"black"}
+    assert not links.regular
