@@ -109,12 +109,14 @@ class SynergyGraph:
     def card(self, card_id: str) -> CardSynergy:
         return self.cards[card_id]
 
-    def communities(self, k: int = 3, limit: int = 5, top: int = 5) -> tuple["Community", ...]:
+    def communities(self, k: int = 3, limit: int = 5, top: int = 5,
+                    exclude: Iterable[str] = ()) -> tuple["Community", ...]:
         """Sinergijų potinkliai (FR-28, SA-09); rezultatas laikomas kartu su grafu (NFR-41)."""
-        key = (k, limit, top)
+        excluded = frozenset(exclude)
+        key = (k, limit, top, excluded)
         with self._communities_lock:
             if key not in self._communities:
-                self._communities[key] = find_communities(self.graph, k, limit, top)
+                self._communities[key] = find_communities(self.graph, k, limit, top, excluded)
             return self._communities[key]
 
     def with_card(self, card_id: str, points: Iterable[dict]) -> "SynergyGraph":
@@ -248,27 +250,62 @@ class Community:
 
 
 def undirected_synergy(graph: nx.DiGraph) -> nx.Graph:
-    """FR-28: ryšys bet kuria kryptimi laikomas briauna; manos ryšiai ir ryšiai su pačia savimi neįskaičiuojami."""
+    """FR-28: ryšys bet kuria kryptimi laikomas briauna; manos ryšiai ir ryšiai su pačia savimi neįskaičiuojami.
+
+    Briaunos svoris – didžiausias ne manos būsenų porų panašumas abiem kryptimis (be porų – 1).
+    """
     result = nx.Graph()
     result.add_nodes_from(sorted(graph.nodes))
     for source, target, data in sorted(graph.edges(data=True), key=lambda edge: edge[:2]):
-        if source != target and not data.get("mana"):
-            result.add_edge(source, target)
+        if source == target or data.get("mana"):
+            continue
+        weight = max((p.similarity for p in data.get("pairs", ()) if not p.mana), default=1.0)
+        if result.has_edge(source, target):
+            weight = max(weight, result[source][target]["weight"])
+        result.add_edge(source, target, weight=weight)
     return result
 
 
-def find_communities(graph: nx.DiGraph, k: int = 3, limit: int = 5, top: int = 5) -> tuple[Community, ...]:
-    """Klikų perkoliacija („k_clique_communities“, SA-09): iki `limit` didžiausių persidengiančių potinklių.
+def find_communities(graph: nx.DiGraph, k: int = 3, limit: int = 5, top: int = 5,
+                     exclude: Iterable[str] = ()) -> tuple[Community, ...]:
+    """Iki `limit` didžiausių persidengiančių sinergijų potinklių (FR-28, SA-09).
+
+    Klikų perkoliacija tankiame kaladės grafe visą kaladę sujungia į vieną potinklį ir trunka per ilgai,
+    todėl potinklių branduoliai randami Louvain modularumo metodu (svertinis grafas, fiksuota pradinė
+    reikšmė, NFR-28). Persidengimas: korta priskiriama ir kitam potinkliui, jei bent pusė jos ryšių (ir ne
+    mažiau kaip k − 1) veda į jį. Iš potinklio šalinamos kortos, turinčios jame mažiau nei k − 1 ryšių,
+    o potinklis turi turėti bent k kortų (bent trys tarpusavyje susijusios kortos, kai k = 3).
+    `exclude` – kortos, kurios potinkliuose nedalyvauja (žemės: jų niekada nesiūloma išimti, o jų ryšiai,
+    pvz., „įeina į žaidimą“, sujungia visas temas į vieną).
 
     Potinkliai rikiuojami pagal kortų skaičių (didžiausi – pirmi), o vienodo dydžio – pagal kortų ID,
-    todėl tas pats grafas visada duoda tą pačią tvarką ir numerius (NFR-28). Kiekvienam parenkama `top`
-    kortų, turinčių daugiausia ryšių potinklio viduje.
+    todėl numeriai stabilūs. Kiekvienam parenkama `top` kortų, turinčių daugiausia ryšių potinklio viduje.
     """
     if k < 2:
         raise ValueError("k must be at least 2")
     undirected = undirected_synergy(graph)
-    found = [tuple(sorted(members)) for members in nx.community.k_clique_communities(undirected, k)]
-    found.sort(key=lambda members: (-len(members), members))
+    undirected.remove_nodes_from([card for card in exclude if card in undirected])
+    undirected.remove_nodes_from([card for card in list(undirected) if not undirected.degree(card)])
+    if not undirected.number_of_edges():
+        return ()
+    parts = [set(part) for part in nx.community.louvain_communities(undirected, weight="weight", seed=0)]
+    grown = []
+    for part in parts:
+        members = set(part)
+        for card in undirected:
+            if card in part:
+                continue
+            inside = sum(1 for other in undirected[card] if other in part)
+            if inside >= max(k - 1, (undirected.degree(card) + 1) // 2):
+                members.add(card)
+        while True:   # branduolys: kiekviena korta turi bent k − 1 ryšių potinklio viduje
+            weak = {card for card in members if sum(1 for other in undirected[card] if other in members) < k - 1}
+            if not weak:
+                break
+            members -= weak
+        if len(members) >= k:
+            grown.append(tuple(sorted(members)))
+    found = sorted(set(grown), key=lambda members: (-len(members), members))
     result = []
     for number, members in enumerate(found[:limit], start=1):
         inside = set(members)
