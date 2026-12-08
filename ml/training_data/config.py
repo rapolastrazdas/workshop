@@ -64,6 +64,29 @@ MAX_SEQ_TOKENS = 128                  # NI-25 1: ilgesni būsenų tekstai apkarp
 MIN_TRIPLETS_TO_TRAIN = 100
 RETRAIN_EVERY_TRIPLETS = 200           # automatinis pertreniravimas, kai pagausėja tiek tripletų
 
+# Išleidimo vartai (NFR-29, `evaluate.release_decision`). Naujas modelis įkeliamas į GitHub Releases tik jei
+# jis geresnis už bazinį IR už dabartinį (paskutinį išleistą) modelį, abu įvertinus tais pačiais duomenimis.
+RELEASE_RULES = {
+    "min_test_queries": 50,      # mažiau testo užklausų – vertinimas per triukšmingas, neišleidžiama
+    # Pagrindinė metrika palyginimui su dabartiniu: recall@10 kombinacijoms, kai pataikymas – bet kuris žinomas
+    # teisingas atsakymas. Griežtas recall (vienas atsakymas iš ~14 žinomų) yra ~4 %: su ~110 testo užklausų tai
+    # 4–5 pataikymai, ir skirtumas tarp modelių būna viena užklausa – triukšmas. Griežtas lieka NFR-29 (prieš
+    # bazinį) ir kaip apsauga nuo suprastėjimo.
+    "primary": "combos_any",
+    "min_gain": 0.02,            # pagrindinė metrika turi padidėti bent tiek (≈ 2 užklausos iš 110)
+    "max_p": 0.10,               # porinio bootstrap vienpusė p reikšmė: pagerėjimas ne atsitiktinis
+    "tolerance": {               # kiek kitos metrikos gali nukristi, palyginti su dabartiniu modeliu
+        f"recall@{RECALL_K}_manual": 0.04,          # ~50 porų: 2 poros
+        f"recall@{RECALL_K}_combos": 0.02,          # griežtas
+        f"recall@{RECALL_K}_manual_any": 0.04,
+        f"recall@{RECALL_K}_combos_unseen": 0.03,
+        "mrr_combos": 0.02,
+        "threshold.test_f1": 0.03,                  # slenkstis (NFR-30) testavimo aibėje
+    },
+    "min_kind_queries": 10,      # sąveikos rūšys, turinčios bent tiek testo užklausų...
+    "kind_tolerance": 0.10,      # ...negali nukristi daugiau nei tiek
+}
+
 _LLM_SERVICES = [
     {
         "name": "groq", "url": "https://api.groq.com/openai/v1/chat/completions",

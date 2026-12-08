@@ -50,7 +50,7 @@ def card_face(card):
         "type": card.get("type_line") or "",
         "mana_cost": card.get("mana_cost") or "",
         "text": card.get("oracle_text") or "",
-        "image": card.get("image_url") or (card.get("image_uris") or {}).get("normal"),
+        "image": card.get("image_url") or scryfall.display_image(card),
         "artist": card.get("artist"),
         "power": card.get("power"),
         "toughness": card.get("toughness"),
@@ -105,7 +105,8 @@ def fetch_page(query: str, page: int, catalog: CardCatalog) -> UpstreamPage:
         faces = card.get("card_faces") or [{}]
         images = card.get("image_uris") or faces[0].get("image_uris") or {}
         results.append({"id": oracle_id, "name": card["name"], "type": card["type_line"],
-                        "image": images.get("small"), "info": card_info(oracle_id, card),
+                        "image": images.get("grid") or images.get("jpeg") or images.get("normal"),
+                        "info": card_info(oracle_id, card),
                         "mana_value": card.get("cmc")})
     return UpstreamPage(results, len(cards), data.get("total_cards", len(cards)), bool(data.get("has_more")))
 

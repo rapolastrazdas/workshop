@@ -1,9 +1,11 @@
-"""Paleidimas iš ml/ aplanko: python -m model_training <train|evaluate|package|should-train>.
+"""Paleidimas iš ml/ aplanko: python -m model_training <train|evaluate|package|report|should-train>.
 
 - train: bazinis BAAI/bge-small-en-v1.5 derinamas su MultipleNegativesRankingLoss
   (tripletai ir pradedančiojo sakinio bei panašios būsenos poros), CPU užtenka;
-- evaluate: bazinis ir suderintas modeliai palyginami (recall@10), parenkamas slenkstis;
+- evaluate [--champion model.tar.gz]: bazinis, dabartinis išleistas ir naujas modeliai įvertinami
+  tais pačiais duomenimis, parenkamas slenkstis, nusprendžiama, ar išleisti (`release`);
 - package: modelis ir metrics.json supakuojami į model.tar.gz įkėlimui į GitHub Releases;
+- report: vertinimo ir išleidimo patikrų lentelė (Markdown) – workflow santraukai ir išleidimo aprašui;
 - should-train: ar verta pertreniruoti (pagausėjo tripletų nuo paskutinio karto).
 """
 
@@ -22,7 +24,8 @@ from training_data import config  # noqa: E402
 from training_data.jsonl import read_json, read_jsonl, write_json  # noqa: E402
 
 from .evaluate import (  # noqa: E402
-    best_checkpoint, better_than_base, clean_negative, evaluate, known_positives, recall_any_at_k, share_over_limit,
+    best_checkpoint, better_than_base, clean_negative, evaluate, fmt, known_positives, metric, recall_any_at_k,
+    release_decision, share_over_limit,
 )
 
 LOG = logging.getLogger("model_training")
@@ -100,10 +103,10 @@ def train() -> Path:
     )
     trainer.train()
     best = select_best(model)
-    if best == "final":
-        model.save(str(output))
-    else:
-        SentenceTransformer(best).save(str(output))
+    if best != "final":
+        model = SentenceTransformer(best)
+        model.max_seq_length = config.MAX_SEQ_TOKENS
+    model.save(str(output))
     LOG.info("Suderintas modelis (%s) išsaugotas: %s (%d tripletų)", best, output, len(rows))
     return output
 
@@ -140,30 +143,107 @@ def select_best(final_model) -> str:
     return best
 
 
-def run_evaluation() -> dict:
+def sanity(model, dimension: int) -> dict[str, bool]:
+    """Ar modelio artefaktas tinkamas serveriui: vektoriai baigtiniai, normuoti, pastovūs (tas pats tekstas –
+    tas pats vektorius), dimensija tokia pati kaip bazinio (Qdrant kolekcija), ilgio riba išsaugota (NI-25 1)."""
+    import numpy as np
+
+    probe = corpus()[:64] or ["Requires: Whenever a creature dies", "Creates: Sacrifice a creature"]
+    first, second = encoder(model)(probe), encoder(model)(probe)
+    return {
+        "finite": bool(np.isfinite(first).all()),
+        "normalized": bool(np.allclose(np.linalg.norm(first, axis=1), 1.0, atol=1e-3)),
+        "deterministic": bool(np.allclose(first, second, atol=1e-5)),
+        "dimension": first.shape[1] == dimension,
+        "max_seq_length": model.max_seq_length == config.MAX_SEQ_TOKENS,
+    }
+
+
+def load_champion(path: Path) -> tuple[Path, str]:
+    """Dabartinis išleistas modelis: aplankas arba GitHub Releases model.tar.gz (išpakuojamas saugiai)."""
+    path = Path(path)
+    if path.is_file():
+        target = config.MODEL_DIR / "champion"
+        shutil.rmtree(target, ignore_errors=True)
+        target.mkdir(parents=True)
+        with tarfile.open(path) as tar:
+            tar.extractall(target, filter="data")
+        path = target / "model"
+    version_file = path / "VERSION"
+    if not (path / "config.json").exists() or not version_file.exists():
+        raise SystemExit(f"Dabartinio modelio aplanke {path} nėra config.json ar VERSION")
+    return path, version_file.read_text(encoding="utf-8").strip()
+
+
+def run_evaluation(champion: Path | None = None) -> dict:
     from sentence_transformers import SentenceTransformer
 
-    data, texts = load_data(), corpus()
+    data, texts, k = load_data(), corpus(), config.RECALL_K
     tuned_model = SentenceTransformer(str(config.MODEL_DIR / "current"))
+    base_model = SentenceTransformer(config.BASE_MODEL)
     metrics = {
         "base_model": config.BASE_MODEL, "seed": config.SEED,
         "tokens": token_report(tuned_model),
         "selection": read_json(config.MODEL_DIR / "selection.json"),
         "counts": {name: len(rows) for name, rows in data.items()},
-        "base": evaluate(encoder(SentenceTransformer(config.BASE_MODEL)), data, texts, config.RECALL_K),
-        "tuned": evaluate(encoder(tuned_model), data, texts, config.RECALL_K),
+        "base": evaluate(encoder(base_model), data, texts, k),
+        "tuned": evaluate(encoder(tuned_model), data, texts, k),
     }
-    metrics["better_than_base"] = better_than_base(metrics["base"], metrics["tuned"], config.RECALL_K)
-    k = config.RECALL_K
-    for name in ("base", "tuned"):
-        m = metrics[name]
-        LOG.info("%s: recall@%d kombinacijos %.3f (bet kuris teisingas %.3f), rankinės poros %.3f (%s), "
-                 "slenkstis %.3f (F1 %.3f)", name, k, m[f"recall@{k}_combos"], m[f"recall@{k}_combos_any"],
-                 m[f"recall@{k}_manual"], m[f"recall@{k}_manual_any"],
-                 m["threshold"]["threshold"], m["threshold"]["f1"])
-    LOG.info("Suderintas geresnis už bazinį: %s", metrics["better_than_base"])
+    champion_metrics = None
+    if champion is not None:
+        champion_dir, version = load_champion(champion)
+        champion_metrics = {"version": version,
+                            **evaluate(encoder(SentenceTransformer(str(champion_dir))), data, texts, k)}
+        metrics["champion"] = champion_metrics
+    else:
+        LOG.warning("Dabartinio išleisto modelio nėra – lyginama tik su baziniu")
+    dimension = base_model.get_sentence_embedding_dimension()
+    metrics["sanity"] = sanity(tuned_model, dimension)
+    metrics["better_than_base"] = better_than_base(metrics["base"], metrics["tuned"], k)
+    metrics["release"] = release_decision(metrics["base"], metrics["tuned"], k, config.RELEASE_RULES,
+                                          champion=champion_metrics, sanity=metrics["sanity"], seed=config.SEED)
+    for name in ("base", "champion", "tuned"):
+        m = metrics.get(name)
+        if m is None:
+            continue
+        LOG.info("%s: recall@%d kombinacijos %s (bet kuris %s, nematytos %s), rankinės %s (bet kuris %s), "
+                 "MRR %s, slenkstis %s (F1 validacijoje %s, teste %s)", m.get("version", name), k,
+                 fmt(m[f"recall@{k}_combos"]), fmt(m[f"recall@{k}_combos_any"]),
+                 fmt(m[f"recall@{k}_combos_unseen"]), fmt(m[f"recall@{k}_manual"]),
+                 fmt(m[f"recall@{k}_manual_any"]), fmt(m["mrr_combos"]), fmt(metric(m, "threshold.threshold")),
+                 fmt(metric(m, "threshold.f1")), fmt(metric(m, "threshold.test_f1")))
+    for c in metrics["release"]["checks"]:
+        LOG.log(logging.INFO if c["passed"] else logging.WARNING, "%s %s: %s",
+                "OK " if c["passed"] else "NE ", c["check"], c["detail"])
+    LOG.info("Išleisti: %s", metrics["release"]["release"])
     write_json(config.MODEL_DIR / "current" / "metrics.json", metrics)
     return metrics
+
+
+def report() -> str:
+    """Markdown: modelių metrikos greta ir kiekviena išleidimo patikra."""
+    m = read_json(config.MODEL_DIR / "current" / "metrics.json")
+    if m is None:
+        return "Vertinimo nėra."
+    k, decision = config.RECALL_K, m.get("release") or {}
+    models = [("bazinis", m["base"])]
+    if m.get("champion"):
+        models.append((f"dabartinis `{m['champion']['version']}`", m["champion"]))
+    models.append(("naujas", m["tuned"]))
+    rows = [(f"recall@{k} kombinacijos", f"recall@{k}_combos"), (f"recall@{k} rankinės poros", f"recall@{k}_manual"),
+            (f"recall@{k} kombinacijos, bet kuris teisingas", f"recall@{k}_combos_any"),
+            (f"recall@{k} rankinės, bet kuris teisingas", f"recall@{k}_manual_any"),
+            (f"recall@{k} mokyme nematytos užklausos", f"recall@{k}_combos_unseen"),
+            ("recall@1 kombinacijos", "recall@1_combos"), ("MRR kombinacijos", "mrr_combos"),
+            ("MRR rankinės poros", "mrr_manual"), ("slenkstis", "threshold.threshold"),
+            ("slenksčio F1 (validacija)", "threshold.f1"), ("slenksčio F1 (testas)", "threshold.test_f1")]
+    lines = [f"Išleidžiamas: **{'taip' if decision.get('release') else 'ne'}**", "",
+             "| Metrika | " + " | ".join(name for name, _ in models) + " |", "|---|" + "---:|" * len(models)]
+    lines += [f"| {label} | " + " | ".join(fmt(metric(values, path)) for _, values in models) + " |"
+              for label, path in rows]
+    lines += ["", "| Patikra | | Paaiškinimas |", "|---|---|---|"]
+    lines += [f"| {c['check']} | {'✅' if c['passed'] else '❌'} | {c['detail']} |" for c in decision.get("checks", [])]
+    return "\n".join(lines)
 
 
 def package() -> dict:
@@ -177,9 +257,14 @@ def package() -> dict:
     with tarfile.open(archive, "w:gz") as tar:
         tar.add(config.MODEL_DIR / "current", arcname="model")
     write_json(STATE, {"version": version, "train_triplets": metrics["counts"]["train"],
-                       "metrics": {"base": metrics["base"], "tuned": metrics["tuned"]}})
+                       "released": bool((metrics.get("release") or {}).get("release")),
+                       "champion": (metrics.get("champion") or {}).get("version"),
+                       "metrics": {name: {key: value for key, value in metrics[name].items()
+                                          if not key.startswith("hits@")}
+                                   for name in ("base", "champion", "tuned") if metrics.get(name)}})
     LOG.info("Supakuota: %s (%.1f MB), versija %s", archive, archive.stat().st_size / 1e6, version)
-    return {"version": version, "archive": str(archive), "better_than_base": metrics["better_than_base"]}
+    return {"version": version, "archive": str(archive), "better_than_base": metrics["better_than_base"],
+            "release": bool((metrics.get("release") or {}).get("release"))}
 
 
 def should_train(force: bool = False) -> bool:
@@ -199,17 +284,21 @@ def should_train(force: bool = False) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m model_training")
-    parser.add_argument("step", choices=["train", "evaluate", "package", "should-train"])
+    parser.add_argument("step", choices=["train", "evaluate", "package", "report", "should-train"])
     parser.add_argument("--force", action="store_true",
                         help="should-train: nelaukti RETRAIN_EVERY_TRIPLETS naujų tripletų")
+    parser.add_argument("--champion", type=Path,
+                        help="evaluate: dabartinio išleisto modelio model.tar.gz arba aplankas palyginimui")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.step == "train":
         train()
     elif args.step == "evaluate":
-        print(json.dumps(run_evaluation(), indent=2))
+        print(json.dumps(run_evaluation(args.champion), indent=2))
     elif args.step == "package":
         print(json.dumps(package()))
+    elif args.step == "report":
+        print(report())
     else:
         print("true" if should_train(args.force) else "false")
 

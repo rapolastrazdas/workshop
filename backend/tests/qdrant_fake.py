@@ -85,20 +85,27 @@ class FakeQdrant:
             return self.ok({"points": page, "next_page_offset": end if end < len(points) else None})
         if rest == ["points", "query"]:
             self.queries.append(body)
-            must = (body.get("filter") or {}).get("must") or []
+            filters = body.get("filter") or {}
             found = []
             for point in self.collections[name]["points"].values():
-                if all(point["payload"].get(m["key"]) == m["match"]["value"] for m in must):
-                    score = sum(a * b for a, b in zip(body["query"], point["vector"], strict=True))
-                    if score < body.get("score_threshold", float("-inf")):
-                        continue
-                    found.append({"id": point["id"], "score": score, "payload": point["payload"]})
+
+                payload = point["payload"]
+                if not all(self.matches(payload.get(m["key"]), m["match"]) for m in filters.get("must", [])):
+                    continue
+                if any(self.matches(payload.get(m["key"]), m["match"]) for m in filters.get("must_not", [])):
+                    continue
+                score = sum(a * b for a, b in zip(body["query"], point["vector"], strict=True))
+                if score >= body.get("score_threshold", float("-inf")):
+                    found.append({"id": point["id"], "score": score, "payload": payload})
             found.sort(key=lambda p: -p["score"])
-            return self.ok({"points": found[:body["limit"]]})
+            start = body.get("offset", 0)
+            return self.ok({"points": found[start:start + body["limit"]]})
         raise AssertionError(f"Unexpected Qdrant call {method} {path}")
 
     @staticmethod
     def matches(value, match: dict) -> bool:
+        if "text" in match:
+            return isinstance(value, str) and match["text"].casefold() in value.casefold()
         values = value if isinstance(value, list) else [value]
         wanted = match["any"] if "any" in match else [match["value"]]
         return any(v in wanted for v in values)
