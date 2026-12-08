@@ -39,8 +39,8 @@ defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
           <h3>{{ item.card.name ?? item.card.oracle_id }}</h3>
           <ManaCost v-if="item.card.mana_cost" :cost="item.card.mana_cost" />
         </div>
-        <p v-if="'reason' in item">{{ item.reason }}</p>
-        <template v-else>
+        <p v-if="item.reason">{{ item.reason }}</p>
+        <template v-if="item.enables && item.enabled_by">
           <p><strong>Įgalina:</strong> {{ item.enables.join(', ') || '—' }}</p>
           <p><strong>Įgalinama:</strong> {{ item.enabled_by.join(', ') || '—' }}</p>
         </template>
