@@ -16,11 +16,13 @@ from ..data import vector
 from ..data.database import Db
 from ..data.models import Deck, DeckCard
 from .auth import CurrentSession
-from .card_catalog import CardCatalogUnavailable
+from .card_catalog import CardCatalog, CardCatalogUnavailable
 from .decks import Catalog, describe_card, parse_deck_id
+from .recommend_add import addition_enablers, find_addition_links, rank_additions
 from .synergy_graph import GRAPHS, STATE_FIELDS, CardSynergy, Related, SynergyGraph, build_graph
 
 router = APIRouter()
+MSG_27 = "Šiuo metu tinkamų kortų pasiūlyti nepavyko."
 MSG_28 = "Kaladėje nėra kortų, kurias būtų verta išimti."
 MSG_29 = "Kaladės analizei reikia bent vienos pagrindinės kortos."
 UNAVAILABLE = "Sinergijų analizė šiuo metu nepasiekiama. Bandykite vėliau."
@@ -42,6 +44,14 @@ class StateStore:
     def __init__(self, base_url: str | None = None, collection: str | None = None):
         self.base_url = base_url or vector.qdrant_url()
         self.collection = collection or vector.states_collection()
+
+    def snapshot(self) -> "StateStore":
+        try:
+            with vector.connect(self.base_url) as client:
+                collection = vector.aliases(client).get(self.collection, self.collection)
+        except vector.ERRORS as error:
+            raise StatesUnavailable from error
+        return StateStore(self.base_url, collection)
 
     def model(self) -> tuple[str, float]:
         """Būsenų kolekcijos modelio versija ir slenkstis (NFR-28, NFR-54)."""
@@ -201,6 +211,62 @@ def rank_removals(graph: SynergyGraph, eligible: dict[str, str], limit: int) -> 
         key=lambda card: (removal_priority(card), card.enables_count + card.enabled_by_count,
                           eligible[card.card_id].casefold(), card.card_id),
     )[:limit]
+
+
+def recommendation_names(regular: set[str], mana: set[str], names: dict[str, str]) -> list[str]:
+    result = [names[key] for key in regular]
+    result.extend(f"{names[key]} (mana)" for key in mana - regular)
+    return sorted(result, key=str.casefold)
+
+
+@router.get("/api/decks/{deck_id}/recommendations/additions")
+def recommend_additions(deck_id: str, session: CurrentSession, db: Db, states: States, catalog: Catalog):
+    owned, main = owned_main_cards(deck_id, session, db)
+    db.rollback()
+    if not main:
+        return {"analyzable": False, "recommendations": [], "message": MSG_29}
+
+    fields = ["name", "colors", "mana_cost", "cmc", "mana_value", "type_line", "card_faces"]
+    try:
+        main_metadata = catalog.payloads_for(set(main), ["name", "colors"])
+        deck_colors = {color for colors in CardCatalog.colors_from(main_metadata).values() for color in colors}
+        # Vienai užklausai naudojama ta pati kolekcija, net jei foninė užduotis perjungia alias.
+        snapshot = states.snapshot()
+        graph = deck_graph(owned, main, snapshot)
+        if not graph.states:
+            raise StatesUnavailable
+        with vector.connect(snapshot.base_url) as client:
+            matches = find_addition_links(client, snapshot.collection, graph, deck_colors)
+        metadata = catalog.payloads_for(set(matches), fields) if matches else {}
+        colors = CardCatalog.colors_from(metadata)
+        main_set = set(main)
+        cards = {
+            key: describe_card(key, metadata[key]) for key, candidate_colors in colors.items()
+            if key in matches and key not in main_set and set(candidate_colors).issubset(deck_colors)
+            and metadata[key].get("name") and metadata[key].get("type_line")
+        }
+        ranked = rank_additions(matches, cards)
+        candidate_states: dict[str, list[dict]] = {key: [] for key in ranked}
+        if ranked:
+            for point in snapshot.states_for(ranked):
+                candidate_states[point["payload"]["card_id"]].append(point)
+    except CardCatalogUnavailable:
+        raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
+    except (StatesUnavailable, *vector.ERRORS):
+        raise HTTPException(503, UNAVAILABLE) from None
+
+    names = {key: main_metadata.get(key, {}).get("name") or "Nežinoma korta" for key in main}
+    recommendations = []
+    for key in ranked:
+        card = cards[key]
+        links = matches[key]
+        incoming = addition_enablers(graph.with_card(key, candidate_states[key]).card(key).enabled_by)
+        recommendations.append({
+            "card": card,
+            "enables": recommendation_names(links.regular, set() if card.is_land else links.mana, names),
+            "enabled_by": recommendation_names(incoming.regular, incoming.mana, names),
+        })
+    return {"analyzable": True, "recommendations": recommendations, "message": None if recommendations else MSG_27}
 
 
 @router.get("/api/decks/{deck_id}/recommendations/removals")
