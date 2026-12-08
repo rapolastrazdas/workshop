@@ -2219,8 +2219,9 @@ atvejai:
   busena: planuojamas
 - id: TA-138
   ts: TS-21
-  ivestis: Manos gamybos būsena patenkina vien manos reikalavimą
-  laukiama: Ryšys pažymėtas kaip manos; žemės grafe dalyvauja
+  ivestis: Manos gamybos būsena patenkina vien manos reikalavimą (aktyvavimo kainą arba kortos manos kainą)
+  laukiama: Su aktyvavimo kaina iš manos ar burtu su {X} kaina ryšys pažymėtas kaip manos; kortos manos kaina
+    be {X} ryšio nesudaro; žemės grafe dalyvauja
   reikalavimai:
   - FR-22
   budas:

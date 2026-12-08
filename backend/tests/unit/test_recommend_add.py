@@ -33,7 +33,7 @@ def test_addition_matches_filter_colors_rank_distinct_cards_and_limit(monkeypatc
     main = [
         point("first", 1, "requires", X), point("first", 2, "requires", X),
         point("second", 1, "requires", Y),
-        point("second", 2, "requires", Z, text="Requires: casting a creature spell with mana cost {G}", mana=True),
+        point("second", 2, "requires", Z, text="Requires: {G}, {T}", mana=True),
         point("first", 1, "creates", Z, text="Add {G}"),
     ]
     ordinary = [point(f"card-{index:02}", 1, "creates", X) for index in range(15)]
@@ -96,11 +96,29 @@ def test_addition_explanation_ignores_incompatible_mana_links():
         point("colorless", 1, "creates", X, text="Creates: Add {C}"),
         point("black", 1, "creates", X, text="Creates: Add {B}"),
         point("unrelated", 1, "creates", X, text="Creates: Draw a card"),
-        point("candidate", 0, "requires", X, text="Requires: casting a creature spell with mana cost {B}", mana=True),
+        point("candidate", 1, "requires", X, text="Requires: {B}", mana=True),
     ]
     graph = build_graph(["colorless", "black", "unrelated", "candidate"], points, 0.9, "test-model")
     links = graph.card("candidate").enabled_by
     assert [(link.card_id, link.mana) for link in links] == [("black", True)]
+
+
+@pytest.mark.ta("TA-113")
+@pytest.mark.req("FR-23")
+def test_mana_sources_are_suggested_only_for_mana_sinks_not_for_casting_costs():
+    main = [
+        point("bear", 0, "requires", X, text="Requires: casting a creature spell with mana cost {1}{G}", mana=True),
+        point("fireball", 0, "requires", X, text="Requires: casting a sorcery spell with mana cost {X}{R}",
+              mana=True),
+    ]
+    qdrant = FakeQdrant()
+    qdrant.add("states", {}, main + [point("elf", 1, "creates", X, text="Add {G}"),
+                                     point("ritual", 1, "creates", X, text="Add {R}{R}{R}")])
+    graph = build_graph(["bear", "fireball"], main, 0.9, "test-model")
+    with qdrant.client() as client:
+        matches = find_addition_links(client, "states", graph, {"G", "R"})
+    assert set(matches) == {"elf", "ritual"}      # {X} gali apmokėti bet kokia mana
+    assert all(links.mana == {"fireball"} and not links.regular for links in matches.values())
 
 
 @pytest.mark.ta("TA-111")
