@@ -3150,6 +3150,7 @@ atvejai:
   - V
   failai:
   - ml/tests/test_training_data.py
+  - ml/tests/test_model_training.py
   busena: planuojamas
 - id: TA-215
   ts: TS-28

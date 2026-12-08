@@ -24,8 +24,8 @@ from training_data import config  # noqa: E402
 from training_data.jsonl import read_json, read_jsonl, write_json  # noqa: E402
 
 from .evaluate import (  # noqa: E402
-    best_checkpoint, better_than_base, clean_negative, evaluate, fmt, known_positives, metric, recall_any_at_k,
-    release_decision, share_over_limit,
+    best_checkpoint, better_than_base, clean_negative, evaluate, evaluation_rows, fmt, known_positives, metric,
+    recall_any_at_k, release_decision, share_over_limit,
 )
 
 LOG = logging.getLogger("model_training")
@@ -125,7 +125,7 @@ def select_best(final_model) -> str:
     from sentence_transformers import SentenceTransformer
 
     data, texts = load_data(), corpus()
-    validation = data["validation"]
+    validation = evaluation_rows(data["validation"])
     known = known_positives(data["train"], validation)
     queries = [r["anchor"]["text"] for r in validation]
     targets = [known[q] for q in queries]
@@ -137,7 +137,7 @@ def select_best(final_model) -> str:
     scores["final"] = recall_any_at_k(encoder(final_model), queries, targets, texts, config.RECALL_K)
     best = best_checkpoint(scores)
     for path, score in scores.items():
-        LOG.info("Validacijos recall@%d: %.3f – %s", config.RECALL_K, score, path)
+        LOG.info("Validacijos recall@%d: %s – %s", config.RECALL_K, fmt(score), path)
     LOG.info("Parinktas: %s", best)
     write_json(config.MODEL_DIR / "selection.json", {"validation_recall": scores, "best": best})
     return best
