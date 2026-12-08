@@ -49,6 +49,12 @@ function clearSearch() {
   searchInput.value?.focus()
 }
 
+function clearEmptySearch(event: KeyboardEvent) {
+  if (event.isComposing || query.value.trim()) return
+  event.preventDefault()
+  clearSearch()
+}
+
 async function run(append: boolean) {
   const text = query.value.trim()
   if (!append && !text) {
@@ -94,13 +100,14 @@ async function run(append: boolean) {
     <div class="search-bar">
       <form class="search-form" @submit.prevent="run(false)">
         <button class="button search-submit" type="submit" aria-label="Ieškoti"
-          :disabled="query.trim() ? busy : !submitted">
+          :disabled="busy || !query.trim()">
           <span class="search-icon" aria-hidden="true"></span>
         </button>
         <div class="search-input">
           <input ref="searchInput" v-model="query" maxlength="950" type="search" aria-label="Kortų paieška (Sintaksė)"
+            @keydown.enter="clearEmptySearch"
             placeholder="Įveskite kortos pavadinimą arba „Scryfall“ užklausą">
-          <button v-if="query" type="button" class="search-clear" aria-label="Išvalyti paiešką"
+          <button v-if="query || submitted" type="button" class="search-clear" aria-label="Išvalyti paiešką"
             title="Išvalyti paiešką" @click="clearSearch">×</button>
           <div class="search-modes" aria-label="Paieškos režimas">
             <span class="syntax-mode">Sintaksė</span>
