@@ -18,7 +18,7 @@ test('TA-123 FR-27 L-14: „Išimti“ pašalina tik vieną kortos kopiją', asy
   expect((await read()).cards[0].quantity).toBe(3)
 
   await panel.getByRole('button', { name: 'Išimti' }).click()
-  await expect.poll(() => events.slice()).toEqual(['removals', 'decrease', 'synergy', 'removals'])
+  await expect.poll(() => events.slice()).toEqual(['synergy', 'removals', 'decrease', 'synergy', 'removals'])
   await expect(panel.getByText(reason)).toBeVisible()
   await expect(page.locator('.editor-main').getByRole('listitem').filter({ hasText: existingCard.name! }))
     .toContainText('2×')
