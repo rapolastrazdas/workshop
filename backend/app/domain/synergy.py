@@ -16,7 +16,8 @@ from ..data import vector
 from ..data.database import Db
 from ..data.models import Deck, DeckCard
 from .auth import CurrentSession
-from .decks import parse_deck_id
+from .card_catalog import CardCatalogUnavailable
+from .decks import Catalog, parse_deck_id
 from .synergy_graph import GRAPHS, STATE_FIELDS, CardSynergy, Related, SynergyGraph, build_graph
 
 router = APIRouter()
@@ -172,3 +173,57 @@ def card_synergy(deck_id: str, card_id: UUID, session: CurrentSession, db: Db, s
     except StatesUnavailable:
         raise HTTPException(503, UNAVAILABLE) from None
     return card_out(graph.with_card(card_id, points).card(card_id))
+
+
+def removal_priority(card):
+    return {"isolated": 0, "useless": 1, "self_sufficient": 3}.get(card.status, 2)
+
+
+def removal_reason(card):
+    if card.status == "isolated":
+        return "Neturi ryšių su kitomis kaladės kortomis."
+    if card.status == "useless":
+        return "Kaladėje nėra kortų, kurios leistų jai veikti."
+    if card.status == "self_sufficient" and not card.enables and not card.enabled_by:
+        return "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
+    total = card.enables_count + card.enabled_by_count
+    return f"Ryšių su kitomis kaladės kortomis: {total} (įgalina {card.enables_count}, įgalinama {card.enabled_by_count})."
+
+
+@router.get("/api/decks/{deck_id}/recommendations/slot")
+def slot_candidates(deck_id: str, card_id: UUID, session: CurrentSession, db: Db, states: States, catalog: Catalog):
+    owned, main = owned_main_cards(deck_id, session, db)
+    incoming = str(card_id)
+    if not db.get(DeckCard, (owned, incoming, "maybeboard")):
+        raise HTTPException(409, "Kortos nėra svarstomų kortų sąraše.")
+    db.rollback()
+    if not main:
+        return {"candidates": [], "message": MSG_29}
+    try:
+        metadata = catalog.payloads_for(set(main), ["name", "type_line"])
+    except CardCatalogUnavailable:
+        raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
+    if any(not metadata.get(key, {}).get("type_line") for key in main):
+        raise HTTPException(503, "Trūksta kaladės kortų duomenų.")
+    nonlands = [key for key in main if "Land" not in metadata[key]["type_line"].split("//")[0].split("—")[0].split()]
+    eligible = [key for key in nonlands if key != incoming]
+    if not eligible:
+        message = "Nėra tinkamos kortos pakeitimui." if nonlands else "Tinkamų išimti kortų nerasta: kaladėje yra tik žemės kortos."
+        return {"candidates": [], "message": message}
+    ids = sorted(set(main) | {incoming})
+    try:
+        version, threshold = states.model()
+        points = states.states_for(ids)
+        if not points:
+            raise StatesUnavailable
+        graph = build_graph(ids, points, configured_threshold(threshold), version)
+    except StatesUnavailable:
+        raise HTTPException(503, UNAVAILABLE) from None
+    if graph.card(incoming).status == "unknown":
+        raise HTTPException(503, "Trūksta svarstomos kortos sąveikų duomenų.")
+    ranked = sorted((graph.card(key) for key in eligible if graph.card(key).status != "unknown"),
+                    key=lambda card: (removal_priority(card), card.enables_count + card.enabled_by_count,
+                                      metadata[card.card_id]["name"].casefold(), card.card_id))
+    return {"candidates": [{"oracle_id": card.card_id, "name": metadata[card.card_id]["name"],
+                            "reason": removal_reason(card)} for card in ranked[:3]],
+            "message": None if ranked else "Trūksta kortų sąveikų duomenų."}
