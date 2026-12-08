@@ -1003,6 +1003,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-07-panasiu-kortu-paieska.spec.ts
+  - frontend/tests/e2e/kortos-pavadinimo-paspaudimas.spec.ts
   busena: planuojamas
 - id: TA-050
   ts: TS-07
