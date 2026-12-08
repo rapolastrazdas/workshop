@@ -187,3 +187,30 @@ def test_missing_states_show_unknown_card_in_summary_and_detail(synergy_data):
     detail = http.get(f"{path}/cards/{WHITE}", headers=headers)
     assert detail.status_code == 200
     assert detail.json()["status"] == "unknown"
+
+
+@pytest.mark.ta("TA-120", "TA-122", "TA-123")
+@pytest.mark.req("FR-24", "FR-27", "L-14", "MSG-28", "MSG-29")
+def test_removal_recommendations_use_main_cards_and_keep_deck_until_confirmed(synergy_data):
+    http, headers, other, (deck_id, empty), _ = synergy_data
+    url = f"/api/decks/{deck_id}"
+    suffix = "/recommendations/removals"
+    assert http.get(url + suffix, headers=other).status_code == 404
+    assert http.get(f"/api/decks/{empty}" + suffix, headers=headers).json() == {
+        "analyzable": False, "recommendations": [], "message": "Kaladės analizei reikia bent vienos pagrindinės kortos."}
+    before = http.get(url, headers=headers).json()
+    response = http.get(url + suffix, headers=headers)
+    assert response.status_code == 200
+    assert [item["card"]["oracle_id"] for item in response.json()["recommendations"]] == [MULTI]
+    recommendation = response.json()["recommendations"][0]
+    assert recommendation["enabled_by"] == ["Plains"]
+    assert recommendation["enables"] == []
+    assert http.get(url, headers=headers).json() == before
+
+    for expected in [2, 1]:
+        response = http.patch(url + "/cards/" + MULTI, headers=headers,
+                              json={"list_name": "main", "action": "decrease"})
+        assert response.status_code == 200
+        assert response.json()["card_count"] == expected
+    assert http.get(url + suffix, headers=headers).json() == {
+        "analyzable": True, "recommendations": [], "message": "Kaladėje nėra kortų, kurias būtų verta išimti."}

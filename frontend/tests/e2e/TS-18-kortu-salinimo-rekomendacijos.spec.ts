@@ -7,7 +7,7 @@ test('TA-123 FR-27 L-14: „Išimti“ pašalina tik vieną kortos kopiją', asy
   await page.route('**' + deckPath + '/recommendations/removals', route => {
     events.push('removals')
     return route.fulfill({ json: {
-      analyzable: true, recommendations: [{ card: existingCard, reason }],
+      analyzable: true, recommendations: [{ card: existingCard, reason, enables: ['Bygone Bishop'], enabled_by: ['Plains'] }],
     } })
   })
   await page.goto('/kalades/16')
@@ -15,6 +15,8 @@ test('TA-123 FR-27 L-14: „Išimti“ pašalina tik vieną kortos kopiją', asy
   const panel = page.getByRole('complementary', { name: 'Siūlomi šalinimai' })
   await expect(panel).toHaveAccessibleDescription('Pirmiausia rodomos atsietos kortos. Žemės kortos nesiūlomos.')
   await expect(panel.getByText(reason)).toBeVisible()
+  await expect(panel.getByText('Įgalina: Bygone Bishop')).toBeVisible()
+  await expect(panel.getByText('Įgalinama: Plains')).toBeVisible()
   expect((await read()).cards[0].quantity).toBe(3)
 
   await panel.getByRole('button', { name: 'Išimti' }).click()
