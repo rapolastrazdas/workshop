@@ -214,3 +214,64 @@ def test_removal_recommendations_use_main_cards_and_keep_deck_until_confirmed(sy
         assert response.json()["card_count"] == expected
     assert http.get(url + suffix, headers=headers).json() == {
         "analyzable": True, "recommendations": [], "message": "Kaladėje nėra kortų, kurias būtų verta išimti."}
+
+
+@pytest.mark.ta("TA-124", "TA-125", "TA-127")
+@pytest.mark.req("FR-25", "FR-27", "NFR-41")
+def test_find_slot_and_swap_one_copy(synergy_data):
+    http, headers, other, (deck_id, _), _ = synergy_data
+    url = f"/api/decks/{deck_id}"
+    before = http.get(url, headers=headers).json()
+    http.get(url + "/synergy", headers=headers)
+    cached = GRAPHS.peek(deck_id)
+    search = url + "/recommendations/slot?card_id=" + RED
+    assert http.get(search, headers=other).status_code == 404
+    candidates = http.get(search, headers=headers).json()["candidates"]
+    assert [card["oracle_id"] for card in candidates] == [MULTI]
+    assert "įgalina 1" in candidates[0]["reason"]  # MULTI enables the incoming RED
+    assert GRAPHS.peek(deck_id) is cached
+    assert http.get(url, headers=headers).json() == before
+    def swap(outgoing):
+        return http.post(url + "/swap", headers=headers, json={"incoming": RED, "outgoing": outgoing})
+    assert swap(WHITE).status_code == 409  # land
+    updated = swap(MULTI).json()
+    assert updated["card_count"] == before["card_count"]
+    assert {(c["oracle_id"], c["list_name"]): c["quantity"] for c in updated["cards"]} == {
+        (WHITE, "main"): 1, (MULTI, "main"): 1, (RED, "main"): 1, (MULTI, "maybeboard"): 1}
+    assert GRAPHS.peek(deck_id) is None
+    assert swap(MULTI).status_code == 409
+    assert http.get(url, headers=headers).json() == updated
+
+
+@pytest.mark.ta("TA-126")
+@pytest.mark.req("FR-25", "MSG-29", "MSG-30")
+def test_find_slot_empty_or_land_only(synergy_data):
+    http, headers, _, (deck_id, empty), _ = synergy_data
+    suffix = "/recommendations/slot?card_id=" + RED
+    assert http.get(f"/api/decks/{empty}" + suffix, headers=headers).json() == {
+        "candidates": [], "message": "Kaladės analizei reikia bent vienos pagrindinės kortos."}
+    url = f"/api/decks/{deck_id}"
+    assert http.patch(url + "/cards/" + MULTI, headers=headers,
+                      json={"list_name": "main", "action": "remove"}).status_code == 200
+    assert http.get(url + suffix, headers=headers).json() == {
+        "candidates": [], "message": "Tinkamų išimti kortų nerasta: kaladėje yra tik žemės kortos."}
+
+
+@pytest.mark.ta("TA-124")
+@pytest.mark.req("FR-25")
+def test_slot_uses_removal_order_and_reasons_for_the_same_graph(synergy_data):
+    http, headers, _, (deck_id, _), _ = synergy_data
+    url = f"/api/decks/{deck_id}"
+    # RED lies in both lists, so both endpoints see the same graph.
+    added = http.post(url + "/cards", headers=headers,
+                      json={"oracle_id": RED, "list_name": "main", "action": "add"})
+    assert added.status_code == 200
+    removals = http.get(url + "/recommendations/removals", headers=headers).json()["recommendations"]
+    expected = [
+        {"oracle_id": row["card"]["oracle_id"], "name": row["card"]["name"], "reason": row["reason"]}
+        for row in removals if row["card"]["oracle_id"] != RED
+    ][:3]
+    assert expected
+    response = http.get(url + "/recommendations/slot", headers=headers, params={"card_id": RED})
+    assert response.status_code == 200
+    assert response.json()["candidates"] == expected

@@ -399,3 +399,40 @@ def edit_card(deck_id: str, data: CardEdit, session: CurrentSession, db: Db, cat
     db.commit()
     forget_deck(owned.id)   # KD-12
     return result
+
+class SlotSwap(BaseModel):
+    incoming: UUID
+    outgoing: UUID
+
+
+@router.post("/api/decks/{deck_id}/swap", response_model=DeckDetailOut)
+def swap_cards(deck_id: str, data: SlotSwap, session: CurrentSession, db: Db, catalog: Catalog):
+    owned = db.scalar(select(Deck).where(Deck.id == parse_deck_id(deck_id),
+                                         Deck.user_id == session.user_id).with_for_update())
+    if owned is None:
+        raise HTTPException(404, "Kaladė nerasta.")
+    incoming, outgoing = str(data.incoming), str(data.outgoing)
+    before = deck_detail(owned, db, catalog)
+    if incoming == outgoing or not any(card.oracle_id == outgoing and card.list_name == "main"
+                                       and card.name and not card.is_land for card in before.cards):
+        raise HTTPException(409, "Pasirinkta korta nebetinka pakeitimui.")
+    for card_id, source, destination in [(incoming, "maybeboard", "main"), (outgoing, "main", "maybeboard")]:
+        row = db.get(DeckCard, (owned.id, card_id, source))
+        if row is None:
+            raise HTTPException(409, "Kortos sąraše nebėra.")
+        target = db.get(DeckCard, (owned.id, card_id, destination))
+        if target is None:
+            db.add(DeckCard(deck_id=owned.id, oracle_id=card_id, list_name=destination, quantity=1))
+        elif target.quantity >= MAX_CARD_QUANTITY:
+            raise HTTPException(409, "Per didelis vienos kortos kiekis.")
+        else:
+            target.quantity += 1
+        if row.quantity == 1:
+            db.delete(row)
+        else:
+            row.quantity -= 1
+    db.flush()
+    result = deck_detail(owned, db, catalog)
+    db.commit()
+    forget_deck(owned.id)
+    return result
