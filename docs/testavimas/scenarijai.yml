@@ -1852,10 +1852,10 @@ atvejai:
   - NFR-52
   - UI-03
   budas:
-  - V
+  - E
   failai:
-  - frontend/tests/unit/interactions.test.ts
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
+  busena: planuojamas
 - id: TA-109
   ts: TS-16
   ivestis: Pakeičiama kaladė, atidaromas tos pačios kortos langas
