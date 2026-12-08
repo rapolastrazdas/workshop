@@ -12,7 +12,7 @@ import pytest
 from app.data import vector
 from app.domain.decks import describe_card
 from app.domain.mana_match import can_contribute_mana, mana_cost
-from app.domain.recommend_add import addition_enablers, find_addition_links, rank_additions
+from app.domain.recommend_add import find_addition_links, rank_additions
 from app.domain.synergy_graph import build_graph
 from qdrant_fake import FakeQdrant
 
@@ -99,6 +99,19 @@ def test_addition_explanation_ignores_incompatible_mana_links():
         point("candidate", 0, "requires", X, text="Requires: casting a creature spell with mana cost {B}", mana=True),
     ]
     graph = build_graph(["colorless", "black", "unrelated", "candidate"], points, 0.9, "test-model")
-    links = addition_enablers(graph.card("candidate").enabled_by)
-    assert links.mana == {"black"}
-    assert not links.regular
+    links = graph.card("candidate").enabled_by
+    assert [(link.card_id, link.mana) for link in links] == [("black", True)]
+
+
+@pytest.mark.ta("TA-111")
+@pytest.mark.req("FR-23")
+def test_addition_search_does_not_count_mana_production_as_casting_a_spell():
+    need = point("bishop", 1, "requires", X, text="Requires: Whenever you cast a creature spell")
+    points = [need, point("mana", 1, "creates", X, text='Creates: Enchanted land has "{T}: Add {G}."'),
+              point("caster", 1, "creates", X, text="Creates: You may cast a creature spell")]
+    qdrant = FakeQdrant()
+    qdrant.add("states", {}, points)
+    graph = build_graph(["bishop"], [need], 0.9, "test-model")
+    with qdrant.client() as client:
+        matches = find_addition_links(client, "states", graph, {"G"})
+    assert set(matches) == {"caster"}
