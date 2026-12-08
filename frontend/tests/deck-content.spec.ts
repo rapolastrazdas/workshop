@@ -37,6 +37,7 @@ test('TA-083 TA-085 TA-094 FR-12 UI-01 MSG-19 NI-08.1 NI-08.2 NI-08.3 NI-08.4 NI
     ...zero, oracle_id: 'card-' + mana_value, name: 'Card ' + mana_value, mana_value,
   }))
   const updated = { ...summary, card_count: 13, colors: ['W', 'R'] }
+  await page.route('**/api/decks/8/synergy', route => route.fulfill({ json: { cards: [] } }))
   await page.route('**/api/decks/8', route => {
     if (route.request().method() === 'PATCH') {
       imported = true
