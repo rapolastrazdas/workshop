@@ -137,20 +137,21 @@ def score_cards(query: list[float], states: list[dict], threshold: float) -> lis
     return sorted(matches, key=lambda match: (-match.similarity, match.card_id))
 
 
-def find_states(query: str, threshold: float, encoder: vectorizer.StateEncoder) -> tuple[list[float], list[dict]]:
+def find_states(query: str, threshold: float, encoder: vectorizer.StateEncoder,
+                collection: str) -> tuple[list[float], list[dict]]:
     """SS-02, VD-04: užklausos vektorius ir visos kandidatinių kortų būsenos su vektoriais.
 
     Kandidatės – kortos, kurių bent viena būsena artima užklausai (slenkstis sumažintas
     SEMANTIC_SEARCH_CANDIDATE_MARGIN); vektorizuojama tik užklausa (NFR-39)."""
     embedding = encoder.encode_query(query)
     with vector.connect() as client:
-        nearest = vector.search(client, vector.states_collection(), embedding, state_limit(),
+        nearest = vector.search(client, collection, embedding, state_limit(),
                                 score_threshold=threshold - candidate_margin())
     cards = list(dict.fromkeys(str((s.get("payload") or {}).get("card_id")) for s in nearest
                                if (s.get("payload") or {}).get("card_id")))[:candidate_cards()]
     if not cards:
         return embedding, []
-    points = vector.CardPoints(vector.qdrant_url(), vector.states_collection())
+    points = vector.CardPoints(vector.qdrant_url(), collection)
     try:
         states = list(points.scroll_matching("card_id", cards, STATE_FIELDS, with_vector=True))
     except vector.CollectionMissing as error:
@@ -158,20 +159,29 @@ def find_states(query: str, threshold: float, encoder: vectorizer.StateEncoder) 
     return embedding, states
 
 
-cache: OrderedDict[tuple[str, float, str], tuple[float, list[CardMatch]]] = OrderedDict()
+cache: OrderedDict[tuple[str, str, float, str], tuple[float, list[CardMatch]]] = OrderedDict()
 lock = Lock()
 
 
 def search(query: str) -> list[CardMatch]:
     """Užklausą atitinkančios kortos, surikiuotos pagal artimiausios būsenos panašumą."""
+    if not vectorizer.model_version():
+        raise SemanticSearchUnavailable("MODEL_VERSION nenustatytas")
     try:
-        encoder = vectorizer.get_encoder()
-    except vectorizer.ModelUnavailable as error:
+        with vector.connect() as client:
+            alias = vector.states_collection()
+            collection = vector.aliases(client).get(alias, alias)
+            metadata = vector.collection_metadata(client, collection)
+        version = metadata["model_version"]
+        if not isinstance(version, str) or not version:
+            raise SemanticSearchUnavailable("Būsenų kolekcijai trūksta modelio versijos")
+        encoder = vectorizer.get_encoder(version)
+        threshold = configured_threshold(float(metadata["threshold"]))
+    except (vectorizer.ModelUnavailable, *vector.ERRORS) as error:
         raise SemanticSearchUnavailable from error
     if encoder is None:
-        raise SemanticSearchUnavailable("MODEL_VERSION nenustatytas")
-    threshold = configured_threshold(encoder.threshold)
-    key = (encoder.version, threshold, query)
+        raise SemanticSearchUnavailable("Būsenų kolekcijos modelis nepasiekiamas")
+    key = (collection, version, threshold, query)
     with lock:
         cached = cache.get(key)
         if cached and cached[0] > time.monotonic():
@@ -179,7 +189,7 @@ def search(query: str) -> list[CardMatch]:
             return cached[1]
         cache.pop(key, None)
     try:
-        embedding, states = find_states(query, threshold, encoder)
+        embedding, states = find_states(query, threshold, encoder, collection)
         matches = score_cards(embedding, states, threshold)
     except vector.ERRORS as error:
         raise SemanticSearchUnavailable from error

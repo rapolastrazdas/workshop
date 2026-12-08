@@ -98,7 +98,8 @@ def semantic(client, monkeypatch):
     qdrant.aliases["card_states"] = "card_states__a"
     monkeypatch.setattr(vector, "connect", lambda *args, **kwargs: qdrant.client())
     encoder = Encoder()
-    monkeypatch.setattr(vectorizer, "get_encoder", lambda: encoder)
+    monkeypatch.setenv("MODEL_VERSION", encoder.version)
+    monkeypatch.setattr(vectorizer, "get_encoder", lambda version: encoder)
     monkeypatch.delenv("SEMANTIC_SEARCH_THRESHOLD", raising=False)
     cards = {card_id(n): {"name": f"Card {n}", "type_line": "Creature — Elf", "image_url": f"https://img/{n}.jpg",
                           "oracle_text": "text", "cmc": 2, "card_faces": []} for n in [1, 2, 3, *range(10, 40)]}
@@ -204,10 +205,36 @@ def test_query_without_matches_returns_an_empty_result(semantic, monkeypatch):
     assert response.json() == {"cards": [], "total": 0, "more": False, "total_is_estimate": False}
 
 
+@pytest.mark.ta("TA-039")
+@pytest.mark.req("FR-19", "NFR-39")
+def test_search_uses_the_model_of_the_active_collection_during_rollout(semantic, monkeypatch):
+    http, old_encoder, qdrant = semantic
+    new_encoder = Encoder()
+    new_encoder.version = "m2"
+    monkeypatch.setenv("MODEL_VERSION", new_encoder.version)
+    encoders = {model.version: model for model in (old_encoder, new_encoder)}
+    monkeypatch.setattr(vectorizer, "get_encoder", encoders.__getitem__)
+    qdrant.add("card_states__b", {"model_version": new_encoder.version, "threshold": 0.6}, [
+        point(50, 2, 0.99, "Draw a card."),
+    ])
+
+    before = natural(http, QUERY)
+    assert before.status_code == 200
+    assert before.json()["cards"][0]["id"] == card_id(1)
+    assert old_encoder.queries == [QUERY]
+    assert new_encoder.queries == []
+
+    qdrant.aliases["card_states"] = "card_states__b"
+    after = natural(http, QUERY)
+    assert after.status_code == 200
+    assert [card["id"] for card in after.json()["cards"]] == [card_id(2)]
+    assert old_encoder.queries == new_encoder.queries == [QUERY]
+
+
 @pytest.mark.req("FR-19")
 def test_search_is_unavailable_without_a_model(semantic, monkeypatch):
     http, _, _ = semantic
-    monkeypatch.setattr(vectorizer, "get_encoder", lambda: None)
+    monkeypatch.delenv("MODEL_VERSION")
     response = natural(http, QUERY)
     assert response.status_code == 503
     assert response.json()["detail"] == "Kortų paieška laikinai neveikia. Bandykite vėliau."
