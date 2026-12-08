@@ -142,7 +142,7 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     ordered = sorted(unique.values(), key=lambda item: (item[0].card_id, item[0].ability, item[0].kind,
                                                         item[0].text, item[0].id))
     states = tuple(state for state, _ in ordered)
-    vectors = np.array([vec for _, vec in ordered], dtype=np.float64).reshape(len(ordered), -1)
+    vectors = np.array([vec for _, vec in ordered], dtype=np.float64) if ordered else np.empty((0, 0))
 
     creates = [i for i, s in enumerate(states) if s.kind == CREATES]
     requires = [i for i, s in enumerate(states) if s.kind == REQUIRES]
