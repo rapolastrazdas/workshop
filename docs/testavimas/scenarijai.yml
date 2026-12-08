@@ -1943,8 +1943,10 @@ atvejai:
   - MSG-29
   budas:
   - I
+  - E
   failai:
   - backend/tests/integration/test_recommendations_api.py
+  - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
   busena: planuojamas
 - id: TA-117
   ts: TS-17
@@ -2018,8 +2020,10 @@ atvejai:
   - MSG-29
   budas:
   - I
+  - E
   failai:
   - backend/tests/integration/test_synergy_api.py
+  - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
   busena: planuojamas
   pastaba: Tikrinama tuščia kaladė ir kaladė be tinkamų kandidatų. Reikia patikslinti, kada susijusių nežemės kortų kaladė laikoma vientisa ir rekomendacijų teikti nereikia.
 - id: TA-123
