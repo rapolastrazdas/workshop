@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 
 test('TA-053 TA-055 TA-056 TA-057 TA-028 NI-11.1 NI-11.5 NI-11.6 NI-13.2: guest opens a search result and closes it using Escape or the close button', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Sintaksė', exact: true }).click()
   const search = page.getByRole('searchbox')
   await search.fill('lightning bol')
   await search.press('Enter')

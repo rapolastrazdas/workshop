@@ -846,8 +846,8 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_rate_limit.py
-  busena: neįgyvendinta
-  pastaba: Visų režimų bendrai ribai reikia NI-14 ir NI-15. Sintaksės režimą tikrina TA-231.
+  busena: planuojamas
+  pastaba: Sintaksės ir natūralios kalbos režimus tikrina kartu; „Panašios kortos“ – su NI-15. Sintaksės režimą atskirai tikrina TA-231.
 - id: TA-038
   ts: TS-05
   ivestis: Svečias (be žetono) ieško visais trimis režimais
@@ -869,22 +869,24 @@ atvejai:
   reikalavimai:
   - FR-19
   - NFR-39
+  - NI-14.2
   budas:
   - I
   failai:
   - backend/tests/integration/test_search_semantic.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-040
   ts: TS-06
   ivestis: Korta su 3 užklausą atitinkančiomis būsenomis; dvipusė korta
   laukiama: Korta rezultatuose vieną kartą su didžiausiu panašumu; dvipusės kortos pusės sujungtos; rikiuojama mažėjančiai
   reikalavimai:
   - FR-19
+  - NI-14.3
   budas:
   - V
   failai:
   - backend/tests/unit/test_semantic_grouping.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-041
   ts: TS-06
   ivestis: Būsenos, kurių panašumas žemiau ir virš slenksčio; slenkstis pakeičiamas konfigūracijoje
@@ -892,11 +894,12 @@ atvejai:
   reikalavimai:
   - FR-19
   - NFR-56
+  - NI-14.2
   budas:
   - V
   failai:
   - backend/tests/unit/test_semantic_grouping.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-042
   ts: TS-06
   ivestis: Rezultato elementas
@@ -904,13 +907,14 @@ atvejai:
   reikalavimai:
   - FR-19
   - L-01
+  - NI-14.4
   budas:
   - I
   - E
   failai:
   - backend/tests/integration/test_search_semantic.py
   - frontend/tests/e2e/TS-06-semantine-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-043
   ts: TS-06
   ivestis: 200 ir 201 simbolio užklausa
@@ -918,13 +922,14 @@ atvejai:
   reikalavimai:
   - FR-19
   - UI-06
+  - NI-14.2
   budas:
   - I
   - V
   failai:
   - backend/tests/integration/test_search_semantic.py
   - frontend/tests/unit/search-bar.test.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-044
   ts: TS-06
   ivestis: Atidaromas L-01
@@ -932,11 +937,12 @@ atvejai:
   reikalavimai:
   - UI-06
   - UI-38
+  - NI-14.1
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-06-semantine-paieska.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-045
   ts: TS-06
   ivestis: Užklausa be rezultatų
@@ -948,7 +954,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_semantic.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-046
   ts: TS-07
   ivestis: Korta su 2 būsenomis, fiktyvūs vektoriai
@@ -2785,6 +2791,7 @@ atvejai:
   laukiama: p95 ≤ 3 s
   reikalavimai:
   - NFR-38
+  - NI-14.5
   budas:
   - P
   failai:

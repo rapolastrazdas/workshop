@@ -88,6 +88,7 @@ class FakeQdrant:
             filters = body.get("filter") or {}
             found = []
             for point in self.collections[name]["points"].values():
+
                 payload = point["payload"]
                 if not all(self.matches(payload.get(m["key"]), m["match"]) for m in filters.get("must", [])):
                     continue
