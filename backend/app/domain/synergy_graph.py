@@ -73,6 +73,8 @@ class Pair:
     target_state: str
     similarity: float
     mana: bool
+    source_is_body: bool
+    target_is_casting_cost: bool
 
 
 @dataclass(frozen=True)
@@ -159,7 +161,9 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
             deck_matched.add(requires[column])
             score = round(float(similarity[row, column]), 6)
             pair = Pair(source.ability_text, target.ability_text, source.text, target.text, score,
-                        mana=source.mana_source and target.mana_only)
+                        mana=source.mana_source and target.mana_only,
+                        source_is_body=source.is_body,
+                        target_is_casting_cost=target.is_body and target.mana_only)
             key = (source.ability, target.ability)
             links = best[(source.card_id, target.card_id)]
             old = links.get(key)

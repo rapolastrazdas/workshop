@@ -3,7 +3,13 @@ import { ref, watch, type Ref } from 'vue'
 import { api } from './api'
 
 type Status = 'unknown' | 'self_sufficient' | 'isolated' | 'useless' | 'unenabled' | 'connected'
-type Pair = { source_ability: string; target_ability: string; mana: boolean }
+type Pair = {
+  source_ability: string
+  target_ability: string
+  mana: boolean
+  source_is_body?: boolean
+  target_is_casting_cost?: boolean
+}
 type Related = { oracle_id: string; mana: boolean; pairs: Pair[] }
 export type Counts = { enabled_by_count: number; enables_count: number }
 export type CardSynergy = Counts & {
