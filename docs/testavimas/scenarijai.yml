@@ -3334,3 +3334,31 @@ atvejai:
   failai:
   - backend/tests/test_syntax_search.py
   busena: planuojamas
+- id: TA-232
+  ts: TS-28
+  ivestis: Bazinio, dabartinio išleisto ir naujo modelio rezultatai tais pačiais duomenimis
+  laukiama: Naujas išleidžiamas tik jei geresnis už bazinį ir patikimai geresnis už dabartinį (recall@10 bent +0,01, porinio bootstrap p ≤ 0,10), kitos metrikos ir sąveikų rūšys nenukrito daugiau nei leidžiama, testo aibė pakankama, artefaktas tvarkingas
+  reikalavimai:
+  - NI-25.2
+  - NI-25.4
+  - NFR-29
+  budas:
+  - V
+  failai:
+  - ml/tests/test_model_training.py
+  busena: planuojamas
+- id: TA-233
+  ts: TS-28
+  ivestis: Žinomi vektoriai; mokymo aibėje pasitaikančios ir nematytos užklausos; netinkami modelio vektoriai
+  laukiama: Ataskaitoje yra MRR, recall@1, recall nematytoms užklausoms, slenksčio F1 testavimo aibėje ir kiekvienos užklausos pataikymai; lygūs balai skaičiuojami prieš modelį; nenormuoti ar kitos dimensijos vektoriai aptinkami
+  reikalavimai:
+  - NI-25.1
+  - NI-25.2
+  - NI-25.4
+  - NFR-29
+  - NFR-55
+  budas:
+  - V
+  failai:
+  - ml/tests/test_model_training.py
+  busena: planuojamas
