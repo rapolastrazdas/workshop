@@ -41,6 +41,7 @@ let latestRecommendationRequest = 0
 
 const recommendationsMessage = computed(() => {
   if (!recommendations.value) return ''
+  if (recommendations.value.message) return recommendations.value.message
   if (!recommendations.value.analyzable) return 'Kaladės analizei reikia bent vienos pagrindinės kortos.'
   if (recommendations.value.recommendations.length) return ''
   return recommendationKind.value === 'additions'
