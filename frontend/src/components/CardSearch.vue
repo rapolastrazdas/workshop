@@ -188,7 +188,7 @@ async function run(append: boolean) {
 .search-type { font-size: 13px; }
 .search-more { display: flex; margin: 18px auto 0; }
 @media (max-width: 1150px) { .search-results { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 730px) {
+@media (max-width: 730px) { .search-modes { flex: 1 0 100%; flex-wrap: wrap; }
   .search-bar, .search-input { flex-wrap: wrap; }
   .search-input { gap: 4px; }
   .search-input input { flex: 1; }
