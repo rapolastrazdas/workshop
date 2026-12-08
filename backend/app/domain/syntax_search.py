@@ -14,6 +14,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from ..data import scryfall
+from . import semantic_search
 from .card_catalog import CardCatalog, CardCatalogUnavailable, get_card_catalog
 
 router = APIRouter()
@@ -166,14 +167,47 @@ def collect_window(query: str, page: int, catalog: CardCatalog) -> dict:
             "more": upstream.has_more or end < len(cards), "total_is_estimate": upstream.has_more}
 
 
+SEARCH_FIELDS = ["name", "type_line", "mana_cost", "oracle_text", "image_url", "card_faces",
+                 "artist", "power", "toughness", "cmc"]
+
+
+def semantic_window(query: str, page: int, catalog: CardCatalog) -> dict:
+    """FR-19: pagal panašumą surikiuotos kortos po 8, o paprašius – po 24 kitas."""
+    matches = semantic_search.search(query)
+    start = 0 if page == 1 else FIRST_PAGE_SIZE + (page - 2) * NEXT_PAGE_SIZE
+    end = FIRST_PAGE_SIZE if page == 1 else start + NEXT_PAGE_SIZE
+    window = matches[start:end]
+    payloads = catalog.payloads_for({match.card_id for match in window}, SEARCH_FIELDS)
+    cards = []
+    for match in window:
+        payload = payloads.get(match.card_id)
+        if payload is None:
+            continue
+        faces = payload.get("card_faces") or []
+        cards.append({
+            "id": match.card_id, "name": payload.get("name") or "", "type": payload.get("type_line") or "",
+            "image": payload.get("image_url") or (faces[0].get("image_url") if faces else None),
+            "info": card_info(match.card_id, payload), "mana_value": payload.get("cmc"),
+            "match_text": match.ability_text, "similarity": round(match.similarity, 4),
+        })
+    return {"cards": cards, "total": len(matches), "more": end < len(matches), "total_is_estimate": False}
+
+
 @router.get("/api/cards/search")
 def search(request: Request, q: str = Query(min_length=1, max_length=950),
-           page: int = Query(default=1, ge=1), mode: Literal["syntax"] = "syntax",
+           page: int = Query(default=1, ge=1), mode: Literal["syntax", "natural"] = "syntax",
            catalog: CardCatalog = Depends(get_card_catalog)):
     query = q.strip()
     if not query:
         raise HTTPException(422, "Įveskite paieškos užklausą.")
+    if mode == "natural" and len(query) > semantic_search.MAX_QUERY_LENGTH:
+        raise HTTPException(422, "Užklausa gali būti ne ilgesnė nei 200 simbolių.")
     limit_searches(request)
+    if mode == "natural":
+        try:
+            return semantic_window(query, page, catalog)
+        except (semantic_search.SemanticSearchUnavailable, CardCatalogUnavailable):
+            raise HTTPException(503, "Kortų paieška laikinai neveikia. Bandykite vėliau.") from None
     try:
         return collect_window(query, page, catalog)
     except scryfall.InvalidSearch:
