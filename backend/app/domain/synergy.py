@@ -231,6 +231,13 @@ def rank_removals(graph: SynergyGraph, eligible: dict[str, str], limit: int) -> 
     )[:limit]
 
 
+def card_image(payload: dict) -> str | None:
+    """Kortos paveikslėlio „Scryfall“ nuoroda (NI-23: paveikslėliai nesaugomi, rodomi pagal nuorodą)."""
+    faces = payload.get("card_faces") or []
+    image = payload.get("image_url") or (faces[0].get("image_url") if faces and isinstance(faces[0], dict) else None)
+    return image if isinstance(image, str) and image else None
+
+
 def recommendation_names(regular: set[str], mana: set[str], names: dict[str, str]) -> list[str]:
     result = [names[key] for key in regular]
     result.extend(f"{names[key]} (mana)" for key in mana - regular)
@@ -244,7 +251,7 @@ def recommend_additions(deck_id: str, session: CurrentSession, db: Db, states: S
     if not main:
         return {"analyzable": False, "recommendations": [], "message": MSG_29}
 
-    fields = ["name", "colors", "mana_cost", "cmc", "mana_value", "type_line", "card_faces"]
+    fields = ["name", "colors", "mana_cost", "cmc", "mana_value", "type_line", "card_faces", "image_url"]
     try:
         main_metadata = catalog.payloads_for(set(main), ["name", "colors"])
         deck_colors = {color for colors in CardCatalog.colors_from(main_metadata).values() for color in colors}
@@ -281,6 +288,7 @@ def recommend_additions(deck_id: str, session: CurrentSession, db: Db, states: S
         incoming = graph.with_card(key, candidate_states[key]).card(key).enabled_by
         recommendations.append({
             "card": card,
+            "image": card_image(metadata[key]),
             "enables": recommendation_names(links.regular, set() if card.is_land else links.mana, names),
             "enabled_by": recommendation_names({link.card_id for link in incoming if not link.mana},
                                                {link.card_id for link in incoming if link.mana}, names),
@@ -295,7 +303,8 @@ def recommend_removals(deck_id: str, session: CurrentSession, db: Db, states: St
     if not main:
         return {"analyzable": False, "recommendations": [], "message": MSG_29}
     try:
-        metadata = catalog.payloads_for(set(main), ["name", "mana_cost", "cmc", "mana_value", "type_line", "card_faces"])
+        metadata = catalog.payloads_for(set(main), ["name", "mana_cost", "cmc", "mana_value", "type_line", "card_faces",
+                                                    "image_url"])
     except CardCatalogUnavailable:
         raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
     cards = {key: describe_card(key, metadata.get(key, {})) for key in main}
@@ -315,7 +324,7 @@ def recommend_removals(deck_id: str, session: CurrentSession, db: Db, states: St
         return sorted(names, key=str.casefold)
 
     recommendations = [
-        {"card": cards[card.card_id], "reason": removal_reason(card),
+        {"card": cards[card.card_id], "image": card_image(metadata[card.card_id]), "reason": removal_reason(card),
          "enables": related_names(card.enables), "enabled_by": related_names(card.enabled_by)}
         for card in rank_removals(graph, eligible, 10)
     ]
@@ -332,7 +341,7 @@ def slot_candidates(deck_id: str, card_id: UUID, session: CurrentSession, db: Db
     if not main:
         return {"candidates": [], "message": MSG_29}
     try:
-        metadata = catalog.payloads_for(set(main), ["name", "type_line"])
+        metadata = catalog.payloads_for(set(main), ["name", "type_line", "image_url", "card_faces"])
     except CardCatalogUnavailable:
         raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
     if any(not metadata.get(key, {}).get("type_line") for key in main):
@@ -357,7 +366,8 @@ def slot_candidates(deck_id: str, card_id: UUID, session: CurrentSession, db: Db
     ranked = rank_removals(graph, eligible, 3)
     return {
         "candidates": [
-            {"oracle_id": card.card_id, "name": eligible[card.card_id], "reason": removal_reason(card)}
+            {"oracle_id": card.card_id, "name": eligible[card.card_id], "image": card_image(metadata[card.card_id]),
+             "reason": removal_reason(card)}
             for card in ranked
         ],
         "message": None if ranked else "Trūksta kortų sąveikų duomenų.",
@@ -406,6 +416,7 @@ def purification_suggestions(graph: SynergyGraph, found: tuple[Community, ...], 
 class SuggestionOut(BaseModel):
     oracle_id: str
     reason: str
+    image: str | None = None
 
 
 class CommunityOut(BaseModel):
@@ -433,10 +444,11 @@ def deck_communities(deck_id: str, session: CurrentSession, db: Db, states: Stat
         return CommunitiesOut(analyzable=False, message=MSG_29)
     k = configured_community_k()
     try:
-        metadata = catalog.payloads_for(set(main), ["name", "type_line", "card_faces"])
+        metadata = catalog.payloads_for(set(main), ["name", "type_line", "card_faces", "image_url"])
     except CardCatalogUnavailable:
         raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
     eligible = {}
+    images = {key: card_image(payload) for key, payload in metadata.items()}
     for key in main:
         card = describe_card(key, metadata.get(key, {}))
         if card.name and str(metadata[key].get("type_line") or "").strip() and not card.is_land:
@@ -448,7 +460,7 @@ def deck_communities(deck_id: str, session: CurrentSession, db: Db, states: Stat
     message = MSG_41 if not found else MSG_31 if len(found) == 1 else None
     return CommunitiesOut(analyzable=True, message=message, k=k, communities=[
         CommunityOut(number=c.number, size=len(c.card_ids), cards=list(c.card_ids), top_cards=list(c.top_card_ids),
-                     removals=[SuggestionOut(oracle_id=card_id, reason=reason) for card_id, reason
+                     removals=[SuggestionOut(oracle_id=card_id, reason=reason, image=images.get(card_id)) for card_id, reason
                                in purification_suggestions(graph, found, c.number, eligible)])
         for c in found
     ])

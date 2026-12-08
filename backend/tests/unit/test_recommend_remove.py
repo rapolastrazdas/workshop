@@ -50,3 +50,12 @@ def test_independent_card_reason_mentions_its_existing_links(mana, count, expect
                       enabled_by_count=0, enables_count=count, enabled_by=(),
                       enables=(Related("other", mana, ()),), abilities=())
     assert removal_reason(card) == expected
+
+
+@pytest.mark.req("FR-26")
+def test_recommendation_image_comes_from_card_or_its_front_face():
+    from app.domain.synergy import card_image
+    assert card_image({"image_url": "https://img/a.jpg"}) == "https://img/a.jpg"
+    assert card_image({"card_faces": [{"image_url": "https://img/front.jpg"}, {"image_url": "https://img/back.jpg"}]}) \
+        == "https://img/front.jpg"
+    assert card_image({"name": "No image"}) is None

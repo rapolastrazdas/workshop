@@ -2,7 +2,7 @@
 
 export type PurificationAction = 'remove' | 'move'
 
-export type CommunitySuggestion = { oracle_id: string; reason: string }
+export type CommunitySuggestion = { oracle_id: string; reason: string; image?: string | null }
 
 export type Community = {
   number: number

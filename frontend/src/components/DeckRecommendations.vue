@@ -34,7 +34,9 @@ defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
     </div>
     <p v-else-if="message" class="muted" role="status">{{ message }}</p>
     <ul v-else class="recommendation-list">
-      <li v-for="item in items" :key="item.card.oracle_id">
+      <li v-for="item in items" :key="item.card.oracle_id" :class="{ 'with-image': item.image }">
+        <img v-if="item.image" class="card-image" :src="item.image" :alt="item.card.name ?? ''" width="96" loading="lazy">
+        <div class="recommendation-body">
         <div class="card-heading">
           <h3>{{ item.card.name ?? item.card.oracle_id }}</h3>
           <ManaCost v-if="item.card.mana_cost" :cost="item.card.mana_cost" />
@@ -47,6 +49,7 @@ defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
         <button class="button button-primary" type="button" :disabled="saving" @click="$emit('apply', item.card)">
           {{ kind === 'additions' ? 'Pridėti' : 'Išimti' }}
         </button>
+        </div>
       </li>
     </ul>
   </aside>
@@ -78,6 +81,9 @@ li {
 }
 .card-heading { margin-bottom: 12px; }
 .card-heading .mana-cost { flex-shrink: 0; max-width: 45%; }
+li.with-image { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+.card-image { display: block; width: 96px; height: auto; aspect-ratio: 488 / 680; object-fit: contain; border-radius: 5px; }
+.recommendation-body { display: flex; flex-direction: column; min-height: 116px; min-width: 0; }
 li p { margin: 0 0 8px; color: #475569; font-size: 14px; line-height: 1.4; }
 li button { align-self: flex-start; min-width: 112px; margin-top: auto; }
 </style>

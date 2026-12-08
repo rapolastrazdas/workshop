@@ -6,7 +6,7 @@ import type { DeckCard, DeckDetail } from '../decks'
 const props = defineProps<{ deckId: number; card: DeckCard }>()
 const emit = defineEmits<{ close: []; saved: [deck: DeckDetail] }>()
 const dialog = ref<HTMLDialogElement>()
-const candidates = ref<{ oracle_id: string; name: string; reason: string }[]>([])
+const candidates = ref<{ oracle_id: string; name: string; reason: string; image?: string | null }[]>([])
 const selected = ref('')
 const message = ref('Ieškoma tinkamų kortų…')
 const saving = ref(false)
@@ -47,6 +47,7 @@ async function swap() {
     <p v-if="message" role="status">{{ message }}</p>
     <label v-for="candidate in candidates" :key="candidate.oracle_id" class="candidate">
       <input v-model="selected" type="radio" name="candidate" :value="candidate.oracle_id" :disabled="saving">
+      <img v-if="candidate.image" class="candidate-image" :src="candidate.image" :alt="candidate.name" width="72" loading="lazy">
       <span><strong>{{ candidate.name }}</strong><br>{{ candidate.reason }}</span>
     </label>
     <div class="dialog-actions">
@@ -57,5 +58,6 @@ async function swap() {
 </template>
 
 <style scoped>
-.candidate { display: flex; align-items: baseline; gap: .6rem; padding: .6rem 0; }
+.candidate { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; }
+.candidate-image { display: block; flex-shrink: 0; width: 72px; height: auto; aspect-ratio: 488 / 680; object-fit: contain; border-radius: 4px; }
 </style>

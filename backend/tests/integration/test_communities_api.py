@@ -32,7 +32,7 @@ def axis(n: int) -> list[float]:
 
 class Catalog:
     def payloads_for(self, ids, fields):
-        return {key: {"name": NAMES[key], "mana_cost": "", "cmc": 0,
+        return {key: {"name": NAMES[key], "mana_cost": "", "cmc": 0, "image_url": f"https://cards.example/{NAMES[key]}.jpg",
                       "type_line": "Basic Land — Plains" if key == D else "Creature"}
                 for key in ids if key in NAMES}
 
@@ -93,8 +93,8 @@ def test_communities_report_one_none_or_an_empty_deck(purification):
     assert community["top_cards"][0] == A and set(community["top_cards"]) == {A, B, C}
     # Vienintelį potinklį vis tiek galima pasirinkti: pateikiami jo šalinimo pasiūlymai be žemių.
     assert community["removals"] == [
-        {"oracle_id": F, "reason": "Neturi ryšių su kitomis kaladės kortomis."},
-        {"oracle_id": E, "reason": "Nepriklauso jokiam sinergijų potinkliui."},
+        {"oracle_id": F, "reason": "Neturi ryšių su kitomis kaladės kortomis.", "image": "https://cards.example/Phi.jpg"},
+        {"oracle_id": E, "reason": "Nepriklauso jokiam sinergijų potinkliui.", "image": "https://cards.example/Epsilon.jpg"},
     ]
 
     none = http.get(f"/api/decks/{loose}/communities", headers=headers).json()
