@@ -105,6 +105,38 @@ def test_search_loads_the_second_scryfall_page_after_first_175_cards(client, mon
     assert results == [str(i) for i in range(200)]
 
 
+@pytest.mark.ta("TA-032")
+@pytest.mark.req("FR-18", "NI-13.4")
+def test_search_fills_the_first_window_when_catalog_filter_removes_most_of_the_first_page(client, monkeypatch):
+    http, _ = client
+    fetched = []
+
+    def upstream(query, page):
+        fetched.append(page)
+        start, stop = (0, 175) if page == 1 else (175, 205)
+        return {
+            "data": [{"oracle_id": str(i), "name": f"Card {i:03}", "type_line": "Instant"}
+                     for i in range(start, stop)],
+            "total_cards": 205, "has_more": page == 1,
+        }
+
+    class Catalog:
+        def payloads_for(self, ids, fields):
+            return {card_id: {} for card_id in ids if int(card_id) < 3 or int(card_id) >= 175}
+
+    monkeypatch.setattr(scryfall, "search_cards", upstream)
+    app.dependency_overrides[get_card_catalog] = Catalog
+    expected = [str(i) for i in [*range(3), *range(175, 205)]]
+    for page, portion in [(1, expected[:8]), (2, expected[8:32]), (3, expected[32:])]:
+        response = http.get("/api/cards/search", params={"q": "t:instant", "page": page})
+        assert response.status_code == 200
+        data = response.json()
+        assert [hit["id"] for hit in data["cards"]] == portion
+        assert data["total"] == len(expected)
+        assert data["more"] == (page < 3)
+    assert fetched == [1, 2]
+
+
 @pytest.mark.parametrize("upstream_status, api_status, expected", [
     pytest.param(400, 400, "Užklausa neteisinga. Patikrinkite sintaksę.",
                  marks=[pytest.mark.ta("TA-034"), pytest.mark.req("FR-18", "MSG-39")]),

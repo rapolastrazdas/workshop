@@ -33,13 +33,15 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 # @pytest.mark.ta("TA-045")
 # @pytest.mark.req("FR-19", "MSG-25")
 
+import httpx
 import pytest
 
-from app.data import vector
+from app.data import scryfall, vector
 from app.domain import semantic_search, syntax_search, vectorizer
 from app.domain.card_catalog import get_card_catalog
 from app.main import app
 from qdrant_fake import FakeQdrant
+from test_decks import register
 
 QUERY = "draw a card when a creature dies"
 # Užklausos vektorius ir būsenų vektoriai: panašumas = pirmoji būsenos vektoriaus koordinatė.
@@ -110,6 +112,36 @@ def semantic(client, monkeypatch):
 
 def natural(http, q: str, page: int = 1):
     return http.get("/api/cards/search", params={"mode": "natural", "q": q, "page": page})
+
+
+@pytest.mark.ta("TA-036")
+@pytest.mark.req("NFR-33")
+def test_deck_edits_and_semantic_search_work_during_scryfall_outage(semantic, monkeypatch):
+    http, encoder, _ = semantic
+
+    def unavailable(*args):
+        raise httpx.ConnectError("Scryfall is unavailable")
+
+    monkeypatch.setattr(scryfall, "search_cards", unavailable)
+    syntax = http.get("/api/cards/search", params={"mode": "syntax", "q": "offline syntax"})
+    assert syntax.status_code == 503
+
+    _, headers = register(http, "search-outage@example.com")
+    created = http.post("/api/decks", headers=headers, json={"name": "Offline search deck"})
+    assert created.status_code == 201
+    path = f"/api/decks/{created.json()['deck']['id']}"
+    edited = http.post(path + "/cards", headers=headers, json={
+        "oracle_id": card_id(1), "list_name": "main", "action": "add",
+    })
+    assert edited.status_code == 200
+    saved = http.get(path, headers=headers)
+    assert saved.status_code == 200
+    assert saved.json()["card_count"] == 1
+
+    result = natural(http, QUERY)
+    assert result.status_code == 200
+    assert result.json()["cards"][0]["id"] == card_id(1)
+    assert encoder.queries == [QUERY]
 
 
 @pytest.mark.ta("TA-039")

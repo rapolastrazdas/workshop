@@ -832,9 +832,8 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/integration/test_search_syntax.py
-  busena: neįgyvendinta
-  pastaba: Laukia NI-14 semantinės paieškos.
+  - backend/tests/integration/test_search_semantic.py
+  busena: planuojamas
 - id: TA-037
   ts: TS-05
   ivestis: 31 paieška per minutę iš vieno IP visais režimais kartu
@@ -847,7 +846,7 @@ atvejai:
   failai:
   - backend/tests/integration/test_search_rate_limit.py
   busena: planuojamas
-  pastaba: Sintaksės ir natūralios kalbos režimus tikrina kartu; „Panašios kortos“ – su NI-15. Sintaksės režimą atskirai tikrina TA-231.
+  pastaba: Testas kaitalioja visus tris režimus ir pasiekus ribą tikrina 429 kiekviename režime. Sintaksę atskirai tikrina TA-231.
 - id: TA-038
   ts: TS-05
   ivestis: Svečias (be žetono) ieško visais trimis režimais
@@ -860,8 +859,8 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
-  busena: neįgyvendinta
-  pastaba: Trims svečiui prieinamiems paieškos režimams reikia NI-14 ir NI-15.
+  busena: planuojamas
+  pastaba: Naršyklės testas imituoja trijų režimų API atsakymus ir tikrina, kad svečio užklausos siunčiamos be prieigos žetono.
 - id: TA-039
   ts: TS-06
   ivestis: Užklausa „draw a card when a creature dies“
