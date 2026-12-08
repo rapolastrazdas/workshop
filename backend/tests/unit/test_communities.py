@@ -116,7 +116,8 @@ def test_suggestions_exclude_lands_and_explain_why_each_card_does_not_belong():
     assert "plains" not in dict(suggestions)
 
     # Korta, priklausanti keliems nepasirinktiems potinkliams.
-    shared = deck_graph(clique("a", 3) + [("b", "s"), ("s", "c"), ("c", "b"), ("d", "s"), ("s", "e"), ("e", "d")])
+    shared = deck_graph(clique("a", 3) + list(combinations(["b1", "b2", "b3", "s"], 2))
+                        + list(combinations(["d1", "d2", "d3", "s"], 2)))
     found = find_communities(shared.graph)
     assert len(found) == 3
     selected = next(c.number for c in found if "a0" in c.card_ids)
@@ -133,3 +134,18 @@ def test_card_outside_every_three_clique_is_suggested_with_no_community_reason()
     assert [c.card_ids for c in found] == [("a0", "a1", "a2")]
     assert purification_suggestions(graph, found, 1, {c: c for c in graph.card_ids}) == [
         ("tail", NO_COMMUNITY_REASON)]
+
+
+@pytest.mark.req("FR-28", "NFR-56")
+def test_dense_deck_is_split_instead_of_becoming_one_community():
+    # Dvi temos (po 6 kortas), sujungtos keliais ryšiais per kortas „a0“ ir „b0“, ir žemė, susijusi su visomis.
+    cards = [f"a{i}" for i in range(6)] + [f"b{i}" for i in range(6)]
+    edges = clique("a", 6) + clique("b", 6) + [("a0", "b0"), ("a0", "b1"), ("a1", "b0"), ("a1", "b1")]
+    edges += [("land", card) for card in cards]
+    graph = deck_graph(edges).graph
+    found = find_communities(graph, 3, exclude={"land"})
+    assert [set(c.card_ids) for c in found] == [{f"a{i}" for i in range(6)}, {f"b{i}" for i in range(6)}]
+    assert all("land" not in c.card_ids for c in found)
+    assert len(found) == 2
+    # Vientisa kaladė lieka vienu potinkliu.
+    assert [len(c.card_ids) for c in find_communities(deck_graph(clique("a", 6)).graph)] == [6]
