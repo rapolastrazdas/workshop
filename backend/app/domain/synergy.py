@@ -1,10 +1,11 @@
-"""Sinergijų analizės komponentas «DI»: kaladės sinergijų grafas (FR-22, FR-29, SA-01–SA-05, SA-10).
+"""Sinergijų analizės komponentas «DI»: kaladės sinergijų grafas ir potinkliai (FR-22, FR-28, FR-29, SA-01–SA-10).
 
 Maršrutai apibrėžti sinchroninėmis funkcijomis, todėl „FastAPI“ juos vykdo atskiroje gijoje ir grafo
 skaičiavimas neblokuoja kitų serverio užklausų (NFR-40).
 """
 
 import os
+from collections import defaultdict
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -19,13 +20,26 @@ from .auth import CurrentSession
 from .card_catalog import CardCatalog, CardCatalogUnavailable
 from .decks import Catalog, describe_card, parse_deck_id
 from .recommend_add import find_addition_links, rank_additions
-from .synergy_graph import GRAPHS, STATE_FIELDS, CardSynergy, Related, SynergyGraph, build_graph
+from .synergy_graph import GRAPHS, STATE_FIELDS, CardSynergy, Community, Related, SynergyGraph, build_graph
 
 router = APIRouter()
 MSG_27 = "Šiuo metu tinkamų kortų pasiūlyti nepavyko."
 MSG_28 = "Kaladėje nėra kortų, kurias būtų verta išimti."
 MSG_29 = "Kaladės analizei reikia bent vienos pagrindinės kortos."
+MSG_31 = "Kaladė jau vientisa: rastas tik vienas sinergijų potinklis."
+MSG_41 = "Sinergijų potinklių nerasta: kaladės kortos per mažai susijusios."
+MAX_COMMUNITIES = 5
+TOP_COMMUNITY_CARDS = 5
 UNAVAILABLE = "Sinergijų analizė šiuo metu nepasiekiama. Bandykite vėliau."
+
+
+def configured_community_k() -> int:
+    """NFR-56: bendruomenių aptikimo parametras k (klikos dydis) – konfigūracijoje, numatytasis 3."""
+    value = os.getenv("COMMUNITY_K", "").strip()
+    k = int(value) if value else 3
+    if k < 2:
+        raise ValueError("COMMUNITY_K must be at least 2")
+    return k
 
 
 class StatesUnavailable(Exception):
@@ -348,3 +362,93 @@ def slot_candidates(deck_id: str, card_id: UUID, session: CurrentSession, db: Db
         ],
         "message": None if ranked else "Trūksta kortų sąveikų duomenų.",
     }
+ISOLATED_REASON = "Neturi ryšių su kitomis kaladės kortomis."
+NO_COMMUNITY_REASON = "Nepriklauso jokiam sinergijų potinkliui."
+SELF_SUFFICIENT_REASON = "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
+
+
+def community_reason(card: CardSynergy, numbers: list[int]) -> str:
+    """FR-28: pagrindimas kortai, kuri nepriklauso pasirinktam potinkliui."""
+    if numbers:
+        label = "potinkliui" if len(numbers) == 1 else "potinkliams"
+        return f"Priklauso {label} {', '.join(map(str, numbers))}."
+    if card.status == "self_sufficient":
+        return SELF_SUFFICIENT_REASON
+    if card.status == "isolated":
+        return ISOLATED_REASON
+    return NO_COMMUNITY_REASON
+
+
+def purification_suggestions(graph: SynergyGraph, found: tuple[Community, ...], selected: int,
+                             eligible: dict[str, str]) -> list[tuple[str, str]]:
+    """FR-28: pasirinktam potinkliui nepriklausančios kortos su pagrindimu.
+
+    `eligible` – kortos, kurias apskritai galima siūlyti išimti (ne žemės), su pavadinimais. Pasirinkto
+    potinklio korta nesiūloma, net jei priklauso ir kitiems. Pirmiausia atsietos, tada kitų potinklių,
+    tada jokiam potinkliui nepriklausančios kortos; savarankiškos be potinklio – sąrašo pabaigoje.
+    """
+    members: dict[str, list[int]] = defaultdict(list)
+    for community in found:
+        for card_id in community.card_ids:
+            members[card_id].append(community.number)
+    rows = []
+    for card_id, name in eligible.items():
+        numbers = members.get(card_id, [])
+        card = graph.card(card_id)
+        if selected in numbers or card.status == "unknown":
+            continue
+        reason = community_reason(card, numbers)
+        group = 0 if reason == ISOLATED_REASON else 1 if numbers else 3 if reason == SELF_SUFFICIENT_REASON else 2
+        rows.append(((group, name.casefold(), card_id), card_id, reason))
+    return [(card_id, reason) for _, card_id, reason in sorted(rows)]
+
+
+class SuggestionOut(BaseModel):
+    oracle_id: str
+    reason: str
+
+
+class CommunityOut(BaseModel):
+    number: int
+    size: int
+    cards: list[str]
+    top_cards: list[str]
+    removals: list[SuggestionOut]   # pasirinkus šį potinklį siūlomos išimti kortos (AL-06)
+
+
+class CommunitiesOut(BaseModel):
+    analyzable: bool
+    message: str | None = None
+    k: int | None = None
+    communities: list[CommunityOut] = []
+
+
+@router.get("/api/decks/{deck_id}/communities", response_model=CommunitiesOut)
+def deck_communities(deck_id: str, session: CurrentSession, db: Db, states: States, catalog: Catalog):
+    """FR-28, SA-09: iki 5 sinergijų potinklių kartu su kiekvieno pasirinkimo šalinimo pasiūlymais,
+    todėl sąsaja potinklį pasirinkus į serverį nebesikreipia (AL-06)."""
+    owned, main = owned_main_cards(deck_id, session, db)
+    db.rollback()
+    if not main:
+        return CommunitiesOut(analyzable=False, message=MSG_29)
+    k = configured_community_k()
+    try:
+        metadata = catalog.payloads_for(set(main), ["name", "type_line", "card_faces"])
+    except CardCatalogUnavailable:
+        raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
+    eligible = {}
+    for key in main:
+        card = describe_card(key, metadata.get(key, {}))
+        if card.name and str(metadata[key].get("type_line") or "").strip() and not card.is_land:
+            eligible[key] = card.name
+    graph = deck_graph(owned, main, states)
+    if all(graph.card(card_id).status == "unknown" for card_id in graph.card_ids):
+        raise HTTPException(503, UNAVAILABLE)
+    found = graph.communities(k, MAX_COMMUNITIES, TOP_COMMUNITY_CARDS)
+    message = MSG_41 if not found else MSG_31 if len(found) == 1 else None
+    return CommunitiesOut(analyzable=True, message=message, k=k, communities=[
+        CommunityOut(number=c.number, size=len(c.card_ids), cards=list(c.card_ids), top_cards=list(c.top_card_ids),
+                     removals=[SuggestionOut(oracle_id=card_id, reason=reason) for card_id, reason
+                               in purification_suggestions(graph, found, c.number, eligible)])
+        for c in found
+    ])

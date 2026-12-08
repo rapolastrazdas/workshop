@@ -17,6 +17,8 @@ import ImportResultDialog from '../components/ImportResultDialog.vue'
 import DeckSettingsDialog from '../components/DeckSettingsDialog.vue'
 import DeckRecommendations from '../components/DeckRecommendations.vue'
 import type { RecommendationKind, Recommendations } from '../recommendations'
+import DeckPurifyDialog from '../components/DeckPurifyDialog.vue'
+import type { PurificationAction } from '../purification'
 
 const route = useRoute()
 const deck = ref<DeckDetail | null>(null)
@@ -28,6 +30,7 @@ const notFound = ref(false)
 const report = ref<ImportResult | null>(null)
 const settingsOpen = ref(false)
 const slotCard = ref<DeckCard | null>(null)
+const purifyOpen = ref(false)
 let latestRequest = 0
 type ListName = DeckCard['list_name']
 const SAVE_ERROR = 'Pakeitimo išsaugoti nepavyko, jis atšauktas. Bandykite dar kartą.'
@@ -140,6 +143,37 @@ async function edit(card: DeckCardPreview, list_name: ListName, action: DeckCard
   } finally { saving.value = false }
 }
 
+// NI-20, AL-07: visos pažymėtų pagrindinių kortų kopijos išimamos arba perkeliamos į svarstomas viena
+// užklausa; pakeitimas parodomas iš karto ir atšaukiamas, jei jo išsaugoti nepavyksta.
+async function applyPurification(action: PurificationAction, oracleIds: string[]) {
+  const current = deck.value
+  if (!current || saving.value || loading.value || !oracleIds.length) return
+  purifyOpen.value = false
+  dismissNotice()
+  let preview = current
+  for (const id of oracleIds) {
+    const card = current.cards?.find(row => row.oracle_id === id && row.list_name === 'main')
+    if (card) preview = previewDeckEdit(preview, card, 'main', action)
+  }
+  saving.value = true
+  const request = ++latestRequest
+  deck.value = preview
+  try {
+    const updated = await api<DeckDetail>('/decks/' + current.id + '/cards', {
+      method: 'PATCH', body: JSON.stringify({ action, oracle_ids: oracleIds }),
+    })
+    if (request === latestRequest) {
+      deck.value = savedDeck.value = updated
+      if (recommendationKind.value) void loadRecommendations(recommendationKind.value, true)
+    }
+  } catch (cause) {
+    if (request === latestRequest) {
+      deck.value = current
+      if (!(cause instanceof ApiError && cause.status === 401)) showNotice(SAVE_ERROR, route.path, 'error')
+    }
+  } finally { saving.value = false }
+}
+
 function byCardName(left: DeckCard, right: DeckCard) {
   return (left.name ?? '').localeCompare(right.name ?? '', 'lt') || left.oracle_id.localeCompare(right.oracle_id)
 }
@@ -210,6 +244,7 @@ watch(() => route.params.id, (id) => {
   deck.value = savedDeck.value = null
   report.value = consumeImport(Number(id))
   settingsOpen.value = false
+  purifyOpen.value = false
   selectedCard.value = null
   slotCard.value = null
   closeRecommendations()
@@ -266,6 +301,8 @@ watch(() => route.params.id, (id) => {
       </CardInfoDialog>
       <FindSlotDialog v-if="slotCard" :deck-id="deck.id" :card="slotCard" @close="slotCard = null" @saved="slotSaved" />
       <ImportResultDialog v-if="report && (report.unrecognized_lines.length || report.moved_to_maybeboard)" :deck-id="deck.id" :deck-name="deck.name" :result="report" @close="report = null" @updated="imported" />
+      <DeckPurifyDialog v-if="purifyOpen" :deck="deck" :saving="saving || loading"
+        @close="purifyOpen = false" @apply="applyPurification" />
       <DeckSettingsDialog v-if="settingsOpen" :deck="deck" @close="settingsOpen = false" @saved="settingsSaved" />
       <div class="editor-columns" :class="{ 'with-recommendations': recommendationKind }">
         <div class="editor-content">
@@ -286,6 +323,8 @@ watch(() => route.params.id, (id) => {
             <button class="button ai-button" type="button" :aria-expanded="recommendationKind === 'removals'"
               :aria-controls="recommendationKind ? 'deck-recommendations' : undefined"
               @click="loadRecommendations('removals')"><span aria-hidden="true">✦</span> Siūlyti šalinimus</button>
+            <button class="button ai-button" type="button" aria-haspopup="dialog" :disabled="loading || saving"
+              @click="selectedCard = null; purifyOpen = true"><span aria-hidden="true">✦</span> Išgryninti kaladę</button>
           </div>
           <p v-if="error" class="error-banner" role="alert">{{ error }} <button class="button" :disabled="saving" @click="load">Bandyti dar kartą</button></p>
           <p v-if="synergyError" class="muted" role="status">{{ synergyError }}</p>

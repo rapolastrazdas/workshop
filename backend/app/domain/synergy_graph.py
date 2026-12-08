@@ -100,9 +100,19 @@ class SynergyGraph:
     graph: nx.DiGraph
     self_matched: frozenset[int] = frozenset()
     cards: dict[str, CardSynergy] = field(default_factory=dict)
+    _communities: dict[tuple[int, int, int], tuple["Community", ...]] = field(default_factory=dict, repr=False)
+    _communities_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def card(self, card_id: str) -> CardSynergy:
         return self.cards[card_id]
+
+    def communities(self, k: int = 3, limit: int = 5, top: int = 5) -> tuple["Community", ...]:
+        """Sinergijų potinkliai (FR-28, SA-09); rezultatas laikomas kartu su grafu (NFR-41)."""
+        key = (k, limit, top)
+        with self._communities_lock:
+            if key not in self._communities:
+                self._communities[key] = find_communities(self.graph, k, limit, top)
+            return self._communities[key]
 
     def with_card(self, card_id: str, points: Iterable[dict]) -> "SynergyGraph":
         """Naujas grafas su papildoma korta (SA-10); šis grafas nekeičiamas."""
@@ -223,6 +233,45 @@ def _card_synergy(card_id: str, graph: nx.DiGraph, states: tuple[State, ...], in
         enabled_by_count=sum(not r.mana for r in enabled_by), enables_count=sum(not r.mana for r in enables),
         enabled_by=enabled_by, enables=enables, abilities=tuple(ability_rows),
     )
+
+
+@dataclass(frozen=True)
+class Community:
+    """Sinergijų potinklis: numeris (pagal dydį, nuo 1), visos jo kortos ir labiausiai susijusios kortos."""
+    number: int
+    card_ids: tuple[str, ...]
+    top_card_ids: tuple[str, ...]
+
+
+def undirected_synergy(graph: nx.DiGraph) -> nx.Graph:
+    """FR-28: ryšys bet kuria kryptimi laikomas briauna; manos ryšiai ir ryšiai su pačia savimi neįskaičiuojami."""
+    result = nx.Graph()
+    result.add_nodes_from(sorted(graph.nodes))
+    for source, target, data in sorted(graph.edges(data=True), key=lambda edge: edge[:2]):
+        if source != target and not data.get("mana"):
+            result.add_edge(source, target)
+    return result
+
+
+def find_communities(graph: nx.DiGraph, k: int = 3, limit: int = 5, top: int = 5) -> tuple[Community, ...]:
+    """Klikų perkoliacija („k_clique_communities“, SA-09): iki `limit` didžiausių persidengiančių potinklių.
+
+    Potinkliai rikiuojami pagal kortų skaičių (didžiausi – pirmi), o vienodo dydžio – pagal kortų ID,
+    todėl tas pats grafas visada duoda tą pačią tvarką ir numerius (NFR-28). Kiekvienam parenkama `top`
+    kortų, turinčių daugiausia ryšių potinklio viduje.
+    """
+    if k < 2:
+        raise ValueError("k must be at least 2")
+    undirected = undirected_synergy(graph)
+    found = [tuple(sorted(members)) for members in nx.community.k_clique_communities(undirected, k)]
+    found.sort(key=lambda members: (-len(members), members))
+    result = []
+    for number, members in enumerate(found[:limit], start=1):
+        inside = set(members)
+        degree = {card: sum(1 for other in undirected[card] if other in inside) for card in members}
+        ranked = sorted(members, key=lambda card: (-degree[card], card))
+        result.append(Community(number, members, tuple(ranked[:top])))
+    return tuple(result)
 
 
 class GraphCache:

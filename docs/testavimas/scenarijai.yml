@@ -2119,7 +2119,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-130
   ts: TS-20
   ivestis: Grafas su 7 potinkliais
@@ -2130,7 +2130,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-131
   ts: TS-20
   ivestis: Du persidengiantys potinkliai, pasirenkamas vienas
@@ -2141,7 +2141,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-132
   ts: TS-20
   ivestis: Pasirinktas potinklis
@@ -2152,7 +2152,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-133
   ts: TS-20
   ivestis: Korta, nepriklausanti jokiai 3 klikai
@@ -2163,7 +2163,7 @@ atvejai:
   - V
   failai:
   - backend/tests/unit/test_communities.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-134
   ts: TS-20
   ivestis: Vienas potinklis; nė vieno; kaladė be pagrindinių
@@ -2179,7 +2179,7 @@ atvejai:
   failai:
   - backend/tests/integration/test_communities_api.py
   - frontend/tests/e2e/TS-20-kalades-isgryninimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-135
   ts: TS-20
   ivestis: Žymimieji langeliai; „Žymėti visas“; „Išimti“ ir „Perkelti į svarstomas“
@@ -2192,7 +2192,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-20-kalades-isgryninimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-136
   ts: TS-21
   ivestis: Būsenų poros su panašumu slenkstis − 0,01 ir + 0,01
