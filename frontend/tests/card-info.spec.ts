@@ -69,17 +69,21 @@ test('TA-052 NI-11.2: shows the details and images of both card faces', async ({
   const first = {
     name: 'Delver of Secrets', type: 'Creature — Human Wizard', mana_cost: '{U}',
     text: 'At the beginning of your upkeep, look at the top card of your library.',
-    power: '1', toughness: '1', artist: 'Nils Hamm', image: 'https://cards.scryfall.io/normal/front/test.jpg',
+    power: '1', toughness: '1', artist: 'Nils Hamm', image: 'https://cards.scryfall.io/display/front/test.webp',
   }
   const second = {
     name: 'Insectile Aberration', type: 'Creature — Human Insect', mana_cost: '',
     text: 'Flying', power: '3', toughness: '2', artist: 'Nils Hamm',
-    image: 'https://cards.scryfall.io/normal/back/test.jpg',
+    image: 'https://cards.scryfall.io/display/back/test.webp',
   }
   const card = { ...first, id: 'delver', name: first.name + ' // ' + second.name, faces: [first, second] }
   await page.route('https://cards.scryfall.io/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
-  await page.route('**/api/cards/search?*', route => route.fulfill({ json: { cards: [card], total: 1, more: false } }))
-  await page.route('**/api/cards/delver', route => route.fulfill({ json: card }))
+  const hit = { ...card, image: 'https://cards.scryfall.io/grid/front/test.webp', info: card }
+  await page.route('**/api/cards/search?*', route => route.fulfill({ json: { cards: [hit], total: 1, more: false } }))
+  const catalogRequests: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/cards/delver') catalogRequests.push(request.url())
+  })
   await page.goto('/')
   await page.getByRole('searchbox').fill(first.name)
   await page.getByRole('searchbox').press('Enter')
@@ -93,4 +97,5 @@ test('TA-052 NI-11.2: shows the details and images of both card faces', async ({
       await expect(details.getByText(detail, { exact: true })).toBeVisible()
     }
   }
+  expect(catalogRequests).toEqual([])
 })
