@@ -105,9 +105,10 @@ def test_addition_explanation_ignores_incompatible_mana_links():
 
 @pytest.mark.ta("TA-111")
 @pytest.mark.req("FR-23")
-def test_addition_search_does_not_count_mana_production_as_casting_a_spell():
+def test_addition_search_requires_compatible_spell_type_for_cast_triggers():
     need = point("bishop", 1, "requires", X, text="Requires: Whenever you cast a creature spell")
     points = [need, point("mana", 1, "creates", X, text='Creates: Enchanted land has "{T}: Add {G}."'),
+              point("arcanist", 1, "creates", X, text="Creates: You may cast an instant or sorcery spell"),
               point("caster", 1, "creates", X, text="Creates: You may cast a creature spell")]
     qdrant = FakeQdrant()
     qdrant.add("states", {}, points)
