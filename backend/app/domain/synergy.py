@@ -76,6 +76,8 @@ class PairOut(BaseModel):
     target_state: str
     similarity: float
     mana: bool
+    source_is_body: bool
+    target_is_casting_cost: bool
 
 
 class RelatedOut(BaseModel):
