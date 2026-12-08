@@ -2001,7 +2001,9 @@ atvejai:
 - id: TA-121
   ts: TS-18
   ivestis: 15 kandidatų
-  laukiama: Grąžinama 10, kiekvienas su tiksliu pagrindimo tekstu iš FR-24
+  laukiama: >-
+    Grąžinama 10 kandidatų su FR-24 pagrindimais. Savarankiškai kortai nurodoma,
+    ar ji neturi ryšių, sąveikauja tik per maną, ar turi kitų ryšių ir kiek jų yra.
   reikalavimai:
   - FR-24
   - FR-26
