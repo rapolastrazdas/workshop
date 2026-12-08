@@ -10,7 +10,7 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 import pytest
 
 from app.domain.synergy import rank_removals, removal_reason
-from app.domain.synergy_graph import CardSynergy, build_graph
+from app.domain.synergy_graph import CardSynergy, Related, build_graph
 
 
 @pytest.mark.ta("TA-119", "TA-121")
@@ -37,3 +37,16 @@ def test_removal_ranking_limits_results_and_preserves_reason_texts():
         "Ryšių su kitomis kaladės kortomis: 3 (įgalina 0, įgalinama 3).",
         "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja.",
     ]
+
+
+@pytest.mark.ta("TA-121")
+@pytest.mark.req("FR-24", "FR-26")
+@pytest.mark.parametrize(("mana", "count", "expected"), [
+    (True, 0, "Korta veikia savarankiškai ir su kitomis kaladės kortomis sąveikauja tik per maną."),
+    (False, 1, "Korta veikia savarankiškai. Ryšių su kitomis kaladės kortomis: 1 (įgalina 1, įgalinama 0)."),
+])
+def test_independent_card_reason_mentions_its_existing_links(mana, count, expected):
+    card = CardSynergy(card_id="independent", status="self_sufficient", self_sufficient=True,
+                      enabled_by_count=0, enables_count=count, enabled_by=(),
+                      enables=(Related("other", mana, ()),), abilities=())
+    assert removal_reason(card) == expected
