@@ -1961,7 +1961,8 @@ atvejai:
   failai:
   - backend/tests/integration/test_recommendations_api.py
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
+  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-17 API.
 - id: TA-118
   ts: TS-17
   ivestis: Atidarytas skydelis
@@ -1974,7 +1975,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-119
   ts: TS-18
   ivestis: Kaladė su atsieta, nenaudinga, mažai ryšių turinčia ir savarankiška kortomis
@@ -2035,7 +2036,8 @@ atvejai:
   failai:
   - backend/tests/integration/test_recommendations_api.py
   - frontend/tests/e2e/TS-18-kortu-salinimo-rekomendacijos.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
+  pastaba: Naršyklės testas imituoja API atsakymus. Integracinis testas laukia NI-18 API.
 - id: TA-124
   ts: TS-19
   ivestis: Svarstoma korta, kuri įgalina vieną atsietą kaladės kortą
