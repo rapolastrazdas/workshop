@@ -1,12 +1,26 @@
-// Playwright: TS-18 Kortų šalinimo rekomendacijos.
-// test.describe('TS-18 Kortų šalinimo rekomendacijos', () => { ... })
-// Atvejai aprašyti docs/testavimas/scenarijai.yml. Testo pavadinimas prasideda atvejo ir jo
-// reikalavimų ID – iš jų tools/atsekamumas.py susieja JUnit rezultatą su atveju, pvz.:
-//   test('TA-021 MSG-10 UI-36: langas „Šalinti paskyrą?“', async ({ page }) => { ... })
+import { expect, test } from '@playwright/test'
+import { deckPath, existingCard, recommendationDeck } from '../fixtures/recommendation-deck'
 
-// TA-123 · TS-18 · I + E · neįgyvendinta
-// Įvestis: Spaudžiama „Išimti“, kortos kiekis 3
-// Laukiama: Kiekis 2
-// test('TA-123 FR-27 L-14: …')
+test('TA-123 FR-27 L-14: „Išimti“ pašalina tik vieną kortos kopiją', async ({ page }) => {
+  const { events, read } = await recommendationDeck(page)
+  const reason = 'Neturi ryšių su kitomis kaladės kortomis.'
+  await page.route('**' + deckPath + '/recommendations/removals', route => {
+    events.push('removals')
+    return route.fulfill({ json: {
+      analyzable: true, recommendations: [{ card: existingCard, reason }],
+    } })
+  })
+  await page.goto('/kalades/16')
+  await page.getByRole('button', { name: 'Siūlyti šalinimus' }).click()
+  const panel = page.getByRole('complementary', { name: 'Siūlomi šalinimai' })
+  await expect(panel).toHaveAccessibleDescription('Pirmiausia rodomos atsietos kortos. Žemės kortos nesiūlomos.')
+  await expect(panel.getByText(reason)).toBeVisible()
+  expect((await read()).cards[0].quantity).toBe(3)
 
-export {}
+  await panel.getByRole('button', { name: 'Išimti' }).click()
+  await expect.poll(() => events.slice()).toEqual(['removals', 'decrease', 'synergy', 'removals'])
+  await expect(panel.getByText(reason)).toBeVisible()
+  await expect(page.locator('.editor-main').getByRole('listitem').filter({ hasText: existingCard.name! }))
+    .toContainText('2×')
+  expect((await read()).cards[0].quantity).toBe(2)
+})
