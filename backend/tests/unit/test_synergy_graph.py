@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.mana_match import produces_mana
+from app.domain.mana_match import is_mana_sink, produces_mana
 from app.domain.synergy_graph import build_graph
 
 THRESHOLD = 0.8
@@ -95,24 +95,56 @@ def test_card_without_its_own_satisfaction_is_not_self_sufficient():
 
 @pytest.mark.ta("TA-138")
 @pytest.mark.req("FR-22")
-def test_mana_production_for_a_mana_cost_is_a_mana_link_and_lands_take_part():
+def test_mana_production_links_only_to_mana_sinks_and_lands_take_part():
     points = [
         state("Elf", 1, "requires", "{T}", W, mana_only=True, rule=True),
         state("Elf", 1, "creates", "Add {G}", X),
         state("Bear", 0, "requires", "casting a creature spell with mana cost {1}{G}", near(X, Y, 0.9),
               mana_only=True),
         state("Bear", 0, "creates", "Creature — Bear, power 2, toughness 2", Z),
+        state("Lab", 1, "requires", "{2}, {T}", X, mana_only=True),
+        state("Lab", 1, "creates", "Draw a card", Z),
         state("Forest", 0, "creates", "Basic Land — Forest, mana value 0", Y),
     ]
     result = graph(points)
-    elf, bear, forest = card_id("Elf"), card_id("Bear"), card_id("Forest")
+    elf, bear, lab, forest = card_id("Elf"), card_id("Bear"), card_id("Lab"), card_id("Forest")
     assert forest in result.card_ids and result.graph.has_node(forest)
-    assert result.graph.edges[elf, bear]["mana"] is True
-    pair = result.card(bear).enabled_by[0].pairs[0]
-    assert result.card(bear).enabled_by[0].mana and pair.mana
-    assert pair.target_is_casting_cost
-    assert (result.card(bear).enabled_by_count, result.card(elf).enables_count) == (0, 0)
+    assert not result.graph.has_edge(elf, bear)      # kortos manos kaina manos ryšio nesudaro
+    assert not result.card(bear).enabled_by
+    assert result.graph.edges[elf, lab]["mana"] is True
+    pair = result.card(lab).enabled_by[0].pairs[0]
+    assert result.card(lab).enabled_by[0].mana and pair.mana
+    assert not pair.target_is_casting_cost
+    assert (result.card(lab).enabled_by_count, result.card(elf).enables_count) == (0, 0)
     assert result.card(elf).status != "isolated"      # manos šaltinis nelaikomas atsietu
+
+
+@pytest.mark.ta("TA-138")
+@pytest.mark.req("FR-22")
+def test_spell_with_x_in_its_mana_cost_is_a_mana_sink():
+    points = [
+        state("Ritual", 1, "creates", "Add {R}{R}{R}", X),
+        state("Fireball", 0, "requires", "casting a sorcery spell with mana cost {X}{R}", X, mana_only=True),
+    ]
+    result = graph(points)
+    fireball = result.card(card_id("Fireball"))
+    assert [link.card_id for link in fireball.enabled_by] == [card_id("Ritual")]
+    assert fireball.enabled_by[0].pairs[0].target_is_casting_cost
+    assert fireball.enabled_by_count == 0
+
+
+@pytest.mark.ta("TA-138")
+@pytest.mark.req("FR-22")
+@pytest.mark.parametrize(("requirement", "sink"), [
+    ("casting a creature spell with mana cost {1}{G}", False),
+    ("casting an artifact spell with mana cost {3}", False),
+    ("casting a sorcery spell with mana cost {X}{R}", True),
+    ("casting an instant spell with mana cost {x}{x}{U}", True),
+    ("{2}, {T}", True),
+    ("{B}", True),
+])
+def test_only_activation_costs_and_x_spells_are_mana_sinks(requirement, sink):
+    assert is_mana_sink("Requires: " + requirement) is sink
 
 
 def test_mana_production_is_recognized_from_the_state_text():
@@ -130,12 +162,11 @@ def test_mana_cost_only_accepts_a_compatible_source():
               state("Artifact", 0, "creates", "Artifact, mana value 1", X),
               state("Colorless", 1, "creates", "Add {C}", X),
               state("Black", 1, "creates", "Add {B}", X),
-              state("Altar", 0, "requires", "casting an artifact spell with mana cost {B}", X, mana_only=True)]
+              state("Altar", 1, "requires", "{B}, {T}", X, mana_only=True)]
     result = graph(points)
     altar = result.card(card_id("Altar"))
     assert altar.enabled_by_count == 0
     assert [link.card_id for link in altar.enabled_by] == [card_id("Black")]
-    assert altar.enabled_by[0].pairs[0].target_is_casting_cost
 
 
 @pytest.mark.parametrize(("effect", "requirement", "matches"), [
