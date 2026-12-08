@@ -8,12 +8,6 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 """
 
 
-# TA-037 · TS-05 · I · planuojamas
-# Įvestis: 31 paieška per minutę iš vieno IP visais režimais kartu
-# Laukiama: 31-a gauna 429 ir MSG-40; riba imama iš konfigūracijos
-# @pytest.mark.ta("TA-037")
-# @pytest.mark.req("NFR-68", "MSG-40")
-
 import pytest
 
 from app.data import scryfall
@@ -33,24 +27,28 @@ class Catalog:
     def payloads_for(self, ids, fields):
         return {}
 
+    def find_by_names(self, keys):
+        return {}
+
 
 @pytest.mark.ta("TA-037")
 @pytest.mark.req("NFR-68", "MSG-40")
-def test_syntax_and_natural_language_searches_share_one_limit(client, monkeypatch):
+def test_all_search_modes_share_one_limit(client, monkeypatch):
     http, _ = client
     monkeypatch.setattr(syntax_search, "RATE_LIMIT", 30)        # SEARCH_REQUESTS_PER_MINUTE
     monkeypatch.setattr(scryfall, "search_cards", lambda query, page: {"data": [], "has_more": False})
     monkeypatch.setattr(vectorizer, "get_encoder", lambda: Encoder())
     monkeypatch.setattr(semantic_search, "find_states", lambda query, threshold, encoder: ([1.0], []))
     app.dependency_overrides[get_card_catalog] = Catalog
+    modes = ("syntax", "natural", "similar")
     for state in (syntax_search.cache, syntax_search.recent_searches, semantic_search.cache):
         state.clear()
     try:
         for index in range(30):
-            mode = "natural" if index % 2 else "syntax"
+            mode = modes[index % len(modes)]
             response = http.get("/api/cards/search", params={"mode": mode, "q": f"query {index}"})
             assert response.status_code == 200
-        for mode in ("natural", "syntax"):
+        for mode in modes:
             limited = http.get("/api/cards/search", params={"mode": mode, "q": "one more"})
             assert limited.status_code == 429
             assert limited.json()["detail"] == "Per daug paieškų. Palaukite minutę."
