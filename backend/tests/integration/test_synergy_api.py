@@ -178,6 +178,17 @@ def test_missing_state_collection_returns_service_unavailable(synergy_data):
     assert response.status_code == 503
 
 
+def test_missing_states_show_unknown_card_in_summary_and_detail(synergy_data):
+    http, headers, _, (deck_id, _), qdrant = synergy_data
+    qdrant.collections["card_states__a"]["points"].clear()
+    path = f"/api/decks/{deck_id}/synergy"
+    cards = cards_by_id(http.get(path, headers=headers))
+    assert cards[WHITE]["status"] == "unknown"
+    detail = http.get(f"{path}/cards/{WHITE}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "unknown"
+
+
 @pytest.mark.ta("TA-124", "TA-125", "TA-127")
 @pytest.mark.req("FR-25", "FR-27", "NFR-41")
 def test_find_slot_and_swap_one_copy(synergy_data):
