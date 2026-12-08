@@ -25,7 +25,7 @@ export async function recommendationDeck(page: Page) {
   await page.route('**' + deckPath, route => route.fulfill({ json: deck }))
   await page.route('**' + deckPath + '/synergy', route => {
     events.push('synergy')
-    return route.fulfill({ json: { analyzable: true } })
+    return route.fulfill({ json: { analyzable: true, cards: [] } })
   })
   await page.route('**' + deckPath + '/cards', route => {
     expect(route.request().method()).toBe('POST')
