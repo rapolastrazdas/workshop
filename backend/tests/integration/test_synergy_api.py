@@ -124,6 +124,8 @@ def test_synergy_counts_relations_and_reads_vectors_of_deck_cards_only(synergy_d
     detail = http.get(f"/api/decks/{deck_id}/synergy/cards/{MULTI}", headers=headers).json()
     assert detail["enabled_by"][0]["pairs"][0]["source_ability"] == "ability 1"
     assert detail["enabled_by"][0]["pairs"][0]["target_ability"] == "ability 2"
+    assert detail["enabled_by"][0]["pairs"][0]["source_is_body"] is False
+    assert detail["enabled_by"][0]["pairs"][0]["target_is_casting_cost"] is False
     scroll = qdrant.scrolls[-1]
     assert scroll["with_vector"] is True
     assert scroll["filter"]["must"] == [{"key": "card_id", "match": {"any": sorted([WHITE, MULTI])}}]
