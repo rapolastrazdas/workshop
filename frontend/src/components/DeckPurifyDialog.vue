@@ -6,7 +6,7 @@ import type { DeckDetail } from '../decks'
 import { cardCountLabel, type Communities, type PurificationAction } from '../purification'
 
 const props = defineProps<{ deck: DeckDetail; saving: boolean }>()
-const emit = defineEmits<{ close: []; apply: [action: PurificationAction, oracleIds: string[]] }>()
+const emit = defineEmits<{ close: []; apply: [action: PurificationAction, oracleIds: string[]]; open: [oracleId: string] }>()
 const dialog = ref<HTMLDialogElement>()
 const result = ref<Communities | null>(null)
 const pending = ref(true)
@@ -121,7 +121,8 @@ onBeforeUnmount(() => { controller?.abort(); dialog.value?.close(); previousFocu
             <label>
               <input v-model="checked" type="checkbox" :value="item.oracle_id" />
               <img v-if="item.image" class="suggestion-image" :src="item.image" alt="" width="56" loading="lazy">
-              <span><strong>{{ cardName(item.oracle_id) }}</strong>
+              <span><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
+                @click.prevent.stop="emit('open', item.oracle_id)">{{ cardName(item.oracle_id) }}</button>
                 <span class="reason">{{ item.reason }}</span></span>
             </label>
           </li>

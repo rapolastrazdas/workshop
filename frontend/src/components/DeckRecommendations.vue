@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import ManaCost from './ManaCost.vue'
 import type { DeckCardPreview } from '../decks'
 import type { Recommendation, RecommendationKind } from '../recommendations'
@@ -11,7 +12,26 @@ defineProps<{
   message: string
   error: string
 }>()
-defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
+defineEmits<{
+  close: []; retry: []; apply: [card: DeckCardPreview]; open: [card: DeckCardPreview]; openName: [name: string]
+}>()
+
+// Ilgi „Įgalina“ / „Įgalinama“ sąrašai rodomi tik paspaudus mygtuką, kad kortelės būtų trumpos.
+const expanded = ref(new Set<string>())
+function toggle(id: string) {
+  const next = new Set(expanded.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expanded.value = next
+}
+// Serveris manos ryšius žymi priesaga „ (mana)“; pavadinimas be jos atidaro kortos langą.
+function related(names?: string[]) {
+  return (names ?? []).map(label => {
+    const mana = label.endsWith(' (mana)')
+    return { name: mana ? label.slice(0, -' (mana)'.length) : label, mana }
+  })
+}
+const hasLinks = (item: Recommendation) => !!(item.enables?.length || item.enabled_by?.length)
 </script>
 
 <template>
@@ -35,20 +55,38 @@ defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
     <p v-else-if="message" class="muted" role="status">{{ message }}</p>
     <ul v-else class="recommendation-list">
       <li v-for="item in items" :key="item.card.oracle_id" :class="{ 'with-image': item.image }">
-        <img v-if="item.image" class="card-image" :src="item.image" :alt="item.card.name ?? ''" width="96" loading="lazy">
+        <img v-if="item.image" class="card-image" :src="item.image" :alt="item.card.name ?? ''" width="488" height="680"
+          loading="lazy">
         <div class="recommendation-body">
         <div class="card-heading">
-          <h3>{{ item.card.name ?? item.card.oracle_id }}</h3>
+          <h3><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
+            @click="$emit('open', item.card)">{{ item.card.name ?? item.card.oracle_id }}</button></h3>
           <ManaCost v-if="item.card.mana_cost" :cost="item.card.mana_cost" />
         </div>
         <p v-if="item.reason">{{ item.reason }}</p>
-        <template v-if="item.enables && item.enabled_by">
-          <p><strong>Įgalina:</strong> {{ item.enables.join(', ') || '—' }}</p>
-          <p><strong>Įgalinama:</strong> {{ item.enabled_by.join(', ') || '—' }}</p>
-        </template>
-        <button class="button button-primary" type="button" :disabled="saving" @click="$emit('apply', item.card)">
-          {{ kind === 'additions' ? 'Pridėti' : 'Išimti' }}
-        </button>
+        <p v-else-if="hasLinks(item)">Įgalina {{ item.enables?.length ?? 0 }}, įgalinama
+          {{ item.enabled_by?.length ?? 0 }} kaladės kortų.</p>
+        <div v-if="hasLinks(item) && expanded.has(item.card.oracle_id)" :id="'links-' + item.card.oracle_id"
+          class="links">
+          <p v-for="row in [{ title: 'Įgalina', cards: related(item.enables) },
+            { title: 'Įgalinama', cards: related(item.enabled_by) }]" :key="row.title">
+            <strong>{{ row.title }}:</strong>
+            <template v-if="!row.cards.length"> —</template>
+            <template v-for="(card, index) in row.cards" :key="index">{{ ' ' }}<button class="card-name-link related-link"
+              type="button" title="Atidaryti kortos informaciją" @click="$emit('openName', card.name)">{{ card.name
+              }}</button><template v-if="card.mana"> (mana)</template><template v-if="index < row.cards.length - 1">,</template></template>
+          </p>
+        </div>
+        <div class="item-actions">
+          <button class="button button-primary" type="button" :disabled="saving" @click="$emit('apply', item.card)">
+            {{ kind === 'additions' ? 'Pridėti' : 'Išimti' }}
+          </button>
+          <button v-if="hasLinks(item)" class="button" type="button"
+            :aria-expanded="expanded.has(item.card.oracle_id)" :aria-controls="'links-' + item.card.oracle_id"
+            @click="toggle(item.card.oracle_id)">
+            {{ expanded.has(item.card.oracle_id) ? 'Slėpti ryšius' : 'Rodyti ryšius' }}
+          </button>
+        </div>
         </div>
       </li>
     </ul>
@@ -66,7 +104,7 @@ defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
 header, .card-heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 header { align-items: center; }
 h2 { font-size: clamp(20px, 1.65vw, 24px); line-height: 1.2; margin: 0; }
-h3 { font-size: 17px; line-height: 1.3; margin: 0; }
+h3 { font-size: 18px; line-height: 1.3; margin: 0; }
 .ai-icon { color: #781ba1; }
 .description { margin: 16px 0; color: #475569; font-size: 14px; line-height: 1.4; }
 .recommendation-list { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
@@ -81,9 +119,22 @@ li {
 }
 .card-heading { margin-bottom: 12px; }
 .card-heading .mana-cost { flex-shrink: 0; max-width: 45%; }
-li.with-image { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
-.card-image { display: block; width: 96px; height: auto; aspect-ratio: 488 / 680; object-fit: contain; border-radius: 5px; }
+/* Paveikslėlis virš teksto ir pakankamai didelis, kad kortos tekstą būtų galima perskaityti. */
+li.with-image { gap: 12px; }
+.card-image {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+  aspect-ratio: 488 / 680;
+  object-fit: contain;
+  border-radius: 12px;
+}
 .recommendation-body { display: flex; flex-direction: column; min-height: 116px; min-width: 0; }
-li p { margin: 0 0 8px; color: #475569; font-size: 14px; line-height: 1.4; }
-li button { align-self: flex-start; min-width: 112px; margin-top: auto; }
+li p { margin: 0 0 8px; color: #475569; font-size: 15px; line-height: 1.4; }
+.links { margin-bottom: 4px; }
+.related-link { font-weight: 400; color: #1e3a8a; }
+.item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.item-actions .button-primary { min-width: 112px; }
 </style>
