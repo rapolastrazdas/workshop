@@ -170,3 +170,35 @@ def test_card_details_return_creature_fields(client):
         "id": oracle_id, "name": "Grizzly Bears", "type": "Creature — Bear", "mana_cost": "{1}{G}",
         "text": "", "image": image, "artist": "D. Alexander Gregory", "power": "2", "toughness": "2", "faces": [],
     }
+
+
+def test_search_uses_grid_for_results_and_display_for_card_faces(client, monkeypatch):
+    http, _ = client
+    front = {
+        "name": "Front",
+        "image_uris": {"grid": "front-grid.webp", "display": "front-display.webp", "normal": "front.jpg"},
+    }
+    back = {"name": "Back", "image_uris": {"display": "back-display.webp"}}
+    old_card = {
+        "oracle_id": "old", "name": "Old card", "type_line": "Instant",
+        "image_uris": {"normal": "old.jpg", "large": "old-large.jpg"},
+    }
+    double_faced = {
+        "oracle_id": "double", "name": "Front // Back", "type_line": "Creature // Creature",
+        "card_faces": [front, back],
+    }
+
+    class Catalog:
+        def payloads_for(self, ids, fields):
+            return {card_id: {} for card_id in ids}
+
+    monkeypatch.setattr(scryfall, "search_cards", lambda *_: {"data": [double_faced, old_card]})
+    app.dependency_overrides[get_card_catalog] = Catalog
+
+    result = http.get("/api/cards/search", params={"q": "card"})
+    assert result.status_code == 200
+    double_hit, old_hit = result.json()["cards"]
+    assert double_hit["image"] == "front-grid.webp"
+    assert [face["image"] for face in double_hit["info"]["faces"]] == ["front-display.webp", "back-display.webp"]
+    assert old_hit["image"] == "old.jpg"
+    assert old_hit["info"]["image"] == "old-large.jpg"
