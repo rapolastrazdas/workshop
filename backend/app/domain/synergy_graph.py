@@ -4,7 +4,9 @@ Grafas sudaromas iš kortų būsenų, kurių vektoriai jau apskaičiuoti (NFR-39
 sudaromas, kai bent vienos A kuriamos ir bent vienos B reikalaujamos būsenos panašumas pasiekia
 slenkstį (NFR-30). Kortos ryšys su pačia savimi į grafą neįtraukiamas: jis naudojamas tik
 savarankiškumui nustatyti. Ryšys, kurį sudaro tik manos gamybos būsenos, patenkinančios vien manos
-reikalavimus, pažymimas kaip manos ryšys ir į ryšių skaičius neįskaičiuojamas (FR-29).
+reikalavimus, pažymimas kaip manos ryšys ir į ryšių skaičius neįskaičiuojamas (FR-29). Kortos manos
+kaina (be {X}) manos ryšio nesudaro: manos ryšys galimas tik su aktyvuojamo gebėjimo manos kaina ar burtu
+su {X} kaina (`is_mana_sink`).
 """
 
 import threading
@@ -15,6 +17,7 @@ from typing import Callable, Hashable, Iterable
 import networkx as nx
 import numpy as np
 
+from .mana_match import is_mana_sink
 from .state_match import enables_requirement
 from .state_split import BODY_ABILITY, CREATES, REQUIRES
 
@@ -144,7 +147,8 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     vectors = np.array([vec for _, vec in ordered], dtype=np.float64) if ordered else np.empty((0, 0))
 
     creates = [i for i, s in enumerate(states) if s.kind == CREATES]
-    requires = [i for i, s in enumerate(states) if s.kind == REQUIRES]
+    requires = [i for i, s in enumerate(states)
+                if s.kind == REQUIRES and (not s.mana_only or is_mana_sink(s.text))]
     self_matched: set[int] = set()        # reikalaujamos būsenos, kurias patenkina pati korta
     deck_matched: set[int] = set()        # reikalaujamos būsenos, kurias patenkina kita kaladės korta
     best: dict[tuple[str, str], dict[tuple[str, str], Pair]] = defaultdict(dict)

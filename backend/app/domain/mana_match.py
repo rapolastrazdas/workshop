@@ -51,6 +51,17 @@ def mana_cost(state_text: str) -> ManaCost | None:
     return ManaCost(frozenset(symbols & _MANA_TYPES), generic, spell_types)
 
 
+def is_mana_sink(state_text: str) -> bool:
+    """Ar vien manos reikalavimui papildomas manos šaltinis iš tikrųjų reikalingas (manos ryšys).
+
+    Kortos manos kaina (burto sužaidimas) manos ryšio nesudaro: ją moka kaladės manos pagrindas, todėl
+    manos šaltinis tokios kortos neįgalina. Manos ryšį sudaro tik manos „išlaidos“: aktyvuojamo
+    gebėjimo kaina, sudaryta tik iš manos (pvz., „{2}, {T}: Draw a card“), ir burto kaina su {X}.
+    """
+    casting = _CASTING_COST.fullmatch(state_text.removeprefix("Requires: ").strip())
+    return casting is None or "{X}" in casting[2].upper()
+
+
 def can_contribute_mana(effect: str, cost: ManaCost) -> bool:
     if not produces_mana(effect):
         return False
