@@ -112,6 +112,7 @@ class SynergyGraph:
     states: tuple[State, ...]
     vectors: np.ndarray
     graph: nx.DiGraph
+    self_matched: frozenset[int] = frozenset()
     cards: dict[str, CardSynergy] = field(default_factory=dict)
 
     def card(self, card_id: str) -> CardSynergy:
@@ -182,7 +183,7 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     for index, state in enumerate(states):
         by_card[state.card_id].append(index)
 
-    result = SynergyGraph(model_version, threshold, cards, states, vectors, graph)
+    result = SynergyGraph(model_version, threshold, cards, states, vectors, graph, frozenset(self_matched))
     for card_id in cards:
         result.cards[card_id] = _card_synergy(card_id, graph, states, by_card.get(card_id, []),
                                               self_matched, deck_matched)
