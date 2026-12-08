@@ -57,6 +57,19 @@ function resetResults() {
 
 onBeforeUnmount(() => activeRequest?.abort())
 
+// „Rasti panašias“ kortos informacijos lange (NI-15.1): režimas „Panašios kortos“ ir kortos pavadinimas.
+function findSimilar(name: string) {
+  selected.value = null
+  mode.value = 'similar'
+  sessionStorage.setItem('workshop.search.mode', 'similar')
+  query.value = fitQuery(name, 'similar')
+  hidden.value = false
+  searchInput.value?.focus()
+  void run(false)
+}
+
+defineExpose({ findSimilar })
+
 function clearSearch() {
   query.value = ''
   resetResults()
@@ -75,7 +88,7 @@ async function run(append: boolean) {
     resetResults()
     return
   }
-  if (busy.value) return
+  if (busy.value && append) return
   if (!append) {
     resetResults()
     submitted.value = text
@@ -156,7 +169,8 @@ async function run(append: boolean) {
         Rodyti daugiau ({{ estimated ? 'iki ' : '' }}{{ remaining }})
       </button>
     </div>
-    <CardInfoDialog v-if="selected" :card-id="selected.id" :initial="selected.info" @close="selected = null" />
+    <CardInfoDialog v-if="selected" :card-id="selected.id" :initial="selected.info" @close="selected = null"
+      @similar="findSimilar" />
   </section>
 </template>
 <style scoped>

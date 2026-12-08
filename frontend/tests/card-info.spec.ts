@@ -18,7 +18,7 @@ test('TA-053 TA-055 TA-056 TA-057 TA-028 NI-11.1 NI-11.5 NI-11.6 NI-13.2: guest 
   await expect(dialog.getByText('Lightning Bolt deals 3 damage to any target.')).toBeVisible()
   await expect(dialog.getByRole('img', { name: 'Manos kaina: {R}' })).toBeVisible()
   await expect(dialog.getByText('Instant', { exact: true })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Rasti panašias' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Rasti panašias' })).toBeEnabled()
   await expect(dialog.getByRole('button', { name: '+ Pagrindinis', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: '+ Svarstomos', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
