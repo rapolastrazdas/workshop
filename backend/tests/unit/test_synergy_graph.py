@@ -64,6 +64,7 @@ def test_link_is_created_only_when_similarity_reaches_the_threshold():
     assert result.card(below).enabled_by_count == 0
     pair = result.card(above).enabled_by[0].pairs[0]
     assert (pair.source_ability, pair.target_ability) == ("Source ability 1", "Above ability 1")
+    assert not pair.source_is_body and not pair.target_is_casting_cost
     assert pair.similarity == pytest.approx(THRESHOLD + 0.01)
 
 
@@ -106,7 +107,9 @@ def test_mana_production_for_a_mana_cost_is_a_mana_link_and_lands_take_part():
     elf, bear, forest = card_id("Elf"), card_id("Bear"), card_id("Forest")
     assert forest in result.card_ids and result.graph.has_node(forest)
     assert result.graph.edges[elf, bear]["mana"] is True
-    assert result.card(bear).enabled_by[0].mana and result.card(bear).enabled_by[0].pairs[0].mana
+    pair = result.card(bear).enabled_by[0].pairs[0]
+    assert result.card(bear).enabled_by[0].mana and pair.mana
+    assert pair.target_is_casting_cost
     assert (result.card(bear).enabled_by_count, result.card(elf).enables_count) == (0, 0)
     assert result.card(elf).status != "isolated"      # manos šaltinis nelaikomas atsietu
 
@@ -123,10 +126,14 @@ def test_mana_production_is_recognized_from_the_state_text():
 @pytest.mark.req("FR-22")
 def test_non_mana_effect_matching_a_mana_cost_is_a_normal_link():
     points = [state("Maker", 1, "creates", "create an artifact token", X),
+              state("Artifact", 0, "creates", "Artifact, mana value 1", X),
               state("Altar", 0, "requires", "casting an artifact spell with mana cost {3}", X, mana_only=True)]
     result = graph(points)
     assert result.graph.edges[card_id("Maker"), card_id("Altar")]["mana"] is False
-    assert result.card(card_id("Altar")).enabled_by_count == 1
+    altar = result.card(card_id("Altar"))
+    assert altar.enabled_by_count == 2
+    pair = next(link.pairs[0] for link in altar.enabled_by if link.card_id == card_id("Artifact"))
+    assert pair.source_is_body and pair.target_is_casting_cost
 
 
 @pytest.mark.ta("TA-139")
