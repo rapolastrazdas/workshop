@@ -18,7 +18,7 @@ defineEmits<{ close: []; retry: []; apply: [card: DeckCardPreview] }>()
   <aside id="deck-recommendations" class="recommendations" aria-labelledby="recommendations-title"
     aria-describedby="recommendations-description">
     <header>
-      <h2 id="recommendations-title">
+      <h2 id="recommendations-title" tabindex="-1">
         <span class="ai-icon" aria-hidden="true">✦</span>
         {{ kind === 'additions' ? 'Siūlomos kortos' : 'Siūlomi šalinimai' }}
       </h2>
