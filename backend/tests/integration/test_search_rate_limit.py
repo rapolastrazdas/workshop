@@ -10,10 +10,11 @@ Atvejai aprašyti docs/testavimas/scenarijai.yml; kiekvienam atvejui – bent vi
 
 import pytest
 
-from app.data import scryfall
+from app.data import scryfall, vector
 from app.domain import semantic_search, syntax_search, vectorizer
 from app.domain.card_catalog import get_card_catalog
 from app.main import app
+from qdrant_fake import FakeQdrant
 
 
 class Encoder:
@@ -37,8 +38,11 @@ def test_all_search_modes_share_one_limit(client, monkeypatch):
     http, _ = client
     monkeypatch.setattr(syntax_search, "RATE_LIMIT", 30)        # SEARCH_REQUESTS_PER_MINUTE
     monkeypatch.setattr(scryfall, "search_cards", lambda query, page: {"data": [], "has_more": False})
-    monkeypatch.setattr(vectorizer, "get_encoder", lambda: Encoder())
-    monkeypatch.setattr(semantic_search, "find_states", lambda query, threshold, encoder: ([1.0], []))
+    qdrant = FakeQdrant()
+    qdrant.add("card_states", {"model_version": Encoder.version, "threshold": Encoder.threshold}, [])
+    monkeypatch.setattr(vector, "connect", lambda *args, **kwargs: qdrant.client())
+    monkeypatch.setenv("MODEL_VERSION", Encoder.version)
+    monkeypatch.setattr(vectorizer, "get_encoder", lambda version: Encoder())
     app.dependency_overrides[get_card_catalog] = Catalog
     modes = ("syntax", "natural", "similar")
     for state in (syntax_search.cache, syntax_search.recent_searches, semantic_search.cache):
