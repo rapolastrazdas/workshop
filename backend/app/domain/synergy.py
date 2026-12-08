@@ -16,10 +16,12 @@ from ..data import vector
 from ..data.database import Db
 from ..data.models import Deck, DeckCard
 from .auth import CurrentSession
-from .decks import parse_deck_id
+from .card_catalog import CardCatalogUnavailable
+from .decks import Catalog, describe_card, parse_deck_id
 from .synergy_graph import GRAPHS, STATE_FIELDS, CardSynergy, Related, SynergyGraph, build_graph
 
 router = APIRouter()
+MSG_28 = "Kaladėje nėra kortų, kurias būtų verta išimti."
 MSG_29 = "Kaladės analizei reikia bent vienos pagrindinės kortos."
 UNAVAILABLE = "Sinergijų analizė šiuo metu nepasiekiama. Bandykite vėliau."
 
@@ -172,3 +174,62 @@ def card_synergy(deck_id: str, card_id: UUID, session: CurrentSession, db: Db, s
     except StatesUnavailable:
         raise HTTPException(503, UNAVAILABLE) from None
     return card_out(graph.with_card(card_id, points).card(card_id))
+
+
+def removal_priority(card: CardSynergy) -> int:
+    return {"isolated": 0, "useless": 1, "self_sufficient": 3}.get(card.status, 2)
+
+
+def removal_reason(card: CardSynergy) -> str:
+    if card.status == "isolated":
+        return "Neturi ryšių su kitomis kaladės kortomis."
+    if card.status == "useless":
+        return "Kaladėje nėra kortų, kurios leistų jai veikti."
+    if card.status == "self_sufficient" and not card.enables and not card.enabled_by:
+        return "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
+    total = card.enables_count + card.enabled_by_count
+    connections = f"Ryšių su kitomis kaladės kortomis: {total} (įgalina {card.enables_count}, įgalinama {card.enabled_by_count})."
+    return f"Korta veikia savarankiškai. {connections}" if card.status == "self_sufficient" else connections
+
+
+def rank_removals(graph: SynergyGraph, eligible: dict[str, str], limit: int) -> list[CardSynergy]:
+    candidates = (graph.card(key) for key in eligible)
+    return sorted(
+        (card for card in candidates if card.status != "unknown"),
+        key=lambda card: (removal_priority(card), card.enables_count + card.enabled_by_count,
+                          eligible[card.card_id].casefold(), card.card_id),
+    )[:limit]
+
+
+@router.get("/api/decks/{deck_id}/recommendations/removals")
+def recommend_removals(deck_id: str, session: CurrentSession, db: Db, states: States, catalog: Catalog):
+    owned, main = owned_main_cards(deck_id, session, db)
+    db.rollback()
+    if not main:
+        return {"analyzable": False, "recommendations": [], "message": MSG_29}
+    try:
+        metadata = catalog.payloads_for(set(main), ["name", "mana_cost", "cmc", "mana_value", "type_line", "card_faces"])
+    except CardCatalogUnavailable:
+        raise HTTPException(503, "Kortų katalogas nepasiekiamas.") from None
+    cards = {key: describe_card(key, metadata.get(key, {})) for key in main}
+    eligible = {key: card.name for key, card in cards.items()
+                if card.name and str(metadata[key].get("type_line") or "").strip() and not card.is_land}
+    if not eligible:
+        return {"analyzable": True, "recommendations": [], "message": MSG_28}
+    graph = deck_graph(owned, main, states)
+    if all(graph.card(key).status == "unknown" for key in eligible):
+        raise HTTPException(503, UNAVAILABLE)
+
+    def related_names(links: tuple[Related, ...]) -> list[str]:
+        names = []
+        for link in links:
+            name = cards[link.card_id].name or "Nežinoma korta"
+            names.append(f"{name} (mana)" if link.mana else name)
+        return sorted(names, key=str.casefold)
+
+    recommendations = [
+        {"card": cards[card.card_id], "reason": removal_reason(card),
+         "enables": related_names(card.enables), "enabled_by": related_names(card.enabled_by)}
+        for card in rank_removals(graph, eligible, 10)
+    ]
+    return {"analyzable": True, "recommendations": recommendations, "message": None if recommendations else MSG_28}
