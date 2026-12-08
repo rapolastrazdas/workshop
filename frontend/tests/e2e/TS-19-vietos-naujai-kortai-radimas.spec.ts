@@ -1,12 +1,36 @@
-// Playwright: TS-19 Vietos naujai kortai radimas.
-// test.describe('TS-19 Vietos naujai kortai radimas', () => { ... })
-// Atvejai aprašyti docs/testavimas/scenarijai.yml. Testo pavadinimas prasideda atvejo ir jo
-// reikalavimų ID – iš jų tools/atsekamumas.py susieja JUnit rezultatą su atveju, pvz.:
-//   test('TA-021 MSG-10 UI-36: langas „Šalinti paskyrą?“', async ({ page }) => { ... })
+import { expect, test } from '@playwright/test'
+import { candidate, deckPath, existingCard, recommendationDeck } from '../fixtures/recommendation-deck'
 
-// TA-128 · TS-19 · E · neįgyvendinta
-// Įvestis: „Atšaukti“
-// Laukiama: Niekas nepakeista
-// test('TA-128 FR-25 L-15: …')
-
-export {}
+test('TA-128 TA-125 FR-25 L-15: atšaukimas nekeičia kaladės, patvirtinimas sukeičia kopijas', async ({ page }) => {
+  await recommendationDeck(page)
+  const incoming = { ...candidate, quantity: 1, list_name: 'maybeboard' }
+  const deck = { id: 16, name: 'Kaladė', card_count: 3, colors: [], colors_known: true, cards: [existingCard, incoming] }
+  let swaps = 0
+  await page.route('**' + deckPath, route => route.fulfill({ json: deck }))
+  await page.route('**' + deckPath + '/recommendations/slot?card_id=candidate', route => route.fulfill({
+    json: { candidates: [{ ...existingCard, reason: 'Neturi ryšių su kitomis kaladės kortomis.' }] },
+  }))
+  await page.route('**' + deckPath + '/swap', route => {
+    expect(route.request().postDataJSON()).toEqual({ incoming: candidate.oracle_id, outgoing: existingCard.oracle_id })
+    swaps++
+    return route.fulfill({ json: { ...deck, cards: [
+      { ...existingCard, quantity: 2 }, { ...incoming, list_name: 'main' },
+      { ...existingCard, quantity: 1, list_name: 'maybeboard' },
+    ] } })
+  })
+  await page.goto('/kalades/16')
+  const trigger = page.getByRole('button', { name: 'Rasti vietą' })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Rasti vietą' })
+  await expect(dialog.getByRole('button', { name: 'Pakeisti' })).toBeDisabled()
+  await dialog.getByRole('radio').check()
+  await dialog.getByRole('button', { name: 'Atšaukti' }).click()
+  expect(swaps).toBe(0)
+  await trigger.click()
+  await dialog.getByRole('radio').check()
+  await dialog.getByRole('button', { name: 'Pakeisti' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.maybeboard-panel')).toContainText('Academy Manufactor')
+  await expect(page.locator('.editor-main')).toContainText('Bygone Bishop')
+  expect(swaps).toBe(1)
+})
