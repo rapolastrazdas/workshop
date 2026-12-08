@@ -5,7 +5,7 @@ import type { CardInfo } from '../cards'
 import ManaCost from './ManaCost.vue'
 
 const props = defineProps<{ cardId: string; initial?: CardInfo; editor?: boolean }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; similar: [name: string] }>()
 const dialog = ref<HTMLDialogElement>()
 const info = ref(props.initial)
 const loading = ref(false)
@@ -36,6 +36,14 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+// „Rasti panašias“ (NI-15.1): langas uždaromas, o paieška įjungia režimą „Panašios kortos“.
+function findSimilar() {
+  if (!info.value) return
+  const name = info.value.name
+  emit('close')
+  emit('similar', name)
 }
 
 onMounted(() => {
@@ -78,7 +86,9 @@ onBeforeUnmount(() => {
           </section>
           <slot />
         </template>
-        <button class="button" type="button" disabled><span aria-hidden="true">✦</span> Rasti panašias</button>
+        <button class="button similar-button" type="button" :disabled="!info" @click="findSimilar">
+          <span aria-hidden="true">✦</span> Rasti panašias
+        </button>
       </div>
     </div>
     <div v-if="editor" class="card-info-analysis">
@@ -106,6 +116,7 @@ onBeforeUnmount(() => {
 .card-info-text { white-space: pre-line; overflow-wrap: anywhere; }
 .card-info-artist { font-size: 14px; }
 .card-info-error { margin-bottom: 16px; }
+.similar-button { border-color: #9a72b0; color: #68338b; background: #fff; }
 .card-info-analysis { border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 12px 32px; }
 @media (max-width: 620px) {
   .card-info-layout.has-card { grid-template-columns: minmax(0, 1fr); gap: 16px; }

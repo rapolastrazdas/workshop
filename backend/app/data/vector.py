@@ -174,14 +174,15 @@ def delete_points(client: httpx.Client, name: str, ids: list[str]) -> None:
 
 
 def search(client: httpx.Client, name: str, query: list[float], limit: int,
-           must: list[dict] | None = None, score_threshold: float | None = None) -> list[dict]:
+           must: list[dict] | None = None, score_threshold: float | None = None,
+           must_not: list[dict] | None = None, with_payload: bool | list[str] = True) -> list[dict]:
     """Artimiausi taškai pagal vektorių (kosinusinis panašumas), su naudingąja informacija.
     Nurodžius slenkstį, grąžinami tik taškai, kurių panašumas jį pasiekia (VD-04)."""
-    body = {"query": query, "limit": limit, "with_payload": True}
+    body = {"query": query, "limit": limit, "with_payload": with_payload}
     if score_threshold is not None:
         body["score_threshold"] = score_threshold
-    if must:
-        body["filter"] = {"must": must}
+    if must or must_not:
+        body["filter"] = {key: value for key, value in (("must", must), ("must_not", must_not)) if value}
     return request(client, "POST", f"{collection_path(name)}/points/query", json=body)["points"]
 
 
