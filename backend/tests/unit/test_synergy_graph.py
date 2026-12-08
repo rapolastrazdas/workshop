@@ -16,7 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.synergy_graph import build_graph, produces_mana
+from app.domain.mana_match import produces_mana
+from app.domain.synergy_graph import build_graph
 
 THRESHOLD = 0.8
 X, Y, Z, W = [1.0, 0, 0, 0], [0, 1.0, 0, 0], [0, 0, 1.0, 0], [0, 0, 0, 1.0]
@@ -64,6 +65,7 @@ def test_link_is_created_only_when_similarity_reaches_the_threshold():
     assert result.card(below).enabled_by_count == 0
     pair = result.card(above).enabled_by[0].pairs[0]
     assert (pair.source_ability, pair.target_ability) == ("Source ability 1", "Above ability 1")
+    assert not pair.source_is_body and not pair.target_is_casting_cost
     assert pair.similarity == pytest.approx(THRESHOLD + 0.01)
 
 
@@ -106,7 +108,9 @@ def test_mana_production_for_a_mana_cost_is_a_mana_link_and_lands_take_part():
     elf, bear, forest = card_id("Elf"), card_id("Bear"), card_id("Forest")
     assert forest in result.card_ids and result.graph.has_node(forest)
     assert result.graph.edges[elf, bear]["mana"] is True
-    assert result.card(bear).enabled_by[0].mana and result.card(bear).enabled_by[0].pairs[0].mana
+    pair = result.card(bear).enabled_by[0].pairs[0]
+    assert result.card(bear).enabled_by[0].mana and pair.mana
+    assert pair.target_is_casting_cost
     assert (result.card(bear).enabled_by_count, result.card(elf).enables_count) == (0, 0)
     assert result.card(elf).status != "isolated"      # manos šaltinis nelaikomas atsietu
 
@@ -121,12 +125,38 @@ def test_mana_production_is_recognized_from_the_state_text():
 
 @pytest.mark.ta("TA-138")
 @pytest.mark.req("FR-22")
-def test_non_mana_effect_matching_a_mana_cost_is_a_normal_link():
+def test_mana_cost_only_accepts_a_compatible_source():
     points = [state("Maker", 1, "creates", "create an artifact token", X),
-              state("Altar", 0, "requires", "casting an artifact spell with mana cost {3}", X, mana_only=True)]
+              state("Artifact", 0, "creates", "Artifact, mana value 1", X),
+              state("Colorless", 1, "creates", "Add {C}", X),
+              state("Black", 1, "creates", "Add {B}", X),
+              state("Altar", 0, "requires", "casting an artifact spell with mana cost {B}", X, mana_only=True)]
     result = graph(points)
-    assert result.graph.edges[card_id("Maker"), card_id("Altar")]["mana"] is False
-    assert result.card(card_id("Altar")).enabled_by_count == 1
+    altar = result.card(card_id("Altar"))
+    assert altar.enabled_by_count == 0
+    assert [link.card_id for link in altar.enabled_by] == [card_id("Black")]
+    assert altar.enabled_by[0].pairs[0].target_is_casting_cost
+
+
+@pytest.mark.parametrize(("effect", "requirement", "matches"), [
+    ('Enchanted land has "{T}: Add one mana of any color."',
+     "Whenever you cast a creature spell with mana value 3 or less", False),
+    ("Add {U}. Spend this mana only to cast creature spells", "Whenever you cast a creature spell", False),
+    ("You may cast a creature spell", "Whenever you cast a creature spell", True),
+    ("You may cast an instant or sorcery spell from a graveyard", "Whenever you cast a creature spell", False),
+    ("You may cast a sorcery spell from your hand", "Whenever you cast an instant or sorcery spell", True),
+    ("Each opponent can't cast noncreature spells", "Whenever you cast a creature spell", False),
+    ("Each opponent can cast spells only any time they could cast a sorcery", "Whenever you cast a sorcery spell", False),
+    ("You may cast target noncreature card", "Whenever you cast an artifact creature spell", False),
+    ("You may cast an artifact spell", "Whenever you cast an artifact creature spell", True),
+    ("Copy target instant spell", "Whenever you cast or copy an instant spell", True),
+    ("Copy target sorcery spell", "Whenever you cast or copy an instant spell", False),
+    ("you sacrifice a Treasure", "Whenever this card or another creature dies", False),
+    ("you sacrifice a creature", "Whenever this card or another creature dies", True),
+])
+def test_known_incompatible_events_do_not_form_a_link(effect, requirement, matches):
+    result = graph([state("Source", 1, "creates", effect, X), state("Target", 1, "requires", requirement, X)])
+    assert result.graph.has_edge(card_id("Source"), card_id("Target")) is matches
 
 
 @pytest.mark.ta("TA-139")

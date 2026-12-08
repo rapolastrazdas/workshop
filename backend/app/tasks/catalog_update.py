@@ -30,7 +30,7 @@ LOG = logging.getLogger(__name__)
 BATCH_SIZE = 256
 DAILY_SECONDS = 24 * 60 * 60
 # Bump when the filter or stored fields change, so the next run rebuilds the catalog.
-IMPORT_VERSION = 2
+IMPORT_VERSION = 3
 # FR-31: only main-game cards are imported.
 EXCLUDED_LAYOUTS = {
     "token", "double_faced_token", "emblem", "art_series", "planar", "scheme", "vanguard",
@@ -57,7 +57,7 @@ def card_fields(card: dict) -> dict:
         "type_line": card.get("type_line") or "",
         "mana_cost": card.get("mana_cost") or "",
         "oracle_text": card.get("oracle_text") or "",
-        "image_url": (card.get("image_uris") or {}).get("normal"),
+        "image_url": scryfall.display_image(card),
         "power": card.get("power"),
         "toughness": card.get("toughness"),
         "loyalty": card.get("loyalty"),

@@ -7,7 +7,6 @@ savarankiškumui nustatyti. Ryšys, kurį sudaro tik manos gamybos būsenos, pat
 reikalavimus, pažymimas kaip manos ryšys ir į ryšių skaičius neįskaičiuojamas (FR-29).
 """
 
-import re
 import threading
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
@@ -16,21 +15,12 @@ from typing import Callable, Hashable, Iterable
 import networkx as nx
 import numpy as np
 
+from .state_match import enables_requirement
 from .state_split import BODY_ABILITY, CREATES, REQUIRES
 
 STATE_FIELDS = ["card_id", "key", "kind", "text", "ability_text", "mana_only", "rule_self_satisfied"]
 
-# Kuriama būsena gamina maną: „Add {G}“, „Add {C}{C}“, „Add one mana of any color“, „Add X mana …“.
-_MANA_PRODUCTION = re.compile(
-    r"\badd\s+(?:\{[^}]+\}|(?:one|two|three|four|five|x|that much|an amount of)\b[^.]*\bmana\b)",
-    re.IGNORECASE,
-)
-
 STATUSES = ("unknown", "self_sufficient", "isolated", "useless", "unenabled", "connected")
-
-
-def produces_mana(text: str) -> bool:
-    return bool(_MANA_PRODUCTION.search(text.removeprefix("Creates: ")))
 
 
 @dataclass(frozen=True)
@@ -47,10 +37,6 @@ class State:
     @property
     def is_body(self) -> bool:
         return self.ability.split(":")[1] == str(BODY_ABILITY)
-
-    @property
-    def mana_source(self) -> bool:
-        return self.kind == CREATES and produces_mana(self.text)
 
     @classmethod
     def from_point(cls, point: dict) -> "State":
@@ -73,6 +59,8 @@ class Pair:
     target_state: str
     similarity: float
     mana: bool
+    source_is_body: bool
+    target_is_casting_cost: bool
 
 
 @dataclass(frozen=True)
@@ -110,6 +98,7 @@ class SynergyGraph:
     states: tuple[State, ...]
     vectors: np.ndarray
     graph: nx.DiGraph
+    self_matched: frozenset[int] = frozenset()
     cards: dict[str, CardSynergy] = field(default_factory=dict)
 
     def card(self, card_id: str) -> CardSynergy:
@@ -142,7 +131,7 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     ordered = sorted(unique.values(), key=lambda item: (item[0].card_id, item[0].ability, item[0].kind,
                                                         item[0].text, item[0].id))
     states = tuple(state for state, _ in ordered)
-    vectors = np.array([vec for _, vec in ordered], dtype=np.float64).reshape(len(ordered), -1)
+    vectors = np.array([vec for _, vec in ordered], dtype=np.float64) if ordered else np.empty((0, 0))
 
     creates = [i for i, s in enumerate(states) if s.kind == CREATES]
     requires = [i for i, s in enumerate(states) if s.kind == REQUIRES]
@@ -153,13 +142,17 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
         similarity = vectors[creates] @ vectors[requires].T
         for row, column in np.argwhere(similarity >= threshold):
             source, target = states[creates[row]], states[requires[column]]
+            if not enables_requirement(source.text, target.text, target.mana_only):
+                continue
             if source.card_id == target.card_id:
                 self_matched.add(requires[column])
                 continue
             deck_matched.add(requires[column])
             score = round(float(similarity[row, column]), 6)
             pair = Pair(source.ability_text, target.ability_text, source.text, target.text, score,
-                        mana=source.mana_source and target.mana_only)
+                        mana=target.mana_only,
+                        source_is_body=source.is_body,
+                        target_is_casting_cost=target.is_body and target.mana_only)
             key = (source.ability, target.ability)
             links = best[(source.card_id, target.card_id)]
             old = links.get(key)
@@ -178,7 +171,7 @@ def build_graph(card_ids: Iterable[str], points: Iterable[dict], threshold: floa
     for index, state in enumerate(states):
         by_card[state.card_id].append(index)
 
-    result = SynergyGraph(model_version, threshold, cards, states, vectors, graph)
+    result = SynergyGraph(model_version, threshold, cards, states, vectors, graph, frozenset(self_matched))
     for card_id in cards:
         result.cards[card_id] = _card_synergy(card_id, graph, states, by_card.get(card_id, []),
                                               self_matched, deck_matched)

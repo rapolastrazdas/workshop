@@ -77,7 +77,8 @@ def test_import_normalizes_cards_from_current_and_legacy_dumps(compressed):
         "type_line": "Instant // Land", "color_identity": ["U", "R"],
         "card_faces": [
             {"name": "Spell", "colors": ["U"], "mana_cost": "{1}{U}"},
-            {"name": "Shore", "image_uris": {"normal": "https://example.com/shore.jpg"}},
+            {"name": "Shore", "image_uris": {"display": "https://example.com/shore.webp",
+                                            "normal": "https://example.com/shore.jpg"}},
         ],
     }
     content = gzip.compress(json.dumps(card).encode() + b"\n") if compressed else json.dumps([card]).encode()
@@ -90,7 +91,7 @@ def test_import_normalizes_cards_from_current_and_legacy_dumps(compressed):
     assert result["colors"] == ["U"]
     assert result["cmc"] == 2
     assert result["card_faces"][0]["mana_cost"] == "{1}{U}"
-    assert result["card_faces"][1]["image_url"] == "https://example.com/shore.jpg"
+    assert result["card_faces"][1]["image_url"] == "https://example.com/shore.webp"
 
 
 @pytest.mark.ta("TA-146")
