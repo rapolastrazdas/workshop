@@ -85,6 +85,7 @@ test('TA-229 TA-230 NI-13.1 NI-13.3: search is available on all three pages', as
 test('TA-029 TA-032 TA-230 NI-13.3 NI-13.4: guest searches Scryfall and expands the results', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/')
+  await page.getByRole('button', { name: 'Sintaksė', exact: true }).click()
   const query = page.getByRole('searchbox')
   await expect(query).toHaveAttribute('maxlength', '950')
   await expect(page.getByRole('button', { name: 'Ieškoti' })).toBeDisabled()

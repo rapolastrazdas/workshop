@@ -90,6 +90,8 @@ class FakeQdrant:
             for point in self.collections[name]["points"].values():
                 if all(point["payload"].get(m["key"]) == m["match"]["value"] for m in must):
                     score = sum(a * b for a, b in zip(body["query"], point["vector"], strict=True))
+                    if score < body.get("score_threshold", float("-inf")):
+                        continue
                     found.append({"id": point["id"], "score": score, "payload": point["payload"]})
             found.sort(key=lambda p: -p["score"])
             return self.ok({"points": found[:body["limit"]]})
