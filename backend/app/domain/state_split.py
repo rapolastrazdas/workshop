@@ -284,7 +284,7 @@ def _sentence(text: str) -> str:
     return text.strip().rstrip(".").strip()
 
 
-def _is_mana_only(requirement: str) -> bool:
+def is_mana_only(requirement: str) -> bool:
     """Vien manos reikalavimas (FR-34, žodynas): manos kaina arba aktyvavimo kaina tik iš manos ir {T}."""
     parts = [part.strip() for part in requirement.split(",")]
     return all(_MANA_SYMBOLS.match(part) and part != "{Q}" for part in parts)
@@ -424,7 +424,7 @@ def _ability_states(prepared: str, original: str, face: int | None, ability: int
     if activated:
         cost, effect = activated
         return _with_cost_event([
-            state(REQUIRES, cost, mana_only=_is_mana_only(cost), self_satisfied=_cost_self_satisfied(cost)),
+            state(REQUIRES, cost, mana_only=is_mana_only(cost), self_satisfied=_cost_self_satisfied(cost)),
             state(CREATES, effect),
         ], cost)
 
@@ -442,7 +442,7 @@ def _ability_states(prepared: str, original: str, face: int | None, ability: int
 def keyword_states(part: str, face: int | None, ability: int) -> list[CardState]:
     kind, requirement, effect = keyword_ability(part)
     if kind == _COST_KEYWORD:
-        flags = {"mana_only": _is_mana_only(requirement),
+        flags = {"mana_only": is_mana_only(requirement),
                  "self_satisfied": _cost_self_satisfied(requirement)}
     else:
         flags = {"self_satisfied": _condition_self_satisfied(requirement)}

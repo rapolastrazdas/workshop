@@ -8,10 +8,21 @@ from pathlib import Path
 from . import config
 
 sys.path.insert(0, str(config.ML_DIR.parent / "backend"))
-from app.domain.state_split import BODY_ABILITY, CREATES, REQUIRES, split_card  # noqa: E402
+from app.domain.state_split import BODY_ABILITY, CREATES, REQUIRES, is_mana_only, split_card  # noqa: E402
 
 LOG = logging.getLogger(__name__)
 HEADERS = {"User-Agent": "UrzasWorkshop/1.0 (NI-24 training data)", "Accept": "application/json"}
+
+
+def is_mana_requirement(text: str) -> bool:
+    """Atpažįsta serializuotą manos reikalavimą ir senesniuose rinkiniuose be būsenos požymių."""
+    prefix = "Requires: "
+    if not text.startswith(prefix):
+        return False
+    requirement = text.removeprefix(prefix)
+    if requirement.startswith("casting "):
+        _, _, requirement = requirement.partition(" spell with mana cost ")
+    return is_mana_only(requirement)
 
 
 def download_once(url: str, target: Path, attempts: int = 5) -> Path:
