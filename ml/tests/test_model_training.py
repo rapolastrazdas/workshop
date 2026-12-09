@@ -60,26 +60,6 @@ def test_evaluate_reports_combos_manual_by_kind_and_threshold():
     assert result["threshold"]["f1"] == 1.0
 
 
-@pytest.mark.ta("TA-214")
-@pytest.mark.req("NI-25.2")
-def test_evaluate_excludes_mana_only_requirements_from_all_metrics():
-    mixed_text = "Requires: {1}, Sacrifice a creature"
-    mixed = {**TRIPLET, "kind": "mana", "anchor": {"text": mixed_text}}
-    encode = encoder({**VECTORS, mixed_text: VECTORS[TRIPLET["anchor"]["text"]]})
-    data = {"test": [TRIPLET, mixed], "test_manual": [MANUAL], "validation": [TRIPLET]}
-    expected = evaluate(encode, data, CREATES, k=1)
-    assert expected["recall@1_by_kind_n"] == {"dies_or_leaves": 1, "life": 1, "mana": 1}
-
-    pure_cost = {**TRIPLET, "kind": "mana", "anchor": {"text": "Requires: {1}, {T}"}}
-    casting = {**TRIPLET, "kind": "mana", "anchor": {"text": "Requires: casting an artifact spell with mana cost {R}"}}
-    manual = {**MANUAL, "kind": "mana", "requires": {"text": "Requires: {R}"}}
-    assert evaluate(encode, {
-        "test": [*data["test"], pure_cost],
-        "validation": [*data["validation"], casting],
-        "test_manual": [*data["test_manual"], manual],
-    }, CREATES, k=1) == expected
-
-
 # Ta pati užklausa, du teisingi atsakymai skirtingose eilutėse; antroje eilutėje neigiamas – pirmos teisingas.
 SAME_QUERY = [TRIPLET, {**TRIPLET, "positive": {"text": "Creates: Draw a card"},
                         "negative": {"text": "Creates: Sacrifice a creature"}}]

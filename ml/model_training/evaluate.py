@@ -16,13 +16,6 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from training_data.sources import is_mana_requirement
-
-
-def evaluation_rows(rows: list[dict], query_field: str = "anchor") -> list[dict]:
-    """NI-25.2: grynai manos ryšiai vertinami taisyklėmis ir į modelio metrikas nepatenka."""
-    return [row for row in rows if not is_mana_requirement(row[query_field]["text"])]
-
 
 def known_positives(*row_sets: list[dict]) -> dict[str, set[str]]:
     """Visi žinomi teisingi atsakymai (kuriamų būsenų tekstai) kiekvienam reikalaujamos būsenos tekstui.
@@ -193,10 +186,7 @@ def evaluate(encode, data: dict, corpus: list[str], k: int, seed: int = 24) -> d
     `_unseen` – tik testo užklausos, kurių tekstas mokymo aibėje nepasitaiko (be „išmoktų“ užklausų).
     `hits@k` – kiekvienos testo užklausos pataikymas (0/1), modelių poriniam palyginimui."""
     encode = cached(encode)
-    train = data.get("train", [])
-    test = evaluation_rows(data["test"])
-    manual = evaluation_rows(data["test_manual"], "requires")
-    validation = evaluation_rows(data["validation"])
+    train, test, manual, validation = data.get("train", []), data["test"], data["test_manual"], data["validation"]
     positives, negatives = threshold_pairs(validation, corpus, seed, known_positives(train, validation))
     known = known_positives(train, validation, test, manual)
     combo_queries = [r["anchor"]["text"] for r in test]
