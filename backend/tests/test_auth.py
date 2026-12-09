@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import event, select
 
 from app.domain import accounts
-from app.domain.auth import fingerprint, signing_key
-from app.data.models import AuthSession, Deck, DeckCard, User
+from app.domain.auth import signing_key
+from app.data.models import Deck, DeckCard, User
 
 PASSWORD = "TvirtasSlaptazodis9!"
 
@@ -44,10 +44,8 @@ def test_registration_signs_in_and_stores_only_hashes(client):
     assert http.get("/api/auth/me", headers=header(data["access_token"])).json() == data["user"]
     with factory() as db:
         user = db.scalar(select(User))
-        session = db.scalar(select(AuthSession))
         assert user.password_hash.startswith("$argon2id$")
         assert PASSWORD not in user.password_hash
-        assert session is None
         assert user.created_at is not None
     claims = jwt.decode(data["access_token"], signing_key, algorithms=["HS256"])
     assert claims["sub"] == str(data["user"]["id"])
@@ -66,7 +64,6 @@ def test_all_field_errors_do_not_create_account(client):
     assert set(response.json()["detail"]["errors"]) == {"email", "password", "password_confirmation"}
     with factory() as db:
         assert db.scalar(select(User)) is None
-        assert db.scalar(select(AuthSession)) is None
 
 
 @pytest.mark.ta("TA-003")
@@ -187,16 +184,11 @@ def test_login_is_blocked_for_one_minute_after_five_failures(client, monkeypatch
         assert http.post("/api/auth/login", json={"email": address, "password": password}).status_code == unblocked
 
 
-def test_legacy_logout_revokes_only_legacy_session(client):
-    http, factory = client
+def test_opaque_tokens_from_removed_session_table_are_rejected(client):
+    http, _ = client
     account = register(http).json()
-    with factory() as db:
-        db.add(AuthSession(token_hash=fingerprint("legacy-token"), user_id=account["user"]["id"],
-                           expires_at=int(time.time()) + 60))
-        db.commit()
-    assert http.get("/api/auth/me", headers=header("legacy-token")).status_code == 200
-    assert http.post("/api/auth/logout", headers=header("legacy-token")).status_code == 204
     assert http.get("/api/auth/me", headers=header("legacy-token")).status_code == 401
+    assert http.post("/api/auth/logout", headers=header(account["access_token"])).status_code == 204
     assert http.get("/api/decks", headers=header(account["access_token"])).status_code == 200
 
 

@@ -1,6 +1,5 @@
 """Autentifikacijos komponentas: slaptažodžių maišos reikšmės, prieigos žetonai ir jų tikrinimas."""
 
-import hashlib
 import hmac
 import os
 import secrets
@@ -15,11 +14,10 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict
 from pwdlib import PasswordHash
-from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from ..data.database import Db
-from ..data.models import AuthSession, User
+from ..data.models import User
 
 passwords = PasswordHash.recommended()
 # Verify a real hash for unknown accounts too, avoiding an obvious timing shortcut.
@@ -77,10 +75,6 @@ class SessionOut(BaseModel):
     user: UserOut
 
 
-def fingerprint(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 def account_binding(user: User) -> str:
     return hmac.digest(signing_key.encode(), user.password_hash.encode(), "sha256").hex()
 
@@ -92,15 +86,12 @@ def new_session(db: Session, user: User) -> SessionOut:
         "sub": str(user.id), "iat": now, "exp": expires_at, "jti": secrets.token_hex(16),
         "account": account_binding(user),
     }, signing_key, algorithm="HS256")
-    # Clean up sessions issued by older versions while they expire.
-    db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
     return SessionOut(access_token=token, expires_at=expires_at, user=UserOut.model_validate(user))
 
 
 @dataclass(frozen=True)
 class AuthenticatedSession:
     user_id: int
-    legacy: AuthSession | None = None
 
 
 def require_session(
@@ -109,11 +100,7 @@ def require_session(
 ) -> AuthenticatedSession:
     if credentials:
         token = credentials.credentials
-        if "." not in token:
-            legacy = db.get(AuthSession, fingerprint(token))
-            if legacy and legacy.expires_at > time.time() and db.get(User, legacy.user_id):
-                return AuthenticatedSession(legacy.user_id, legacy)
-        else:
+        if "." in token:
             try:
                 claims = jwt.decode(token, signing_key, algorithms=["HS256"],
                                     options={"require": ["sub", "iat", "exp", "account"]})

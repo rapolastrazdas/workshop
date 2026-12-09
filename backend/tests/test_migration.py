@@ -20,7 +20,7 @@ def test_migration_creates_model_schema_and_can_run_again(tmp_path, monkeypatch)
     command.upgrade(config, "head")
     schema = inspect(engine)
     tables = schema.get_table_names()
-    assert set(tables) == {"users", "auth_sessions", "decks", "deck_cards", "alembic_version"}
+    assert set(tables) == {"users", "decks", "deck_cards", "alembic_version"}
     assert {column["name"] for column in schema.get_columns("users")} == {"id", "email", "password_hash", "created_at"}
     for table in tables:
         assert not any("ip" in column["name"].split("_") for column in schema.get_columns(table))
@@ -47,6 +47,6 @@ def test_audit_upgrade_preserves_existing_accounts_decks_and_cards(tmp_path, mon
         assert connection.execute(text("SELECT created_at FROM users")).scalar_one() is not None
         assert connection.execute(text("SELECT name FROM decks")).scalar_one() == "Deck"
         assert connection.execute(text("SELECT quantity FROM deck_cards")).scalar_one() == 4
-        assert connection.execute(text("SELECT token_hash FROM auth_sessions")).scalar_one() == "old"
         assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+    assert "auth_sessions" not in inspect(engine).get_table_names()
     engine.dispose()

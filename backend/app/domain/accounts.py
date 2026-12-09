@@ -120,10 +120,7 @@ def me(session: CurrentSession, db: Db):
 
 
 @router.post("/api/auth/logout", status_code=204)
-def logout(session: CurrentSession, db: Db):
-    if session.legacy:
-        db.delete(session.legacy)
-        db.commit()
+def logout(session: CurrentSession):
     return Response(status_code=204)
 
 
