@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   }))
 })
 
-test('UI-02: siūlomų pridėti ir išimti kortų paveikslėliai', async ({ page }) => {
+test('TA-234 UI-02: siūlomų pridėti ir išimti kortų paveikslėliai', async ({ page }) => {
   await recommendationDeck(page)
   await page.route('**' + deckPath + '/recommendations/additions', route => route.fulfill({ json: {
     analyzable: true, recommendations: [{ card: candidate, image: image('bishop'), enables: [], enabled_by: [] }],
@@ -29,7 +29,7 @@ test('UI-02: siūlomų pridėti ir išimti kortų paveikslėliai', async ({ page
   await expect(removals.getByRole('img', { name: existingCard.name! })).toHaveAttribute('src', image('manufactor'))
 })
 
-test('UI-02: kortų, kurias siūloma pakeisti, paveikslėliai', async ({ page }) => {
+test('TA-234 UI-02: kortų, kurias siūloma pakeisti, paveikslėliai', async ({ page }) => {
   await recommendationDeck(page)
   const incoming = { ...candidate, quantity: 1, list_name: 'maybeboard' }
   await page.route('**' + deckPath, route => route.fulfill({ json: {

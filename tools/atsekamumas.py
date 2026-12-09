@@ -174,6 +174,9 @@ def evaluate(cat: dict, tests: list[dict], strict: bool = False) -> dict:
             result = ELSEWHERE
         else:
             result = NOT_WRITTEN
+        if found and ta["busena"] == "kitur":
+            errors.append(f"{ta['id']}: pažymėtas „kitur“, bet jo testas vykdomas šiame workflow – "
+                          f"žymė uždėta ne tam testui arba pakeisk būseną į „planuojamas“")
         if found and ta["busena"] == "neįgyvendinta":
             warnings.append(f"{ta['id']}: pažymėtas „neįgyvendinta“, bet turi testą – pakeisk į „planuojamas“")
         if strict and ta["busena"] == "planuojamas" and result in {NOT_WRITTEN, SKIPPED}:

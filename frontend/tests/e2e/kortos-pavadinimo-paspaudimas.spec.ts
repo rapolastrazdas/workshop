@@ -28,7 +28,7 @@ async function expectAccessibleSimilarResults(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Kortos informacija' })).toBeVisible()
 }
 
-test('rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
+test('TA-234 NI-16.2 NI-11.1: rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
   let calls = 0
   await page.route('**' + deckPath + '/recommendations/additions', route => {
     calls++
@@ -47,7 +47,7 @@ test('rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async
   expect(calls).toBe(1)
 })
 
-test('TA-049 NI-11.3 FR-20: išgryninimo lange galima atidaryti kortą ir pereiti į panašių kortų paiešką', async ({ page }) => {
+test('TA-049 TA-234 NI-11.1 NI-11.3 FR-20: išgryninimo lange galima atidaryti kortą ir pereiti į panašių kortų paiešką', async ({ page }) => {
   await page.route('**' + deckPath + '/communities', route => route.fulfill({ json: { analyzable: true,
     communities: [{ number: 1, size: 1, cards: [], top_cards: [],
       removals: [{ oracle_id: existingCard.oracle_id, reason: 'Nepriklauso potinkliui.' }] }] } }))
@@ -70,7 +70,7 @@ test('TA-049 NI-11.3 FR-20: išgryninimo lange galima atidaryti kortą ir pereit
   await expectAccessibleSimilarResults(page)
 })
 
-test('TA-049 NI-11.3 FR-20: vietos paieškos lange galima atidaryti kortą ir pereiti į panašių kortų paiešką', async ({ page }) => {
+test('TA-049 TA-234 NI-11.1 NI-11.3 FR-20: vietos paieškos lange galima atidaryti kortą ir pereiti į panašių kortų paiešką', async ({ page }) => {
   const incoming = { ...candidate, quantity: 1, list_name: 'maybeboard' }
   await page.route('**' + deckPath, route => route.fulfill({ json: {
     id: 16, name: 'Kaladė', card_count: 3, colors: [], colors_known: true, cards: [existingCard, incoming] } }))
@@ -89,7 +89,7 @@ test('TA-049 NI-11.3 FR-20: vietos paieškos lange galima atidaryti kortą ir pe
   await expectAccessibleSimilarResults(page)
 })
 
-test('ryšių sąraše kortos pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
+test('TA-234 NI-16.2: ryšių sąraše kortos pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
   await page.route('**' + deckPath + '/recommendations/additions', route => route.fulfill({ json: {
     analyzable: true, recommendations: [{ card: candidate,
       enables: [existingCard.name + ' (mana)'], enabled_by: [] }] } }))
