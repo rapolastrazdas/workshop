@@ -1,0 +1,153 @@
+{
+  "champion": "model-20261208-0749-t1310",
+  "metrics": {
+    "base": {
+      "mrr_combos": null,
+      "mrr_manual": 0.0204,
+      "recall@10_by_kind": {
+        "card_draw": 0.0,
+        "copy_blink": 0.0,
+        "cost_reduction": 0.0,
+        "counters": 0.0,
+        "dies_or_leaves": 0.0,
+        "enters": 0.0,
+        "graveyard": 0.0,
+        "life": 0.125,
+        "mana": 0.0,
+        "other": 0.0,
+        "sacrifice": 0.0,
+        "tokens": 0.0,
+        "untap_tap": 0.3333333333333333
+      },
+      "recall@10_by_kind_n": {
+        "card_draw": 1,
+        "copy_blink": 1,
+        "cost_reduction": 2,
+        "counters": 3,
+        "dies_or_leaves": 4,
+        "enters": 6,
+        "graveyard": 9,
+        "life": 8,
+        "mana": 3,
+        "other": 4,
+        "sacrifice": 3,
+        "tokens": 3,
+        "untap_tap": 3
+      },
+      "recall@10_combos": null,
+      "recall@10_combos_any": null,
+      "recall@10_combos_unseen": null,
+      "recall@10_manual": 0.04,
+      "recall@10_manual_any": 0.12,
+      "recall@1_combos": null,
+      "threshold": {
+        "f1": 0.5648,
+        "negative_pairs": 218,
+        "positive_pairs": 126,
+        "test_f1": null,
+        "threshold": 0.5948
+      },
+      "unseen_queries": 0
+    },
+    "champion": {
+      "mrr_combos": null,
+      "mrr_manual": 0.0401,
+      "recall@10_by_kind": {
+        "card_draw": 0.0,
+        "copy_blink": 0.0,
+        "cost_reduction": 0.0,
+        "counters": 0.0,
+        "dies_or_leaves": 0.0,
+        "enters": 0.0,
+        "graveyard": 0.0,
+        "life": 0.25,
+        "mana": 0.3333333333333333,
+        "other": 0.0,
+        "sacrifice": 0.0,
+        "tokens": 0.0,
+        "untap_tap": 0.3333333333333333
+      },
+      "recall@10_by_kind_n": {
+        "card_draw": 1,
+        "copy_blink": 1,
+        "cost_reduction": 2,
+        "counters": 3,
+        "dies_or_leaves": 4,
+        "enters": 6,
+        "graveyard": 9,
+        "life": 8,
+        "mana": 3,
+        "other": 4,
+        "sacrifice": 3,
+        "tokens": 3,
+        "untap_tap": 3
+      },
+      "recall@10_combos": null,
+      "recall@10_combos_any": null,
+      "recall@10_combos_unseen": null,
+      "recall@10_manual": 0.08,
+      "recall@10_manual_any": 0.18,
+      "recall@1_combos": null,
+      "threshold": {
+        "f1": 0.6426,
+        "negative_pairs": 218,
+        "positive_pairs": 126,
+        "test_f1": null,
+        "threshold": 0.6232
+      },
+      "unseen_queries": 0,
+      "version": "model-20261208-0749-t1310"
+    },
+    "tuned": {
+      "mrr_combos": null,
+      "mrr_manual": 0.0228,
+      "recall@10_by_kind": {
+        "card_draw": 0.0,
+        "copy_blink": 0.0,
+        "cost_reduction": 0.0,
+        "counters": 0.0,
+        "dies_or_leaves": 0.0,
+        "enters": 0.0,
+        "graveyard": 0.0,
+        "life": 0.125,
+        "mana": 0.0,
+        "other": 0.0,
+        "sacrifice": 0.0,
+        "tokens": 0.0,
+        "untap_tap": 0.3333333333333333
+      },
+      "recall@10_by_kind_n": {
+        "card_draw": 1,
+        "copy_blink": 1,
+        "cost_reduction": 2,
+        "counters": 3,
+        "dies_or_leaves": 4,
+        "enters": 6,
+        "graveyard": 9,
+        "life": 8,
+        "mana": 3,
+        "other": 4,
+        "sacrifice": 3,
+        "tokens": 3,
+        "untap_tap": 3
+      },
+      "recall@10_combos": null,
+      "recall@10_combos_any": null,
+      "recall@10_combos_unseen": null,
+      "recall@10_manual": 0.04,
+      "recall@10_manual_any": 0.14,
+      "recall@1_combos": null,
+      "threshold": {
+        "f1": 0.6338,
+        "negative_pairs": 218,
+        "positive_pairs": 126,
+        "test_f1": null,
+        "threshold": 0.5102
+      },
+      "unseen_queries": 0
+    }
+  },
+  "released": false,
+  "train_triplets": 440,
+  "version": "model-20261209-1223-t440"
+}
