@@ -124,12 +124,15 @@ li.with-image { gap: 12px; }
 .card-image {
   display: block;
   width: 100%;
-  max-width: 320px;
+  max-width: 290px;
   height: auto;
   margin: 0 auto;
   aspect-ratio: 488 / 680;
   object-fit: contain;
   border-radius: 12px;
+}
+@media (max-width: 620px) {
+  .card-image { max-width: 220px; }
 }
 .recommendation-body { display: flex; flex-direction: column; min-height: 116px; min-width: 0; }
 li p { margin: 0 0 8px; color: #475569; font-size: 15px; line-height: 1.4; }
