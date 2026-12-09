@@ -206,9 +206,13 @@ def removal_priority(card: CardSynergy) -> int:
     return {"isolated": 0, "useless": 1, "self_sufficient": 3}.get(card.status, 2)
 
 
+ISOLATED_REASON = "Neturi ryšių su kitomis kaladės kortomis."
+SELF_SUFFICIENT_REASON = "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
+
+
 def removal_reason(card: CardSynergy) -> str:
     if card.status == "isolated":
-        return "Neturi ryšių su kitomis kaladės kortomis."
+        return ISOLATED_REASON
     if card.status == "useless":
         return "Kaladėje nėra kortų, kurios leistų jai veikti."
     total = card.enables_count + card.enabled_by_count
@@ -216,7 +220,7 @@ def removal_reason(card: CardSynergy) -> str:
     if card.status != "self_sufficient":
         return connections
     if not card.enables and not card.enabled_by:
-        return "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
+        return SELF_SUFFICIENT_REASON
     if total == 0:
         return "Korta veikia savarankiškai ir su kitomis kaladės kortomis sąveikauja tik per maną."
     return f"Korta veikia savarankiškai. {connections}"
@@ -372,9 +376,9 @@ def slot_candidates(deck_id: str, card_id: UUID, session: CurrentSession, db: Db
         ],
         "message": None if ranked else "Trūksta kortų sąveikų duomenų.",
     }
-ISOLATED_REASON = "Neturi ryšių su kitomis kaladės kortomis."
+
+
 NO_COMMUNITY_REASON = "Nepriklauso jokiam sinergijų potinkliui."
-SELF_SUFFICIENT_REASON = "Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja."
 
 
 def community_reason(card: CardSynergy, numbers: list[int]) -> str:
@@ -382,10 +386,8 @@ def community_reason(card: CardSynergy, numbers: list[int]) -> str:
     if numbers:
         label = "potinkliui" if len(numbers) == 1 else "potinkliams"
         return f"Priklauso {label} {', '.join(map(str, numbers))}."
-    if card.status == "self_sufficient":
-        return SELF_SUFFICIENT_REASON
-    if card.status == "isolated":
-        return ISOLATED_REASON
+    if card.status in {"self_sufficient", "isolated"}:
+        return removal_reason(card)
     return NO_COMMUNITY_REASON
 
 
@@ -408,7 +410,7 @@ def purification_suggestions(graph: SynergyGraph, found: tuple[Community, ...], 
         if selected in numbers or card.status == "unknown":
             continue
         reason = community_reason(card, numbers)
-        group = 0 if reason == ISOLATED_REASON else 1 if numbers else 3 if reason == SELF_SUFFICIENT_REASON else 2
+        group = 1 if numbers else {"isolated": 0, "self_sufficient": 3}.get(card.status, 2)
         rows.append(((group, name.casefold(), card_id), card_id, reason))
     return [(card_id, reason) for _, card_id, reason in sorted(rows)]
 

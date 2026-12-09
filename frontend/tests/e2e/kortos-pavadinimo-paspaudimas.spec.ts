@@ -1,6 +1,6 @@
 // Redaktoriuje paspaudus kortos pavadinimą rekomendacijose, išgryninimo ar vietos paieškos lange atidaromas
 // kortos informacijos langas; jį uždarius ankstesni rezultatai lieka nepakitę.
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { candidate, deckPath, existingCard, recommendationDeck } from '../fixtures/recommendation-deck'
 
 test.beforeEach(async ({ page }) => {
@@ -11,6 +11,22 @@ test.beforeEach(async ({ page }) => {
   } }))
   await page.route('**' + deckPath + '/synergy/cards/*', route => route.fulfill({ status: 404, json: {} }))
 })
+
+async function expectAccessibleSimilarResults(page: Page) {
+  await page.route('**/api/cards/search?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    expect(params.get('mode')).toBe('similar')
+    return route.fulfill({ json: {
+      cards: [{ id: 'similar', name: 'Panaši korta', type: 'Creature', image: null }],
+      total: 1, more: false,
+    } })
+  })
+  await page.getByRole('button', { name: 'Rasti panašias' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('searchbox')).toBeFocused()
+  await page.getByRole('button', { name: 'Panaši korta', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Kortos informacija' })).toBeVisible()
+}
 
 test('TA-234 NI-16.2 NI-11.1: rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
   let calls = 0
@@ -31,7 +47,7 @@ test('TA-234 NI-16.2 NI-11.1: rekomendacijose pavadinimas atidaro kortą, o reko
   expect(calls).toBe(1)
 })
 
-test('TA-234 NI-11.1: išgryninimo lange pavadinimas atidaro kortą, o pasirinkimai lieka', async ({ page }) => {
+test('TA-049 TA-234 NI-11.1 NI-11.3 FR-20: išgryninimo lange galima atidaryti kortą ir pereiti į panašių kortų paiešką', async ({ page }) => {
   await page.route('**' + deckPath + '/communities', route => route.fulfill({ json: { analyzable: true,
     communities: [{ number: 1, size: 1, cards: [], top_cards: [],
       removals: [{ oracle_id: existingCard.oracle_id, reason: 'Nepriklauso potinkliui.' }] }] } }))
@@ -50,9 +66,11 @@ test('TA-234 NI-11.1: išgryninimo lange pavadinimas atidaro kortą, o pasirinki
   await expect(purify.getByRole('radio')).toBeChecked()
   await box.check()
   await expect(box).toBeChecked()
+  await purify.getByRole('button', { name: existingCard.name! }).click()
+  await expectAccessibleSimilarResults(page)
 })
 
-test('TA-234 NI-11.1: vietos paieškos lange pavadinimas atidaro kortą, o langas lieka', async ({ page }) => {
+test('TA-049 TA-234 NI-11.1 NI-11.3 FR-20: vietos paieškos lange galima atidaryti kortą ir pereiti į panašių kortų paiešką', async ({ page }) => {
   const incoming = { ...candidate, quantity: 1, list_name: 'maybeboard' }
   await page.route('**' + deckPath, route => route.fulfill({ json: {
     id: 16, name: 'Kaladė', card_count: 3, colors: [], colors_known: true, cards: [existingCard, incoming] } }))
@@ -67,6 +85,8 @@ test('TA-234 NI-11.1: vietos paieškos lange pavadinimas atidaro kortą, o langa
   await info.getByRole('button', { name: 'Uždaryti langą' }).click()
   await expect(slot).toBeVisible()
   await expect(slot.getByRole('radio')).not.toBeChecked()
+  await slot.getByRole('button', { name: existingCard.name! }).click()
+  await expectAccessibleSimilarResults(page)
 })
 
 test('TA-234 NI-16.2: ryšių sąraše kortos pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {

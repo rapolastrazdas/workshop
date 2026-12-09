@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { deckPath, existingCard, recommendationDeck } from '../fixtures/recommendation-deck'
 
-test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-109 TA-228 FR-29 FR-30 NI-11.4: ryšių kryptis, būsenos ir perskaičiavimas', async ({ page }) => {
+test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-108 TA-109 TA-228 FR-29 FR-30 NFR-52 UI-03 NI-11.4 NI-22.5: ryšių kryptis, būsenos ir perskaičiavimas', async ({ page }) => {
   await recommendationDeck(page)
   const reader = { ...existingCard, oracle_id: 'reader', name: 'Clue Reader', quantity: 1 }
   const land = { ...reader, oracle_id: 'land', name: 'Mana Source' }
@@ -39,6 +39,8 @@ test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-109 TA-228 FR-29 FR-30 NI-11.4: ryš
   await expect(row).toContainText('↙ Įgalinama: 1')
   await row.getByRole('button', { name: reader.name }).click()
   const dialog = page.getByRole('dialog')
+  const explanations = dialog.getByRole('region', { name: 'Kortų sąveikos' })
+  const statistics = /tikimyb|panašum|koreliacij|%|\d+[.,]\d+/i
   const incoming = dialog.getByRole('region', { name: 'Įgalinama', exact: true })
   await expect(incoming.getByRole('listitem').first()).toContainText('„Create a Clue.“ → „Sacrifice a Clue.“')
   await expect(incoming.getByRole('listitem').first()).toContainText('Kortos savybės → Gebėjimo tekstas nepateiktas')
@@ -47,6 +49,7 @@ test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-109 TA-228 FR-29 FR-30 NI-11.4: ryš
   await expect(incoming).not.toContainText('„“')
   await expect(dialog.getByRole('region', { name: 'Įgalina', exact: true })).toContainText('Susijusių kortų nėra.')
   await expect(dialog).toContainText('„Flying“ – veikia savarankiškai.')
+  await expect(explanations).not.toContainText(statistics)
   await dialog.getByRole('button', { name: 'Uždaryti langą' }).click()
   for (const card of [existingCard, land]) {
     const source = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: card.name!, exact: true }) })
@@ -57,6 +60,7 @@ test('TA-093 TA-104 TA-105 TA-106 TA-107 TA-109 TA-228 FR-29 FR-30 NI-11.4: ryš
   await row.getByRole('button', { name: reader.name }).click()
   await expect(dialog).toContainText('Ši korta nesąveikauja su kitomis kaladės kortomis.')
   await expect(dialog).toContainText('Kaladėje nėra šią kortą įgalinančių kortų.')
+  await expect(explanations).not.toContainText(statistics)
   await dialog.getByRole('link', { name: 'Siūlyti kortas' }).click()
   await expect(page.getByRole('complementary', { name: 'Siūlomos kortos' })).toBeVisible()
 })

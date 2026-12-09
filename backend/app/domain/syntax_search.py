@@ -151,10 +151,10 @@ def collect_window(query: str, page: int, catalog: CardCatalog) -> dict:
     cards = {card["id"]: card for card in first.cards}
     upstream = first
     source_count = first.source_count
-    start = 0 if page == 1 else min(FIRST_PAGE_SIZE, len(cards)) + (page - 2) * NEXT_PAGE_SIZE
+    start = 0 if page == 1 else FIRST_PAGE_SIZE + (page - 2) * NEXT_PAGE_SIZE
     end = FIRST_PAGE_SIZE if page == 1 else start + NEXT_PAGE_SIZE
     upstream_number = 1
-    while page > 1 and len(cards) < end and upstream.has_more:
+    while len(cards) < end and upstream.has_more:
         upstream_number += 1
         upstream = cached_page(query, upstream_number, catalog)
         source_count += upstream.source_count

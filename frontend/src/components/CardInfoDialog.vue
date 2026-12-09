@@ -93,10 +93,6 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="editor" class="card-info-analysis">
       <slot name="analysis" />
-      <section>
-        <h3>Ištraukimo tikimybė</h3>
-        <p class="muted">Ištraukimo tikimybė dar neskaičiuojama.</p>
-      </section>
     </div>
   </dialog>
 </template>
