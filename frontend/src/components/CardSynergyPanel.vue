@@ -3,17 +3,27 @@ import { computed, ref, watch } from 'vue'
 import { api, ApiError } from '../api'
 import type { DeckDetail } from '../decks'
 import type { CardSynergy } from '../synergy'
+import ManaCost from './ManaCost.vue'
 
 const props = defineProps<{ deck: DeckDetail; cardId: string }>()
 defineEmits<{ suggest: []; open: [oracleId: string] }>()
 const detail = ref<CardSynergy | null>(null)
 const message = ref('')
 const retry = ref(0)
-const names = computed(() => new Map(props.deck.cards.map(card => [card.oracle_id, card.name])))
-const sections = computed(() => [
-  { title: 'Įgalina', cards: detail.value?.enables ?? [] },
-  { title: 'Įgalinama', cards: detail.value?.enabled_by ?? [] },
-])
+const mainCards = computed(() => new Map(props.deck.cards
+  .filter(card => card.list_name === 'main')
+  .map(card => [card.oracle_id, card])))
+const sections = computed(() => {
+  const analysis = detail.value
+  if (!analysis) return []
+  return [
+    { title: 'Įgalina', count: analysis.enables_count, links: analysis.enables },
+    { title: 'Įgalinama', count: analysis.enabled_by_count, links: analysis.enabled_by },
+  ].map(section => ({
+    ...section,
+    cards: section.links.map(link => ({ ...link, deckCard: mainCards.value.get(link.oracle_id) })),
+  }))
+})
 const missingEnablers = computed(() => detail.value && detail.value.enabled_by_count === 0 &&
   detail.value.abilities.some(ability => ability.needs_other_cards && !ability.works))
 
@@ -56,13 +66,17 @@ watch(() => [props.deck, props.cardId, retry.value], async (_, __, cleanup) => {
         </li>
       </ul>
       <section v-for="section in sections" :key="section.title" :aria-label="section.title">
-        <h3>{{ section.title }}</h3>
+        <h3>{{ section.title }} ({{ section.count }})</h3>
         <p v-if="!section.cards.length" class="muted">Susijusių kortų nėra.</p>
         <ul v-else>
           <li v-for="card in section.cards" :key="card.oracle_id">
-            <strong><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
-              @click="$emit('open', card.oracle_id)">{{ names.get(card.oracle_id) || 'Nežinoma korta' }}</button></strong>
-            <span v-if="card.mana"> · mana</span>
+            <div class="related-card">
+              <span v-if="card.deckCard">{{ card.deckCard.quantity }}×</span>
+              <strong><button class="card-name-link" type="button" title="Atidaryti kortos informaciją"
+                @click="$emit('open', card.oracle_id)">{{ card.deckCard?.name || 'Nežinoma korta' }}</button></strong>
+              <ManaCost v-if="card.deckCard?.mana_cost" :cost="card.deckCard.mana_cost" />
+              <span v-if="card.mana">· mana</span>
+            </div>
             <div v-for="(pair, index) in card.pairs" :key="index">
               {{ abilityLabel(pair.source_ability, pair.source_is_body ? 'Kortos savybės' : undefined) }} →
               {{ pair.target_is_casting_cost ? 'Kortos manos kaina' : abilityLabel(pair.target_ability) }}<span v-if="pair.mana && !card.mana"> · mana</span>
@@ -78,4 +92,5 @@ watch(() => [props.deck, props.cardId, retry.value], async (_, __, cleanup) => {
 .synergy { min-width: 0; overflow-wrap: anywhere; }
 .synergy ul { padding-inline-start: 1.3em; }
 .synergy li + li { margin-top: .5em; }
+.related-card { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .375rem; }
 </style>
