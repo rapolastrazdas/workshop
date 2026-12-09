@@ -80,8 +80,8 @@ def test_recall_any_counts_any_known_correct_answer():
     assert known["Requires: Whenever you gain life"] == {"Creates: Gain 1 life"}
 
 
-@pytest.mark.ta("TA-210")
-@pytest.mark.req("NI-25.1")
+@pytest.mark.ta("TA-213")
+@pytest.mark.req("NI-25.2")
 def test_negative_equal_to_a_correct_answer_is_not_clean():
     known = known_positives(SAME_QUERY)
     assert clean_negative(TRIPLET, known_positives([TRIPLET]))

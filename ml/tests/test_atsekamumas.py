@@ -61,10 +61,13 @@ def test_report_links_tests_to_cases_and_requirements(tmp_path):
 
 def test_gate_rejects_unknown_ids_and_requirements_outside_the_case():
     tests = [{"name": "t1", "status": "passed", "ta": ["TA-999"], "req": [], "source": "x"},
-             {"name": "t2", "status": "passed", "ta": ["TA-002"], "req": ["MSG-02"], "source": "x"}]
+             {"name": "t2", "status": "passed", "ta": ["TA-002"], "req": ["MSG-02"], "source": "x"},
+             {"name": "t3", "status": "passed", "ta": ["TA-005"], "req": [], "source": "x"}]
     errors = atsekamumas.evaluate(CATALOG, tests)["errors"]
-    assert errors == ["t1: nežinomas atvejis TA-999",
-                      "t2: reikalavimo MSG-02 nėra atvejo TA-002 reikalavimuose"]
+    assert errors[:2] == ["t1: nežinomas atvejis TA-999",
+                          "t2: reikalavimo MSG-02 nėra atvejo TA-002 reikalavimuose"]
+    assert errors[2].startswith("TA-005: pažymėtas „kitur“, bet jo testas vykdomas šiame workflow")
+    assert len(errors) == 3
 
 
 def test_strict_mode_requires_tests_for_planned_cases():
