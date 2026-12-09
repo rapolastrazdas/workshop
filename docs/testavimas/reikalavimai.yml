@@ -160,7 +160,7 @@ reikalavimai:
   pavadinimas: Kortos informacijos peržiūra
   busena: įgyvendinta
 - id: NI-11.1
-  pavadinimas: "Paspaudus kortą paieškos rezultatuose arba redaktoriuje atidaromas kortos informacijos langas."
+  pavadinimas: "Paspaudus kortą paieškos rezultatuose ar redaktoriuje arba kortos pavadinimą rekomendacijų skydeliuose ir languose „Rasti vietą“ bei „Išgryninti kaladę“ atidaromas kortos informacijos langas."
 - id: NI-11.2
   pavadinimas: "Lange rodomas kortos paveikslėlis, pavadinimas, manos kaina, tipas, taisyklių tekstas, jėga ir ištvermė (jei yra) ir iliustratoriaus vardas. Dvipusės kortos rodomos abi pusės: abu paveikslėliai ir abiejų pusių duomenys."
 - id: NI-11.3
@@ -175,15 +175,15 @@ reikalavimai:
   pavadinimas: Kaladės eksportas į tekstą
   busena: įgyvendinta
 - id: NI-12.1
-  pavadinimas: Kaladės nustatymuose yra mygtukas „Eksportuoti“
+  pavadinimas: "Kaladės nustatymų lange yra mygtukas „Eksportuoti“."
 - id: NI-12.2
-  pavadinimas: Eksporto eilutėse pateikiamas kiekis ir kortos pavadinimas redaktoriaus tvarka, žemės gale
+  pavadinimas: "Sugeneruojamas sąrašas, kuriame kiekviena eilutė atrodo taip: „kiekis pavadinimas“, pvz., „1 Sol Ring“. Kortos pateikiamos ta pačia tvarka kaip redaktoriuje: pagal manos vertę, o žemės – gale."
 - id: NI-12.3
-  pavadinimas: Svarstomos kortos rodomos po tuščios eilutės ir antraštės „Svarstomos“, jei jų yra
+  pavadinimas: "Svarstomos kortos pateikiamos po tuščios eilutės ir antraštės „Svarstomos“. Jei svarstomų kortų nėra, ši dalis praleidžiama."
 - id: NI-12.4
-  pavadinimas: Sąrašas nukopijuojamas mygtuku „Kopijuoti“
+  pavadinimas: "Sąrašą galima nukopijuoti mygtuku „Kopijuoti“."
 - id: NI-12.5
-  pavadinimas: Importavus eksportuotą sąrašą išlieka ta pati kaladės sudėtis
+  pavadinimas: "Eksportuotą sąrašą importavus (NI-05) gaunama tokia pati kaladė."
 - id: NI-13
   pavadinimas: Kortų paieška pagal pavadinimą ir „Scryfall“ sintaksę
   busena: įgyvendinta
@@ -209,84 +209,158 @@ reikalavimai:
 - id: NI-14.2
   pavadinimas: "Režimu „Natūrali kalba“ užklausa anglų kalba suderintu teksto įterpimo modeliu paverčiama vektoriumi, o „Qdrant“ duomenų bazėje randamos visos kortų būsenos, kurių panašumas į užklausą viršija paieškos slenkstį (gali keistis). Užklausa gali būti ne ilgesnė nei 200 simbolių."
 - id: NI-14.3
-  pavadinimas: "Kiekviena korta rodoma vieną kartą (kelių pusių korta – kaip viena korta), o rezultatai rikiuojami pagal artimiausios kortos būsenos panašumą."
+  pavadinimas: "Kiekviena korta rodoma vieną kartą (kelių pusių korta – kaip viena korta). Kortos panašumas – didesnis iš dviejų įverčių: artimiausios atskiros kortos būsenos panašumo arba iki 3 tos pačios kortos būsenų derinio panašumo (pvz., užklausą „frog draw“ atitinka kortos kūno būsena „Frog“ kartu su gebėjimo būsena „draw a card“). Rezultatai rikiuojami pagal šį panašumą."
 - id: NI-14.4
-  pavadinimas: "Prie kiekvieno rezultato nurodoma, kodėl jis atitinka užklausą: parodomas kortos gebėjimo, kuriam priklauso artimiausia užklausai būsena, originalus tekstas."
+  pavadinimas: "Prie kiekvieno rezultato nurodoma, kodėl jis atitinka užklausą: parodomi kortos gebėjimų, kurių būsenos panaudotos panašumui apskaičiuoti, originalūs tekstai."
 - id: NI-14.5
   pavadinimas: "Rezultatai pateikiami per 3 sekundes."
 - id: NI-15
   pavadinimas: Panašių kortų paieška (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-15.1
+  pavadinimas: "Paieškos juostoje yra režimas „Panašios kortos“. Jį įjungia ir mygtukas „Rasti panašias“ kortos informacijos lange (NI-11): langas uždaromas, o kortos pavadinimas įrašomas į paieškos lauką."
+- id: NI-15.2
+  pavadinimas: "Šiuo režimu korta randama pagal pavadinimą, o kiekvienai jos būsenai ieškoma panašiausios kitos kortos tos pačios rūšies būsenos arba iki 3 tos kortos būsenų derinio. Kortos panašumas – pasirinktos kortos būsenų geriausių atitikmenų vidurkis. Pati pasirinkta korta į rezultatus neįtraukiama. Kortos pavadinimas gali būti ne ilgesnis nei 150 simbolių."
+- id: NI-15.3
+  pavadinimas: "Paieškos rezultatų vietoje rodomos visos kortos, kurių panašumas viršija slenkstį (gali keistis), surikiuotos pagal panašumą; prie kiekvienos nurodomi iki 3 panašiausių gebėjimų originalūs tekstai. Jei korta tokiu pavadinimu nerasta arba panašių kortų nėra, rodomas pranešimas „Kortų nerasta.“"
+- id: NI-15.4
+  pavadinimas: "Redaktoriuje rezultatus galima pridėti mygtukais „+ Pagrindinis“ ir „+ Svarstomos“."
+- id: NI-15.5
+  pavadinimas: "Rezultatai pateikiami per 3 sekundes."
 - id: NI-16
   pavadinimas: Rekomendacijų peržiūra, pagrindimas ir patvirtinimas (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-16.1
+  pavadinimas: "Rekomendacijos rodomos šoniniame skydelyje „Siūlomos kortos“ arba „Siūlomi šalinimai“."
+- id: NI-16.2
+  pavadinimas: "Kiekviena rekomendacija rodoma kortele su dideliu kortos paveikslėliu, pavadinimu, manos kaina, veiksmu (pridėti arba pašalinti) ir pagrindimu. Pridėjimo rekomendacijoje nurodoma, kiek kaladės kortų siūloma korta įgalina ir kiek jų ją įgalina, o mygtukas „Rodyti ryšius“ parodo šių kortų sąrašus. Paspaudus kortos pavadinimą atidaromas kortos informacijos langas (NI-11)."
+- id: NI-16.3
+  pavadinimas: "Mygtukas „Pridėti“ (pridėjimo rekomendacijai) arba „Išimti“ (šalinimo rekomendacijai) pritaiko pakeitimą ir jį išsaugo, kaip aprašyta NI-09. Rekomendacija, kurios naudotojas nepritaiko, tiesiog lieka skydelyje; atskiro atmetimo veiksmo nėra. Komanda „Išimti“ išima vieną kortos kopiją, kaip mygtukas „−“."
+- id: NI-16.4
+  pavadinimas: "Sistema niekada nekeičia kaladės be naudotojo patvirtinimo."
+- id: NI-16.5
+  pavadinimas: "Priėmus pakeitimą sinergijų grafas ir likusios rekomendacijos perskaičiuojamos."
+- id: NI-16.6
+  pavadinimas: "Skydelį galima uždaryti mygtuku „×“."
 - id: NI-17
   pavadinimas: Kortų pridėjimo rekomendacijos (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-17.1
+  pavadinimas: "Mygtukas „Siūlyti kortas“ visada aktyvus; rekomendacijos pateikiamos naudotojui jų paprašius."
+- id: NI-17.2
+  pavadinimas: "Sistema iš pagrindinių kortų sudaro sinergijų grafą ir randa visas kortas, kurioms reikia įgalinančių kortų (nesavarankiškas kortas)."
+- id: NI-17.3
+  pavadinimas: "Siūlomos kortos, kurių kuriama būsena atitinka tų kortų reikalaujamą būseną. Manos šaltiniai (išskyrus žemės kortas) siūlomi tik kortoms, kurių aktyvavimo kaina sudaryta vien iš manos arba kurių burto kainoje yra {X}; įprastai kortos manos kainai manos šaltiniai nesiūlomi. Rodoma iki 10 rekomendacijų: pirmiau – kortos, įgalinančios daugiausia kaladės kortų (manos ryšiai vertinami tik tada, kai kitų ryšių skaičius vienodas)."
+- id: NI-17.4
+  pavadinimas: "Siūlomos tik kortos, kurių spalvos yra kaladės spalvų dalis (bespalvės kortos tinka visada) ir kurių dar nėra pagrindiniame sąraše."
+- id: NI-17.5
+  pavadinimas: "Rekomendacijos rodomos ir priimamos pagal NI-16."
 - id: NI-18
   pavadinimas: Kortų šalinimo rekomendacijos (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-18.1
+  pavadinimas: "Mygtukas „Siūlyti šalinimus“ visada aktyvus; rekomendacijos pateikiamos naudotojui jų paprašius."
+- id: NI-18.2
+  pavadinimas: "Pasiūlymai rikiuojami taip: pirmiausia atsietos kortos (neturinčios ryšių su jokia kaladės korta), tada nenaudingos kortos (nė vienas jų gebėjimas kaladėje negali veikti), tada kortos su mažiausiu ryšių skaičiumi. Savarankiškos kortos atsietomis nelaikomos ir pateikiamos sąrašo pabaigoje su savarankiškos kortos pagrindimu (4 punktas). Korta laikoma nenaudinga tik tada, kai nė vienas jos gebėjimas kaladėje negali veikti."
+- id: NI-18.3
+  pavadinimas: "Žemės kortos šalinti niekada nesiūlomos."
+- id: NI-18.4
+  pavadinimas: "Rodoma iki 10 pasiūlymų. Kiekvienas pasiūlymas turi pagrindimą: atsietai kortai – „Neturi ryšių su kitomis kaladės kortomis.“, nenaudingai – „Kaladėje nėra kortų, kurios leistų jai veikti.“, mažai ryšių turinčiai – „Ryšių su kitomis kaladės kortomis: {N} (…).“, savarankiškai – „Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja.“, jei ji neturi ryšių, „Korta veikia savarankiškai ir su kitomis kaladės kortomis sąveikauja tik per maną.“, jei ji turi tik manos ryšių, arba „Korta veikia savarankiškai. Ryšių su kitomis kaladės kortomis: {N} (…).“, jei ji turi ir kitų ryšių. Pasiūlymas priimamas pagal NI-16."
 - id: NI-19
   pavadinimas: Vietos naujai kortai radimas (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-19.1
+  pavadinimas: "Prie kiekvienos svarstomos kortos yra mygtukas „Rasti vietą“. Jis skirtas atvejui, kai naudotojas nori kortą įtraukti nedidindamas kaladės kortų skaičiaus."
+- id: NI-19.2
+  pavadinimas: "Kandidatai atrenkami ta pačia tvarka kaip šalinimo rekomendacijose (NI-18): atsietos, nenaudingos ir mažiausiai ryšių turinčios kortos, o sinergijų grafas vertinamas kartu su svarstoma korta. Žemės kortos nesiūlomos."
+- id: NI-19.3
+  pavadinimas: "Rodomi iki 3 kandidatų, prie kiekvieno nurodomas pagrindimas. Pagrindimų tekstai tokie patys kaip NI-18."
+- id: NI-19.4
+  pavadinimas: "Naudotojui pasirinkus kandidatą, viena svarstomos kortos kopija perkeliama į pagrindines, o viena pasirinktos kaladės kortos kopija – į svarstomas, todėl pagrindinių kortų skaičius nepasikeičia. Naudotojas gali ir nieko nekeisti."
 - id: NI-20
   pavadinimas: Kaladės išgryninimas pagal sinergijų potinklius (DI)
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-20.1
+  pavadinimas: "Paspaudus „Išgryninti kaladę“, sistema bendruomenių aptikimo metodu randa sinergijų grafo potinklius."
+- id: NI-20.2
+  pavadinimas: "Rodoma iki 5 potinklių, surikiuotų pagal kortų skaičių (daugiausia kortų turintys – pirmi). Prie kiekvieno potinklio nurodomas kortų skaičius ir 5 kortos, turinčios daugiausia ryšių potinklio viduje."
+- id: NI-20.3
+  pavadinimas: "Potinkliai gali persidengti: ta pati korta gali priklausyti keliems potinkliams. Pasirinktam potinkliui priklausanti korta šalinti nesiūloma, net jei ji priklauso ir kitiems potinkliams."
+- id: NI-20.4
+  pavadinimas: "Naudotojas pasirenka vieną potinklį, kurį nori palikti."
+- id: NI-20.5
+  pavadinimas: "Sistema parodo potinkliui nepriklausančias kortas, išskyrus žemes, kaip šalinimo pasiūlymus. Kiekvienas pasiūlymas turi pagrindimą: atsietai kortai – „Neturi ryšių su kitomis kaladės kortomis.“, kitiems potinkliams priklausančiai – „Priklauso potinkliui {N}.“ arba „Priklauso potinkliams {N, M}.“, jokiam potinkliui nepriklausančiai, bet ryšių turinčiai – „Nepriklauso jokiam sinergijų potinkliui.“ Savarankiškos kortos pateikiamos sąrašo pabaigoje su pagrindimu „Korta veikia savarankiškai ir su kitomis kaladės kortomis nesąveikauja.“"
+- id: NI-20.6
+  pavadinimas: "Žymimieji langeliai iš pradžių nepažymėti. Naudotojas pažymi kortas po vieną arba visas iš karto („Žymėti visas“). Visos pažymėtų kortų kopijos pašalinamos arba perkeliamos į svarstomas; pakeitimas iš karto parodomas ir išsaugomas, kaip aprašyta NI-09."
+- id: NI-20.7
+  pavadinimas: "Jei randamas tik vienas potinklis, pranešama, kad kaladė jau vientisa, tačiau potinklį vis tiek galima pasirinkti. Jei potinklių nerandama, pranešama, kad kaladės kortos per mažai susijusios."
 - id: NI-22
   pavadinimas: Kortų sąveikų paaiškinimas
-  busena: neįgyvendinta
+  busena: įgyvendinta
+- id: NI-22.1
+  pavadinimas: "Kortos informacijos lange redaktoriuje rodomos dvi skiltys: „Įgalina“ ir „Įgalinama“. Jose išvardytos susijusios kaladės kortos."
+- id: NI-22.2
+  pavadinimas: "Po kiekviena susijusia korta rodoma paaiškinimo eilutė „„{A gebėjimas}“ → „{B gebėjimas}““: kurios kortos gebėjimas (originaliu tekstu) leidžia veikti kurios kortos gebėjimui. Manos ryšiai rodomi tose pačiose skiltyse po įprastų ryšių, pažymėti žyma „mana“."
+- id: NI-22.3
+  pavadinimas: "Atsieta korta pažymima ir paaiškinama: „Ši korta nesąveikauja su kitomis kaladės kortomis.“ Savarankiškai kortai rodoma „Ši korta veikia savarankiškai.“, o kortai, kuriai reikia įgalinančių kortų, bet jų kaladėje nėra, – „Kaladėje nėra šią kortą įgalinančių kortų.“ su nuoroda „Siūlyti kortas“. Jei korta turi kelis gebėjimus, nurodoma, kuriam gebėjimui reikia kitų kortų ir ar kitas gebėjimas veikia savarankiškai."
+- id: NI-22.4
+  pavadinimas: "Redaktoriaus kortų eilutėse rodomi įgalinančių ir įgalinamų kortų skaičiai, kad atsietas kortas būtų galima pastebėti neatidarius kortos."
+- id: NI-22.5
+  pavadinimas: "Paaiškinime nevartojami statistiniai terminai. Jį pagal sinergijų grafą pateikia UI komponentas, nenaudojantis DI."
+- id: NI-22.6
+  pavadinimas: "Pakeitus kaladę sąveikos perskaičiuojamos."
 - id: NI-23
   pavadinimas: Kortų duomenų importas iš „Scryfall“
   busena: įgyvendinta
 - id: NI-23.1
-  pavadinimas: Kortos iš masinių duomenų failo įrašomos į Qdrant
+  pavadinimas: "Kortų duomenys parsiunčiami iš „Scryfall“ masinių duomenų failo ir įrašomi į „Qdrant“ vektorinę duomenų bazę. 1 sprinte kortos įrašomos be vektorių; vektoriai apskaičiuojami ir papildomi 2 sprinte, suderinus modelį (NI-25)."
 - id: NI-23.2
-  pavadinimas: Kasdien tikrinama /bulk-data, rankinė komanda
+  pavadinimas: "Automatinė užduotis kasdien kreipiasi į „Scryfall“ galinį tašką /bulk-data ir, jei masinių duomenų atnaujinimo data vėlesnė už paskutinio įkėlimo datą, atsisiunčia naujus duomenis. Atnaujinimą galima paleisti ir rankiniu būdu administratoriaus komanda."
 - id: NI-23.3
-  pavadinimas: Naujos ir pakeistos kortos pagal Oracle ID, kaladės nesugadinamos
+  pavadinimas: "Atnaujinant pridedamos naujos ir atnaujinamos pakeistos kortos. Kortos identifikuojamos pagal „Oracle ID“, todėl esamos kaladės nesugadinamos."
 - id: NI-23.4
-  pavadinimas: Vektoriai naujoms ir pakeistoms kortoms
+  pavadinimas: "Nuo 2 sprinto naujoms ir pakeistoms kortoms apskaičiuojami vektoriai (NI-25); modelio derinti iš naujo nereikia."
 - id: NI-23.5
-  pavadinimas: Atnaujinimo rezultatas žurnale
+  pavadinimas: "Kiekvieno atnaujinimo rezultatas (naujų ir pakeistų kortų skaičius, klaidos) įrašomas į žurnalą."
 - id: NI-23.6
-  pavadinimas: Paveikslėliai nesaugomi
+  pavadinimas: "Kortų paveikslėliai nesaugomi, jie rodomi pagal „Scryfall“ nuorodas."
 - id: NI-24
   pavadinimas: Mokymo duomenų paruošimas (DI)
-  busena: įgyvendinta
+  busena: iš dalies
 - id: NI-24.1
-  pavadinimas: Spellbook begalinės kombinacijos, ~2 000 porų, ≤ 10 vienai kortai, papildoma imtis
+  pavadinimas: "Mokymo pavyzdžių šaltinis – „Commander Spellbook“ API begalinės kombinacijos: jas sudarančios kortos laikomos sinergiškomis. Kombinacijų duomenys atsisiunčiami vieną kartą. Iš visų porų, padalytų pagal 6 punktą, atsitiktinai atrenkama apie 2 000 porų: apie 1 400 mokymo, 300 validacijos ir 300 testavimo (gali keistis). Vienai kortai imama ne daugiau kaip 10 porų (gali keistis), kad dažnos kortos (pvz., „Ashnod’s Altar“) neužgožtų rinkinio. Jei po visų patikrų lieka mažiau nei 1 000 mokymo porų, atrenkama papildoma porų imtis ir ji apdorojama LLM."
 - id: NI-24.2
-  pavadinimas: Tas pats skaidymas kaip serveryje (FR-33)
+  pavadinimas: "Kiekvienos kortos tekstas programiškai suskaidomas į gebėjimus ir būsenas taip pat, kaip veikiančioje sistemoje (FR-33)."
 - id: NI-24.3
-  pavadinimas: LLM ryšiai, sąveikos rūšis, sakinys, limitai
+  pavadinimas: "LLM („gpt-oss-120b“ per nemokamą „Groq“ API ir „Cerebras“ bandomąjį laikotarpį) pirmąja užklausa kiekvienai kombinacijos kortų porai nustato, kuris vienos kortos gebėjimas patenkina kurį kitos kortos gebėjimą, ir sudaro tripletus. Ankerinė būsena – kortos reikalaujama būsena, panaši – kitos tos pačios kombinacijos kortos kuriama būsena, kuri ją patenkina, o sunki nepanaši – kitos kortos kuriama būsena, kuri atrodo panaši, bet ankerinės būsenos nepatenkina. Tame pačiame atsakyme LLM priskiria sąveikos rūšį iš fiksuoto sąrašo (aukojimas, žetonai, įėjimas į žaidimą, mirtis ar palikimas žaidimo, žetonų skaitikliai, atsukimas ir pasukimas, kapinės ir sugrąžinimas, kortų traukimas, gyvybės, kopijavimas ir laikinas pašalinimas, kainos mažinimas, manos gamyba, kita) ir parašo trumpą sakinį anglų kalba (kaip ir modelio tekstai), kuriuo pradedantysis apibūdintų ankerinės būsenos poreikį. LLM samprotavimo lygis nustatomas konfigūracijoje; numatytasis – vidutinis, nes pirmosios 1 060 porų, pažymėtų žemu lygiu, LLM ryšį rado beveik dvigubai rečiau. Žetonams taupyti naudojamos trumpos instrukcijos ir porų grupavimas: vienoje užklausoje siunčiamos 5 poros (gali keistis), todėl instrukcijos nekartojamos, o kiekvienos poros atsakymas tikrinamas atskirai. Abiejų rūšių užklausos (žr. 4 punktą) paskirstomos tarp teikėjų ir dienų, neviršijant nemokamų planų limitų (NFR-18)."
 - id: NI-24.4
-  pavadinimas: Sunkūs nepanašūs, atsakymų patikra, kartojimas ir atmetimas
+  pavadinimas: "Sunkius nepanašius pavyzdžius parenka bazinis modelis: tai 5 kuriamos būsenos, artimiausios panašiai būsenai, bet nesančios žinomomis ankerinės būsenos įgalintojomis. Kadangi kandidatus galima parinkti tik žinant panašią būseną, LLM juos tikrina antrąja, atskira trumpa užklausa ir tik patvirtina, kad jie ankerinės būsenos nepatenkina, todėl negali pasiūlyti neegzistuojančių kortų. Jei LLM nepatvirtina nė vieno kandidato, neigiamu pavyzdžiu imama atsitiktinė mokymo aibės kortos kuriama būsena. Kiekvienas LLM atsakymas automatiškai tikrinamas pagal nustatytą struktūrą ir įvesties duomenis. Jei atsakymas patikros neatitinka, užklausa kartojama iki 2 kartų; po to pora atmetama ir įrašoma į žurnalą."
 - id: NI-24.5
-  pavadinimas: Administratoriaus peržiūra (~300, > 10 %)
+  pavadinimas: "Administratorius patikrina apie 300 tripletų atsitiktinę imtį, sudarytą proporcingai sąveikų rūšims (apie pusę darbo dienos): klaidingus pavyzdžius pataiso arba atmeta, o radęs daugiau nei 10 % klaidų pataiso LLM užklausą, ir rinkiniai sudaromi iš naujo."
   rankinis: Peržiūros imties turinys tikrinamas rankiniu būdu
 - id: NI-24.6
-  pavadinimas: Aibės 80/10/10, dublikatai, porų taisyklė, JSONL
+  pavadinimas: "Dar prieš sudarant tripletus kortos kartu su funkciniais dublikatais padalijamos į mokymo, validacijos ir testavimo aibes santykiu 80/10/10. Dešimt kortų, turinčių daugiausia porų, visada priskiriamos mokymo aibei, o rankiniu būdu pažymėtų porų kortos – testavimo aibei. Pora priskiriama testavimo aibei, jei bent viena jos korta yra testavimo aibėje, validacijos aibei – jei bent viena korta yra validacijos aibėje, kitu atveju – mokymo aibei; neigiami pavyzdžiai mokymui imami tik iš mokymo aibės kortų. Rinkiniai eksportuojami JSONL formatu."
 - id: NI-24.7
-  pavadinimas: Rankinės poros tik testavimui
+  pavadinimas: "Testavimo dalis papildoma apie 50 komandos rankiniu būdu pažymėtų kortų porų iš sąveikų rūšių, kurių nėra begalinėse kombinacijose. Šios poros naudojamos tik testavimui ir į mokymo rinkinį neįtraukiamos. Poros renkamos iš tų sąveikų rūšių, kurių kombinacijose mažai."
 - id: NI-24.8
-  pavadinimas: 'Atkuriamumas: ta pati sėkla, užfiksuotos versijos'
+  pavadinimas: "LLM naudojamas tik rengiant mokymo duomenis, veikiančioje sistemoje jis nedalyvauja. Mokymo scenarijai, „GitHub Actions“ darbo eigos, apdoroti rinkiniai ir užfiksuotos bibliotekų versijos saugomi repozitorijoje, o visur naudojama ta pati atsitiktinių skaičių generatoriaus pradinė reikšmė, todėl modelį galima suderinti iš naujo."
 - id: NI-25
   pavadinimas: Modelio suderinimas ir kortų vektoriai (DI)
-  busena: iš dalies
+  busena: įgyvendinta
 - id: NI-25.1
-  pavadinimas: MNRL su tripletais ir sakiniais, 128 žetonai, parinkimas pagal validacijos recall@10
+  pavadinimas: "Bazinis modelis „BAAI/bge-small-en-v1.5“ suderinamas NI-24 rinkiniu, taikant daugelio neigiamų pavyzdžių rikiavimo nuostolių funkciją („MultipleNegativesRankingLoss“) su tripletais. Mokant naudojamos ir pradedančiojo sakinio bei panašios būsenos poros, kad modelis išmoktų laisvo teksto užklausų. Geriausias modelis ir mokymo nustatymai parenkami pagal validacijos aibės recall@10. Didžiausias būsenos teksto ilgis – 128 žetonai (gali keistis); ilgesni tekstai apkarpomi, todėl prieš derinimą patikrinama, kokia būsenų dalis šią ribą viršija."
 - id: NI-25.2
-  pavadinimas: Suderintas geresnis už bazinį (kombinacijos ir rankinės poros), be manos ryšių
+  pavadinimas: "Testavimo rinkinyje suderintas modelis pasiekia geresnį rezultatą nei bazinis (didesnį recall@10). Rezultatas skaičiuojamas atskirai kombinacijų tripletams ir rankiniu būdu pažymėtoms poroms (NI-24). Manos ryšiai (vien manos reikalavimai) į vertinimą neįtraukiami. Jei suderintas modelis nėra geresnis, diegiamas bazinis modelis."
 - id: NI-25.3
-  pavadinimas: Slenkstis parinktas validacijos aibėje
+  pavadinimas: "Sinergijos ryšys tarp dviejų kortų sudaromas tik tada, kai bent vienos kortos kuriamos būsenos ir kitos kortos reikalaujamos būsenos panašumas viršija slenkstį, parinktą pagal validacijos aibės rezultatus."
 - id: NI-25.4
-  pavadinimas: recall@10 pagal sąveikų rūšis
+  pavadinimas: "Recall@10 skaičiuojamas atskirai kiekvienai sąveikos rūšiai (NI-24). Naujas modelis neišleidžiamas, jei bent vienos sąveikos rūšies, turinčios ne mažiau kaip 10 testavimo užklausų (gali keistis), recall@10, palyginti su dabartiniu išleistu modeliu, sumažėja daugiau nei 0,10 (gali keistis)."
 - id: NI-25.5
-  pavadinimas: Kiekvienos būsenos vektorius Qdrant su kortos ID ir spalvomis
+  pavadinimas: "Kiekvienos kortos būsenos (kortos kūno ir kiekvieno gebėjimo) vektorius apskaičiuojamas iš anksto ir įrašomas į „Qdrant“ kaip atskiras įrašas kartu su kortos ID ir spalvomis."
 - id: NI-25.6
-  pavadinimas: Realiuoju laiku vektorizuojama tik užklausa
+  pavadinimas: "Realiuoju laiku vektorizuojama tik naudotojo paieškos užklausa."
 - id: NI-25.7
-  pavadinimas: Įrašoma modelio versija
+  pavadinimas: "Įrašoma modelio versija, kad ją pakeitus būtų galima perskaičiuoti vektorius."
 - id: FR-01
   pavadinimas: Registracija
 - id: FR-02
