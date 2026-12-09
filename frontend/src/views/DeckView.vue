@@ -108,6 +108,13 @@ function openCard(card: DeckCardPreview, info?: CardInfo) {
   selectedCard.value = { card, info }
 }
 
+async function findSimilarCards(name: string) {
+  purifyOpen.value = false
+  slotCard.value = null
+  await nextTick()
+  cardSearch.value?.findSimilar(name)
+}
+
 // Kortos langas atidaromas virš rekomendacijų, išgryninimo ar vietos paieškos lango; juos uždarius
 // niekas neprarandama, nes tų langų būsena lieka nepakitusi.
 function openCardByName(name: string) {
@@ -286,7 +293,7 @@ watch(() => route.params.id, (id) => {
     <template v-else-if="deck">
       <CardInfoDialog v-if="selectedCard" :key="selectedCard.card.oracle_id" :card-id="selectedCard.card.oracle_id"
         :initial="selectedCard.info" editor @close="selectedCard = null"
-        @similar="name => cardSearch?.findSimilar(name)">
+        @similar="findSimilarCards">
         <div class="card-info-list-actions">
           <div class="card-info-list-action" role="group" aria-label="Pagrindinių kortų kiekis">
             <span>Pagrindinės</span>

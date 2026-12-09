@@ -99,8 +99,9 @@ def test_card_shared_with_the_selected_community_is_not_suggested():
 @pytest.mark.req("FR-28")
 def test_suggestions_exclude_lands_and_explain_why_each_card_does_not_belong():
     edges = clique("a", 4) + [("x", "y"), ("y", "z"), ("z", "x"), ("x", "w"), ("w", "z"),
-                              ("y", "v"), ("v", "z"), ("p", "a0")]
-    statuses = {"lonely": "isolated", "solo": "self_sufficient", "plains": "isolated"}
+                              ("y", "v"), ("v", "z"), ("p", "a0"), ("a0", "a-linked")]
+    statuses = {"lonely": "isolated", "solo": "self_sufficient", "a-linked": "self_sufficient",
+                "plains": "isolated"}
     graph = deck_graph(edges, statuses)
     found = find_communities(graph.graph, 3)
     assert [c.card_ids for c in found] == [("v", "w", "x", "y", "z"), ("a0", "a1", "a2", "a3")]
@@ -111,6 +112,7 @@ def test_suggestions_exclude_lands_and_explain_why_each_card_does_not_belong():
         ("v", "Priklauso potinkliui 1."), ("w", "Priklauso potinkliui 1."), ("x", "Priklauso potinkliui 1."),
         ("y", "Priklauso potinkliui 1."), ("z", "Priklauso potinkliui 1."),
         ("p", NO_COMMUNITY_REASON),
+        ("a-linked", "Korta veikia savarankiškai. Ryšių su kitomis kaladės kortomis: 1 (įgalina 0, įgalinama 1)."),
         ("solo", SELF_SUFFICIENT_REASON),                                     # savarankiškos – gale
     ]
     assert "plains" not in dict(suggestions)

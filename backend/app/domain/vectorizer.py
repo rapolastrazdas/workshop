@@ -155,9 +155,10 @@ def _cached_encoder(version: str) -> StateEncoder:
     return StateEncoder(ensure_model(version), version)
 
 
-def get_encoder() -> StateEncoder | None:
-    """Nustatytos versijos koduotuvas arba None, jei MODEL_VERSION nenustatytas."""
-    version = model_version()
+def get_encoder(version: str | None = None) -> StateEncoder | None:
+    """Nurodytos versijos koduotuvas, pagal nutylėjimą naudojant MODEL_VERSION."""
+    if version is None:
+        version = model_version()
     return _cached_encoder(version) if version else None
 
 

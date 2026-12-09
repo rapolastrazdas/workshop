@@ -832,7 +832,7 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/integration/test_search_syntax.py
+  - backend/tests/integration/test_search_semantic.py
   busena: planuojamas
 - id: TA-037
   ts: TS-05
@@ -846,7 +846,7 @@ atvejai:
   failai:
   - backend/tests/integration/test_search_rate_limit.py
   busena: planuojamas
-  pastaba: Sintaksės ir natūralios kalbos režimus tikrina kartu; „Panašios kortos“ – su NI-15. Sintaksės režimą atskirai tikrina TA-231.
+  pastaba: Testas kaitalioja visus tris režimus ir pasiekus ribą tikrina 429 kiekviename režime. Sintaksę atskirai tikrina TA-231.
 - id: TA-038
   ts: TS-05
   ivestis: Svečias (be žetono) ieško visais trimis režimais
@@ -860,6 +860,7 @@ atvejai:
   failai:
   - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
   busena: planuojamas
+  pastaba: Naršyklės testas imituoja trijų režimų API atsakymus ir tikrina, kad svečio užklausos siunčiamos be prieigos žetono.
 - id: TA-039
   ts: TS-06
   ivestis: Užklausa „draw a card when a creature dies“
@@ -1007,6 +1008,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-07-panasiu-kortu-paieska.spec.ts
+  - frontend/tests/e2e/kortos-pavadinimo-paspaudimas.spec.ts
   busena: planuojamas
 - id: TA-050
   ts: TS-07
@@ -1854,9 +1856,9 @@ atvejai:
   - UI-03
   - NI-22.5
   budas:
-  - V
+  - E
   failai:
-  - frontend/tests/unit/interactions.test.ts
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
   busena: planuojamas
 - id: TA-109
   ts: TS-16

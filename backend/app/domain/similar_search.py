@@ -161,12 +161,12 @@ class StateIndex:
         self.base_url = base_url or vector.qdrant_url()
         self.collection = collection or vector.states_collection()
 
-    def model(self) -> tuple[str, float]:
+    def snapshot(self) -> tuple["StateIndex", str, float]:
         try:
             with vector.connect(self.base_url) as client:
                 name = vector.aliases(client).get(self.collection, self.collection)
                 metadata = vector.collection_metadata(client, name)
-            return str(metadata["model_version"]), float(metadata["threshold"])
+            return StateIndex(self.base_url, name), str(metadata["model_version"]), float(metadata["threshold"])
         except vector.ERRORS as error:
             raise SimilarUnavailable from error
 
@@ -206,21 +206,21 @@ class StateIndex:
         return rank_similar(card_id, chosen, self.states_for(candidates), threshold)
 
 
-cache: OrderedDict[tuple[str, str, float], tuple[float, list[Similar]]] = OrderedDict()
+cache: OrderedDict[tuple[str, str, str, float], tuple[float, list[Similar]]] = OrderedDict()
 lock = Lock()
 
 
 def similar_cards(card_id: str, index: StateIndex) -> list[Similar]:
     """Panašios kortos; rezultatas trumpai laikomas atmintyje, kad „Rodyti daugiau“ neskaičiuotų iš naujo."""
-    model_version, model_threshold = index.model()
+    snapshot, model_version, model_threshold = index.snapshot()
     threshold = configured_threshold(model_threshold)
-    key = (card_id, model_version, threshold)
+    key = (snapshot.collection, card_id, model_version, threshold)
     with lock:
         cached = cache.get(key)
         if cached and cached[0] > time.monotonic():
             cache.move_to_end(key)
             return cached[1]
-    result = index.similar(card_id, threshold)
+    result = snapshot.similar(card_id, threshold)
     with lock:
         cache[key] = (time.monotonic() + CACHE_SECONDS, result)
         while len(cache) > CACHE_LIMIT:

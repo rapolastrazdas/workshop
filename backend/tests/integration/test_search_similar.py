@@ -107,6 +107,29 @@ def test_similar_search_finds_card_by_name_and_limits_name_length(similar_data):
     assert too_long.json()["detail"] == "Kortos pavadinimas gali būti ne ilgesnis nei 150 simbolių."
 
 
+@pytest.mark.ta("TA-047")
+@pytest.mark.req("FR-20")
+def test_similar_search_reads_one_collection_even_when_the_alias_changes(similar_data, monkeypatch):
+    http, qdrant = similar_data
+    qdrant.add("card_states__b", {"model_version": "m2", "threshold": 0.7}, [
+        state(21, BOLT, "creates", [1.0, 0.0, 0.0]),
+        state(22, BEAR, "creates", [1.0, 0.0, 0.0]),
+    ])
+    original_search = vector.search
+
+    def switch_collection(*args, **kwargs):
+        qdrant.aliases["card_states"] = "card_states__b"
+        return original_search(*args, **kwargs)
+
+    monkeypatch.setattr(vector, "search", switch_collection)
+    before = similar(http, "Lightning Bolt")
+    assert before.status_code == 200
+    assert [card["id"] for card in before.json()["cards"]] == [STRIKE, SHOCK]
+    after = similar(http, "Lightning Bolt")
+    assert after.status_code == 200
+    assert [card["id"] for card in after.json()["cards"]] == [BEAR]
+
+
 @pytest.mark.req("FR-20")
 def test_similar_results_are_paged_like_other_searches(similar_data, monkeypatch):
     http, qdrant = similar_data
