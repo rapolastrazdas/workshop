@@ -1,0 +1,93 @@
+# Vienkartinis serverio išjungimas: 2027-01-15 00:00 Vilniaus laiku Azure VM sustabdomas
+# komanda „az vm deallocate“ (VM išjungus iš vidaus Azure toliau skaičiuoja mokestį, o
+# „deallocate“ atlaisvina aparatinę įrangą ir mokestis už skaičiavimą nebeskaičiuojamas).
+#
+# Reikalinga (Settings -> Secrets and variables -> Actions):
+#   Secret   AZURE_CREDENTIALS     – paslaugos principalo JSON (clientId, clientSecret,
+#                                    subscriptionId, tenantId), rolė „Virtual Machine
+#                                    Contributor“ tik šiai VM
+#   Variable AZURE_RESOURCE_GROUP  – VM išteklių grupė
+#   Variable AZURE_VM_NAME         – VM pavadinimas
+#
+# Grafikas veikia tik tada, kai failas yra numatytojoje šakoje (main).
+# Apsauga nuo kartojimo kasmet: darbas vykdomas tik 2027 m., o sėkmingai išjungus VM šis
+# workflow išjungiamas (gh workflow disable). Vis tiek po 2027-01-15 failą ištrinkite.
+#
+# Patikra: Actions -> serverio-isjungimas -> Run workflow. Pagal nutylėjimą (tik_patikra = true)
+# tik prisijungiama prie Azure ir parodoma VM būsena, VM neišjungiama.
+name: serverio-isjungimas
+
+on:
+  schedule:
+    - cron: "0 22 14 1 *"     # 01-14 22:00 UTC = 01-15 00:00 Vilniaus laiku (EET, UTC+2)
+  workflow_dispatch:
+    inputs:
+      tik_patikra:
+        description: "Tik patikrinti prisijungimą ir VM būseną (neišjungti)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: write              # gh workflow disable po sėkmingo išjungimo
+
+concurrency:
+  group: serverio-isjungimas
+  cancel-in-progress: false
+
+jobs:
+  deallocate:
+    name: Išjungti Azure VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      VM: ${{ vars.AZURE_VM_NAME }}
+      PATIKRA: ${{ github.event_name == 'workflow_dispatch' && inputs.tik_patikra }}
+    steps:
+      - name: Ar tinkami metai ir nustatymai
+        id: guard
+        run: |
+          year=$(TZ=Europe/Vilnius date +%Y)
+          echo "Dabar (Vilnius): $(TZ=Europe/Vilnius date '+%Y-%m-%d %H:%M')"
+          if [ -z "$RG" ] || [ -z "$VM" ]; then
+            echo "::error::Nenustatyti kintamieji AZURE_RESOURCE_GROUP ir (ar) AZURE_VM_NAME."
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$year" != "2027" ]; then
+            echo "::notice::$year m. – ne 2027, VM neišjungiamas. Ištrinkite šį workflow."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prisijungimas prie Azure
+        if: steps.guard.outputs.run == 'true'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: VM būsena prieš
+        if: steps.guard.outputs.run == 'true'
+        run: |
+          az vm get-instance-view -g "$RG" -n "$VM" \
+            --query "instanceView.statuses[?starts_with(code,'PowerState/')].displayStatus | [0]" -o tsv
+
+      - name: az vm deallocate
+        if: steps.guard.outputs.run == 'true' && env.PATIKRA != 'true'
+        run: |
+          az vm deallocate -g "$RG" -n "$VM"
+          state=$(az vm get-instance-view -g "$RG" -n "$VM" \
+            --query "instanceView.statuses[?starts_with(code,'PowerState/')].code | [0]" -o tsv)
+          echo "VM būsena po: $state"
+          if [ "$state" != "PowerState/deallocated" ]; then
+            echo "::error::VM neatlaisvintas (būsena: $state)."
+            exit 1
+          fi
+          echo "::notice::VM $VM ($RG) atlaisvintas (deallocated)."
+
+      - name: Išjungti šį workflow, kad nesikartotų
+        if: steps.guard.outputs.run == 'true' && env.PATIKRA != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable serverio-isjungimas.yml --repo "${{ github.repository }}"
