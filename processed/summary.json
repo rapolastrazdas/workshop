@@ -1,0 +1,76 @@
+{
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "counts": {
+    "test": 0,
+    "test_manual": 50,
+    "train": 440,
+    "validation": 126
+  },
+  "kinds": {
+    "test": {},
+    "train": {
+      "card_draw": 5,
+      "copy_blink": 5,
+      "cost_reduction": 35,
+      "counters": 25,
+      "dies_or_leaves": 26,
+      "enters": 67,
+      "graveyard": 13,
+      "life": 8,
+      "mana": 84,
+      "other": 59,
+      "sacrifice": 76,
+      "tokens": 11,
+      "untap_tap": 26
+    },
+    "validation": {
+      "card_draw": 4,
+      "copy_blink": 4,
+      "cost_reduction": 9,
+      "counters": 2,
+      "dies_or_leaves": 3,
+      "enters": 20,
+      "graveyard": 3,
+      "life": 3,
+      "mana": 26,
+      "other": 15,
+      "sacrifice": 13,
+      "tokens": 6,
+      "untap_tap": 18
+    }
+  },
+  "negative_sources": {
+    "model": 478,
+    "random": 88
+  },
+  "rejected_by_llm": 22,
+  "review_error_rate": null,
+  "seed": 24,
+  "train_capped_per_anchor": {
+    "anchors_over_limit": 5,
+    "dropped": 85,
+    "largest": [
+      [
+        "Requires: {T}",
+        38
+      ],
+      [
+        "Requires: When this card enters",
+        34
+      ],
+      [
+        "Requires: Sacrifice a creature",
+        27
+      ],
+      [
+        "Requires: Whenever a land you control enters",
+        25
+      ],
+      [
+        "Requires: Sacrifice another creature",
+        11
+      ]
+    ],
+    "limit": 10
+  }
+}
