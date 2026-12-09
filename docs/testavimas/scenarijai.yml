@@ -833,8 +833,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_search_syntax.py
-  busena: neįgyvendinta
-  pastaba: Laukia NI-14 semantinės paieškos.
+  busena: planuojamas
 - id: TA-037
   ts: TS-05
   ivestis: 31 paieška per minutę iš vieno IP visais režimais kartu
@@ -860,8 +859,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/e2e/TS-05-paieska-pagal-pavadinima-ir-scryfall-sin.spec.ts
-  busena: neįgyvendinta
-  pastaba: Trims svečiui prieinamiems paieškos režimams reikia NI-14 ir NI-15.
+  busena: planuojamas
 - id: TA-039
   ts: TS-06
   ivestis: Užklausa „draw a card when a creature dies“
@@ -961,6 +959,7 @@ atvejai:
   laukiama: Panašumas = geriausių atitikmenų vidurkis; lyginamos tik tos pačios rūšies būsenos (reikalaujama ↔ reikalaujama)
   reikalavimai:
   - FR-20
+  - NI-15.2
   budas:
   - V
   failai:
@@ -972,6 +971,8 @@ atvejai:
   laukiama: Pati korta į rezultatus neįtraukta; tik kortos virš slenksčio; rikiuojama mažėjančiai; prie kiekvienos – panašiausio gebėjimo tekstas
   reikalavimai:
   - FR-20
+  - NI-15.2
+  - NI-15.3
   budas:
   - V
   - I
@@ -986,6 +987,8 @@ atvejai:
   reikalavimai:
   - FR-20
   - MSG-25
+  - NI-15.2
+  - NI-15.3
   budas:
   - I
   failai:
@@ -999,6 +1002,7 @@ atvejai:
   - NI-11.3
   - FR-20
   - FR-21
+  - NI-15.1
   budas:
   - E
   failai:
@@ -1011,6 +1015,7 @@ atvejai:
   reikalavimai:
   - FR-20
   - UI-20
+  - NI-15.4
   budas:
   - E
   failai:
@@ -1390,11 +1395,9 @@ atvejai:
   - FR-09
   - MSG-18
   budas:
-  - I
   - E
   failai:
   - frontend/tests/deck-content-live.spec.ts
-  - backend/tests/integration/test_deck_import.py
   - frontend/tests/e2e/TS-11-kortu-saraso-importas.spec.ts
   busena: planuojamas
 - id: TA-077
@@ -1493,11 +1496,9 @@ atvejai:
   - NFR-27
   - UI-01
   budas:
-  - I
   - E
   failai:
   - frontend/tests/deck-content.spec.ts
-  - backend/tests/integration/test_deck_detail.py
   - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
   busena: planuojamas
 - id: TA-084
@@ -1641,13 +1642,12 @@ atvejai:
   - FR-12
   - FR-29
   - NFR-25
+  - NI-22.4
   budas:
-  - I
   - E
   failai:
-  - backend/tests/integration/test_synergy_api.py
-  - frontend/tests/e2e/TS-13-kalades-kortu-saraso-redagavimas.spec.ts
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
+  busena: planuojamas
 - id: TA-094
   ts: TS-13
   ivestis: Manos kainos ir spalvos
@@ -1797,24 +1797,25 @@ atvejai:
   laukiama: Skiltys „Įgalina“ ir „Įgalinama“; po kiekviena korta eilutė „„{A gebėjimas}“ → „{B gebėjimas}““ su originaliais tekstais
   reikalavimai:
   - FR-30
+  - NI-22.1
+  - NI-22.2
   budas:
-  - V
   - E
   failai:
-  - frontend/tests/unit/interactions.test.ts
   - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-105
   ts: TS-16
   ivestis: Grafas su manos ryšiais
   laukiama: Manos ryšiai po įprastų, su žyma „mana“
   reikalavimai:
   - FR-30
+  - NI-22.2
   budas:
-  - V
+  - E
   failai:
-  - frontend/tests/unit/interactions.test.ts
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
+  busena: planuojamas
 - id: TA-106
   ts: TS-16
   ivestis: Atsieta korta; savarankiška; kortai reikia įgalinančių, bet jų nėra
@@ -1824,13 +1825,12 @@ atvejai:
   - MSG-32
   - MSG-33
   - MSG-34
+  - NI-22.3
   budas:
-  - V
   - E
   failai:
-  - frontend/tests/unit/interactions.test.ts
   - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-107
   ts: TS-16
   ivestis: Korta su keliais gebėjimais, kurių tik vienam reikia kitų kortų
@@ -1839,11 +1839,12 @@ atvejai:
   - FR-30
   - MSG-37
   - MSG-38
+  - NI-22.3
   budas:
-  - V
+  - E
   failai:
-  - frontend/tests/unit/interactions.test.ts
-  busena: neįgyvendinta
+  - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
+  busena: planuojamas
 - id: TA-108
   ts: TS-16
   ivestis: Visi paaiškinimų tekstai
@@ -1851,11 +1852,12 @@ atvejai:
   reikalavimai:
   - NFR-52
   - UI-03
+  - NI-22.5
   budas:
   - V
   failai:
   - frontend/tests/unit/interactions.test.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-109
   ts: TS-16
   ivestis: Pakeičiama kaladė, atidaromas tos pačios kortos langas
@@ -1863,11 +1865,12 @@ atvejai:
   reikalavimai:
   - FR-29
   - FR-30
+  - NI-22.6
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-16-kortu-saveiku-paaiskinimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-110
   ts: TS-16
   ivestis: Atidaroma svarstoma arba paieškos korta redaktoriuje
@@ -1887,6 +1890,8 @@ atvejai:
   laukiama: Siūlomos kortos, kurių kuriama būsena atitinka reikalaujamą; rikiuojama pagal įgalinamų kortų skaičių be manos ryšių; esant lygybei – pagal manos ryšius
   reikalavimai:
   - FR-23
+  - NI-17.2
+  - NI-17.3
   budas:
   - V
   failai:
@@ -1898,6 +1903,7 @@ atvejai:
   laukiama: Siūlomos tik raudona ir bespalvė; esanti pagrindinėse atmesta
   reikalavimai:
   - FR-23
+  - NI-17.4
   budas:
   - V
   failai:
@@ -1909,6 +1915,7 @@ atvejai:
   laukiama: Siūlomi manos šaltiniai, bet ne žemės
   reikalavimai:
   - FR-23
+  - NI-17.3
   budas:
   - V
   failai:
@@ -1921,6 +1928,7 @@ atvejai:
   reikalavimai:
   - FR-23
   - L-13
+  - NI-17.3
   budas:
   - V
   failai:
@@ -1932,6 +1940,7 @@ atvejai:
   laukiama: Pagrindime – kurias kaladės kortas siūloma korta įgalina ir kuriomis įgalinama
   reikalavimai:
   - FR-26
+  - NI-16.2
   budas:
   - V
   - I
@@ -1947,6 +1956,7 @@ atvejai:
   - FR-23
   - MSG-27
   - MSG-29
+  - NI-17.1
   budas:
   - I
   - E
@@ -1961,6 +1971,10 @@ atvejai:
   reikalavimai:
   - FR-27
   - NFR-75
+  - NI-16.3
+  - NI-16.4
+  - NI-16.5
+  - NI-17.5
   budas:
   - I
   - E
@@ -1977,6 +1991,8 @@ atvejai:
   - UI-15
   - UI-18
   - L-13
+  - NI-16.1
+  - NI-16.6
   budas:
   - E
   failai:
@@ -1988,6 +2004,7 @@ atvejai:
   laukiama: 'Tvarka: atsieta, nenaudinga, mažiausiai ryšių; savarankiška – gale'
   reikalavimai:
   - FR-24
+  - NI-18.2
   budas:
   - V
   failai:
@@ -1999,6 +2016,7 @@ atvejai:
   laukiama: Žemė nesiūloma
   reikalavimai:
   - FR-24
+  - NI-18.3
   budas:
   - I
   failai:
@@ -2013,6 +2031,7 @@ atvejai:
   reikalavimai:
   - FR-24
   - FR-26
+  - NI-18.4
   budas:
   - V
   failai:
@@ -2026,6 +2045,7 @@ atvejai:
   - FR-24
   - MSG-28
   - MSG-29
+  - NI-18.1
   budas:
   - I
   - E
@@ -2033,7 +2053,7 @@ atvejai:
   - backend/tests/integration/test_synergy_api.py
   - frontend/tests/e2e/TS-17-kortu-pridejimo-rekomendacijos-ir-pagrin.spec.ts
   busena: planuojamas
-  pastaba: Tikrinama tuščia kaladė ir kaladė be tinkamų kandidatų. Reikia patikslinti, kada susijusių nežemės kortų kaladė laikoma vientisa ir rekomendacijų teikti nereikia.
+  pastaba: Tikrinama tuščia kaladė ir kaladė be tinkamų kandidatų.
 - id: TA-123
   ts: TS-18
   ivestis: Spaudžiama „Išimti“, kortos kiekis 3
@@ -2041,6 +2061,9 @@ atvejai:
   reikalavimai:
   - FR-27
   - L-14
+  - NI-16.1
+  - NI-16.3
+  - NI-18.4
   budas:
   - I
   - E
@@ -2055,11 +2078,13 @@ atvejai:
   laukiama: Grafas vertinamas su svarstoma korta (ta korta nebelaikoma atsieta); iki 3 kandidatų; žemių nėra
   reikalavimai:
   - FR-25
+  - NI-19.2
+  - NI-19.3
   budas:
   - V
   failai:
-  - backend/tests/unit/test_slot_finder.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  busena: planuojamas
 - id: TA-125
   ts: TS-19
   ivestis: Spaudžiama „Pakeisti“
@@ -2067,11 +2092,13 @@ atvejai:
   reikalavimai:
   - FR-25
   - FR-27
+  - NI-19.4
   budas:
   - I
   failai:
-  - backend/tests/integration/test_recommendations_api.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  - frontend/tests/e2e/TS-19-vietos-naujai-kortai-radimas.spec.ts
+  busena: planuojamas
 - id: TA-126
   ts: TS-19
   ivestis: Kaladėje tik žemės; kaladė be pagrindinių
@@ -2080,11 +2107,12 @@ atvejai:
   - FR-25
   - MSG-29
   - MSG-30
+  - NI-19.3
   budas:
   - I
   failai:
-  - backend/tests/integration/test_recommendations_api.py
-  busena: neįgyvendinta
+  - backend/tests/integration/test_synergy_api.py
+  busena: planuojamas
 - id: TA-127
   ts: TS-19
   ivestis: Paieška atlikta
@@ -2095,7 +2123,7 @@ atvejai:
   - I
   failai:
   - backend/tests/integration/test_synergy_api.py
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-128
   ts: TS-19
   ivestis: „Atšaukti“
@@ -2103,11 +2131,13 @@ atvejai:
   reikalavimai:
   - FR-25
   - L-15
+  - NI-19.1
+  - NI-19.4
   budas:
   - E
   failai:
   - frontend/tests/e2e/TS-19-vietos-naujai-kortai-radimas.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-129
   ts: TS-20
   ivestis: Kryptinis grafas su manos ir savęs ryšiais
@@ -2115,6 +2145,7 @@ atvejai:
   reikalavimai:
   - FR-28
   - NFR-56
+  - NI-20.1
   budas:
   - V
   failai:
@@ -2126,6 +2157,7 @@ atvejai:
   laukiama: Grąžinami 5 didžiausi; kiekvienam – 5 kortos su daugiausia vidinių ryšių
   reikalavimai:
   - FR-28
+  - NI-20.2
   budas:
   - V
   failai:
@@ -2137,6 +2169,7 @@ atvejai:
   laukiama: Bendra korta nesiūloma šalinti
   reikalavimai:
   - FR-28
+  - NI-20.3
   budas:
   - V
   failai:
@@ -2148,6 +2181,8 @@ atvejai:
   laukiama: Siūlomos jam nepriklausančios kortos be žemių, su pagrindimu „Priklauso potinkliui {N}.“ / „Priklauso potinkliams {N, M}.“ / „Nepriklauso jokiam sinergijų potinkliui.“; savarankiškos – gale
   reikalavimai:
   - FR-28
+  - NI-20.4
+  - NI-20.5
   budas:
   - V
   failai:
@@ -2159,6 +2194,7 @@ atvejai:
   laukiama: Siūloma išimti su pagrindimu „Nepriklauso jokiam sinergijų potinkliui.“
   reikalavimai:
   - FR-28
+  - NI-20.5
   budas:
   - V
   failai:
@@ -2173,6 +2209,7 @@ atvejai:
   - MSG-29
   - MSG-31
   - MSG-41
+  - NI-20.7
   budas:
   - I
   - E
@@ -2188,6 +2225,8 @@ atvejai:
   - FR-28
   - FR-16
   - L-16
+  - NI-20.4
+  - NI-20.6
   budas:
   - E
   failai:
@@ -2236,6 +2275,7 @@ atvejai:
   reikalavimai:
   - FR-22
   - FR-12
+  - NI-17.2
   budas:
   - V
   failai:
@@ -2608,7 +2648,7 @@ atvejai:
   budas:
   - E
   failai:
-  - frontend/tests/ui/styling.spec.ts
+  - frontend/tests/notices.spec.ts
   busena: planuojamas
 - id: TA-167
   ts: TS-23
@@ -2720,7 +2760,8 @@ atvejai:
   budas:
   - I
   failai:
-  - backend/tests/integration/test_security_matrix.py
+  - backend/tests/test_create_deck.py
+  - backend/tests/test_deck_settings.py
   busena: planuojamas
 - id: TA-176
   ts: TS-24
@@ -2793,6 +2834,7 @@ atvejai:
   reikalavimai:
   - NFR-38
   - NI-14.5
+  - NI-15.5
   budas:
   - P
   failai:
@@ -3105,7 +3147,7 @@ atvejai:
   failai:
   - ml/tests/test_model_training.py
   busena: kitur
-  pastaba: model-training.yml prieš mokymą (pytest -m slow)
+  pastaba: model-training.yml, prieš mokymą
 - id: TA-211
   ts: TS-28
   ivestis: Būsenų ilgiai žetonais
@@ -3278,7 +3320,7 @@ atvejai:
   - I
   failai:
   - frontend/tests/deck-content.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-226
   ts: TS-13
   ivestis: "Kortos perkeliamos abiem kryptimis"
@@ -3301,7 +3343,7 @@ atvejai:
   - E
   failai:
   - frontend/tests/edit-cards.spec.ts
-  busena: neįgyvendinta
+  busena: planuojamas
 - id: TA-228
   ts: TS-08
   ivestis: "Kortos informacijos langas atidaromas redaktoriuje trečiame sprinte"
@@ -3376,4 +3418,18 @@ atvejai:
   - V
   failai:
   - ml/tests/test_model_training.py
+  busena: planuojamas
+- id: TA-234
+  ts: TS-17
+  ivestis: Rekomendacijų skydeliuose, languose „Rasti vietą“ ir „Išgryninti kaladę“ bei ryšių sąraše spaudžiamas kortos pavadinimas; rodomi pasiūlytų kortų paveikslėliai
+  laukiama: Kortelėse rodomas „Scryfall“ kortos paveikslėlis; paspaudus pavadinimą atidaromas kortos informacijos langas, o jį uždarius rekomendacijos ir pasirinkimai lieka nepakitę
+  reikalavimai:
+  - NI-16.2
+  - NI-11.1
+  - UI-02
+  budas:
+  - E
+  failai:
+  - frontend/tests/e2e/rekomendaciju-paveiksleliai.spec.ts
+  - frontend/tests/e2e/kortos-pavadinimo-paspaudimas.spec.ts
   busena: planuojamas

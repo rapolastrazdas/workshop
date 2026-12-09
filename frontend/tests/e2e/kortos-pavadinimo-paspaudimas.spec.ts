@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**' + deckPath + '/synergy/cards/*', route => route.fulfill({ status: 404, json: {} }))
 })
 
-test('rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
+test('TA-234 NI-16.2 NI-11.1: rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
   let calls = 0
   await page.route('**' + deckPath + '/recommendations/additions', route => {
     calls++
@@ -31,7 +31,7 @@ test('rekomendacijose pavadinimas atidaro kortą, o rekomendacijos lieka', async
   expect(calls).toBe(1)
 })
 
-test('išgryninimo lange pavadinimas atidaro kortą, o pasirinkimai lieka', async ({ page }) => {
+test('TA-234 NI-11.1: išgryninimo lange pavadinimas atidaro kortą, o pasirinkimai lieka', async ({ page }) => {
   await page.route('**' + deckPath + '/communities', route => route.fulfill({ json: { analyzable: true,
     communities: [{ number: 1, size: 1, cards: [], top_cards: [],
       removals: [{ oracle_id: existingCard.oracle_id, reason: 'Nepriklauso potinkliui.' }] }] } }))
@@ -52,7 +52,7 @@ test('išgryninimo lange pavadinimas atidaro kortą, o pasirinkimai lieka', asyn
   await expect(box).toBeChecked()
 })
 
-test('vietos paieškos lange pavadinimas atidaro kortą, o langas lieka', async ({ page }) => {
+test('TA-234 NI-11.1: vietos paieškos lange pavadinimas atidaro kortą, o langas lieka', async ({ page }) => {
   const incoming = { ...candidate, quantity: 1, list_name: 'maybeboard' }
   await page.route('**' + deckPath, route => route.fulfill({ json: {
     id: 16, name: 'Kaladė', card_count: 3, colors: [], colors_known: true, cards: [existingCard, incoming] } }))
@@ -69,7 +69,7 @@ test('vietos paieškos lange pavadinimas atidaro kortą, o langas lieka', async 
   await expect(slot.getByRole('radio')).not.toBeChecked()
 })
 
-test('ryšių sąraše kortos pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
+test('TA-234 NI-16.2: ryšių sąraše kortos pavadinimas atidaro kortą, o rekomendacijos lieka', async ({ page }) => {
   await page.route('**' + deckPath + '/recommendations/additions', route => route.fulfill({ json: {
     analyzable: true, recommendations: [{ card: candidate,
       enables: [existingCard.name + ' (mana)'], enabled_by: [] }] } }))
