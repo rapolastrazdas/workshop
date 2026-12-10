@@ -1,13 +1,27 @@
 {
   "base_model": "BAAI/bge-small-en-v1.5",
   "counts": {
-    "test": 0,
+    "test": 123,
     "test_manual": 50,
     "train": 440,
-    "validation": 126
+    "validation": 127
   },
   "kinds": {
-    "test": {},
+    "test": {
+      "card_draw": 2,
+      "copy_blink": 3,
+      "cost_reduction": 7,
+      "counters": 9,
+      "dies_or_leaves": 6,
+      "enters": 21,
+      "graveyard": 2,
+      "life": 5,
+      "mana": 22,
+      "other": 19,
+      "sacrifice": 12,
+      "tokens": 3,
+      "untap_tap": 12
+    },
     "train": {
       "card_draw": 5,
       "copy_blink": 5,
@@ -31,7 +45,7 @@
       "dies_or_leaves": 3,
       "enters": 20,
       "graveyard": 3,
-      "life": 3,
+      "life": 4,
       "mana": 26,
       "other": 15,
       "sacrifice": 13,
@@ -40,10 +54,10 @@
     }
   },
   "negative_sources": {
-    "model": 478,
-    "random": 88
+    "model": 582,
+    "random": 108
   },
-  "rejected_by_llm": 22,
+  "rejected_by_llm": 23,
   "review_error_rate": null,
   "seed": 24,
   "train_capped_per_anchor": {
