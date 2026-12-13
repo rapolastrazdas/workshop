@@ -35,19 +35,19 @@
         "untap_tap": 15
       },
       "recall@10_combos": 0.04065040650406504,
-      "recall@10_combos_any": 0.17886178861788618,
+      "recall@10_combos_any": 0.18699186991869918,
       "recall@10_combos_unseen": 0.0,
       "recall@10_manual": 0.04,
-      "recall@10_manual_any": 0.12,
+      "recall@10_manual_any": 0.14,
       "recall@1_combos": 0.008130081300813009,
       "threshold": {
-        "f1": 0.5586,
-        "negative_pairs": 218,
+        "f1": 0.5675,
+        "negative_pairs": 216,
         "positive_pairs": 127,
-        "test_f1": 0.5488,
+        "test_f1": 0.5476,
         "threshold": 0.56
       },
-      "unseen_queries": 37
+      "unseen_queries": 32
     },
     "champion": {
       "mrr_combos": 0.0296,
@@ -83,34 +83,34 @@
         "untap_tap": 15
       },
       "recall@10_combos": 0.06504065040650407,
-      "recall@10_combos_any": 0.2845528455284553,
-      "recall@10_combos_unseen": 0.05405405405405406,
+      "recall@10_combos_any": 0.2926829268292683,
+      "recall@10_combos_unseen": 0.0625,
       "recall@10_manual": 0.08,
       "recall@10_manual_any": 0.18,
       "recall@1_combos": 0.008130081300813009,
       "threshold": {
-        "f1": 0.6306,
-        "negative_pairs": 218,
+        "f1": 0.6395,
+        "negative_pairs": 216,
         "positive_pairs": 127,
-        "test_f1": 0.5645,
-        "threshold": 0.6232
+        "test_f1": 0.5975,
+        "threshold": 0.5873
       },
-      "unseen_queries": 37,
+      "unseen_queries": 32,
       "version": "model-20261208-0749-t1310"
     },
     "tuned": {
-      "mrr_combos": 0.0399,
-      "mrr_manual": 0.0269,
+      "mrr_combos": 0.0308,
+      "mrr_manual": 0.0378,
       "recall@10_by_kind": {
         "card_draw": 0.0,
         "copy_blink": 0.0,
-        "cost_reduction": 0.2222222222222222,
+        "cost_reduction": 0.1111111111111111,
         "counters": 0.0,
         "dies_or_leaves": 0.0,
         "enters": 0.07407407407407407,
         "graveyard": 0.0,
-        "life": 0.23076923076923078,
-        "mana": 0.08,
+        "life": 0.38461538461538464,
+        "mana": 0.12,
         "other": 0.0,
         "sacrifice": 0.06666666666666667,
         "tokens": 0.0,
@@ -131,23 +131,23 @@
         "tokens": 6,
         "untap_tap": 15
       },
-      "recall@10_combos": 0.07317073170731707,
-      "recall@10_combos_any": 0.2601626016260163,
-      "recall@10_combos_unseen": 0.05405405405405406,
-      "recall@10_manual": 0.04,
-      "recall@10_manual_any": 0.14,
-      "recall@1_combos": 0.024390243902439025,
+      "recall@10_combos": 0.08130081300813008,
+      "recall@10_combos_any": 0.37398373983739835,
+      "recall@10_combos_unseen": 0.0625,
+      "recall@10_manual": 0.06,
+      "recall@10_manual_any": 0.26,
+      "recall@1_combos": 0.008130081300813009,
       "threshold": {
-        "f1": 0.6359,
-        "negative_pairs": 218,
+        "f1": 0.6547,
+        "negative_pairs": 216,
         "positive_pairs": 127,
-        "test_f1": 0.6171,
-        "threshold": 0.4975
+        "test_f1": 0.6095,
+        "threshold": 0.5698
       },
-      "unseen_queries": 37
+      "unseen_queries": 32
     }
   },
-  "released": false,
-  "train_triplets": 687,
-  "version": "model-20261211-1546-t687"
+  "released": true,
+  "train_triplets": 934,
+  "version": "model-20261213-0458-t934"
 }
