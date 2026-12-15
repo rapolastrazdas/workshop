@@ -154,5 +154,31 @@
       "requests": 12,
       "tokens": 37021
     }
+  },
+  "2026-12-15": {
+    "cerebras": {
+      "requests": 34,
+      "tokens": 184304
+    },
+    "cerebras-ernestas": {
+      "requests": 32,
+      "tokens": 183768
+    },
+    "cerebras-kostas": {
+      "requests": 34,
+      "tokens": 169315
+    },
+    "groq": {
+      "requests": 9,
+      "tokens": 27192
+    },
+    "groq-ernestas": {
+      "requests": 13,
+      "tokens": 45025
+    },
+    "groq-kostas": {
+      "requests": 15,
+      "tokens": 44308
+    }
   }
 }
