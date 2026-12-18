@@ -235,28 +235,28 @@
   },
   "2026-12-18": {
     "cerebras": {
-      "requests": 66,
-      "tokens": 357273
+      "requests": 100,
+      "tokens": 544588
     },
     "cerebras-ernestas": {
-      "requests": 66,
-      "tokens": 343325
+      "requests": 99,
+      "tokens": 517670
     },
     "cerebras-kostas": {
-      "requests": 66,
-      "tokens": 340867
+      "requests": 100,
+      "tokens": 526335
     },
     "groq": {
-      "requests": 25,
-      "tokens": 77404
+      "requests": 37,
+      "tokens": 107709
     },
     "groq-ernestas": {
-      "requests": 26,
-      "tokens": 70255
+      "requests": 36,
+      "tokens": 106369
     },
     "groq-kostas": {
-      "requests": 25,
-      "tokens": 78329
+      "requests": 38,
+      "tokens": 113994
     }
   }
 }
