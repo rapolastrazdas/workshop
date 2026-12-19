@@ -3,7 +3,7 @@
   "counts": {
     "test": 123,
     "test_manual": 50,
-    "train": 2312,
+    "train": 2428,
     "validation": 127
   },
   "kinds": {
@@ -23,19 +23,19 @@
       "untap_tap": 12
     },
     "train": {
-      "card_draw": 35,
-      "copy_blink": 49,
-      "cost_reduction": 278,
-      "counters": 139,
-      "dies_or_leaves": 112,
-      "enters": 267,
-      "graveyard": 94,
+      "card_draw": 40,
+      "copy_blink": 53,
+      "cost_reduction": 290,
+      "counters": 144,
+      "dies_or_leaves": 116,
+      "enters": 278,
+      "graveyard": 100,
       "life": 26,
-      "mana": 466,
-      "other": 400,
-      "sacrifice": 253,
+      "mana": 492,
+      "other": 430,
+      "sacrifice": 260,
       "tokens": 64,
-      "untap_tap": 129
+      "untap_tap": 135
     },
     "validation": {
       "card_draw": 4,
@@ -54,35 +54,35 @@
     }
   },
   "negative_sources": {
-    "model": 2165,
-    "random": 397
+    "model": 2267,
+    "random": 411
   },
-  "rejected_by_llm": 83,
+  "rejected_by_llm": 89,
   "review_error_rate": null,
   "seed": 24,
   "train_capped_per_anchor": {
-    "anchors_over_limit": 50,
-    "dropped": 1216,
+    "anchors_over_limit": 55,
+    "dropped": 1291,
     "largest": [
       [
         "Requires: {T}",
-        260
+        268
       ],
       [
         "Requires: When this card enters",
-        217
+        225
       ],
       [
         "Requires: Whenever a land you control enters",
-        206
+        220
       ],
       [
         "Requires: Whenever you gain life",
-        100
+        105
       ],
       [
         "Requires: Whenever another creature you control enters",
-        75
+        76
       ]
     ],
     "limit": 10
