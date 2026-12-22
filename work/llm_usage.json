@@ -343,24 +343,24 @@
       "tokens": 0
     },
     "cerebras-ernestas": {
-      "requests": 50,
-      "tokens": 271039
+      "requests": 51,
+      "tokens": 278472
     },
     "cerebras-kostas": {
-      "requests": 50,
-      "tokens": 282762
+      "requests": 52,
+      "tokens": 294877
     },
     "groq": {
-      "requests": 12,
-      "tokens": 39183
+      "requests": 13,
+      "tokens": 41618
     },
     "groq-ernestas": {
       "requests": 6,
       "tokens": 11971
     },
     "groq-kostas": {
-      "requests": 7,
-      "tokens": 17771
+      "requests": 8,
+      "tokens": 19425
     }
   }
 }
